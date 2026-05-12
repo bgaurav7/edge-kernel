@@ -7,13 +7,13 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		9FF904892FB3AE3000A38AA2 /* demo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = demo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9FF904892FB3AE3000A38AA2 /* CortexKernelDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CortexKernelDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		9FF9048B2FB3AE3000A38AA2 /* demo */ = {
+		9FF9048B2FB3AE3000A38AA2 /* CortexKernelDemo */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = demo;
+			path = CortexKernelDemo;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -32,7 +32,7 @@
 		9FF904802FB3AE3000A38AA2 = {
 			isa = PBXGroup;
 			children = (
-				9FF9048B2FB3AE3000A38AA2 /* demo */,
+				9FF9048B2FB3AE3000A38AA2 /* CortexKernelDemo */,
 				9FF9048A2FB3AE3000A38AA2 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -40,7 +40,7 @@
 		9FF9048A2FB3AE3000A38AA2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				9FF904892FB3AE3000A38AA2 /* demo.app */,
+				9FF904892FB3AE3000A38AA2 /* CortexKernelDemo.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +48,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		9FF904882FB3AE3000A38AA2 /* demo */ = {
+		9FF904882FB3AE3000A38AA2 /* CortexKernelDemo */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 9FF904942FB3AE3200A38AA2 /* Build configuration list for PBXNativeTarget "demo" */;
+			buildConfigurationList = 9FF904942FB3AE3200A38AA2 /* Build configuration list for PBXNativeTarget "CortexKernelDemo" */;
 			buildPhases = (
 				9FF904852FB3AE3000A38AA2 /* Sources */,
 				9FF904862FB3AE3000A38AA2 /* Frameworks */,
@@ -61,13 +61,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				9FF9048B2FB3AE3000A38AA2 /* demo */,
+				9FF9048B2FB3AE3000A38AA2 /* CortexKernelDemo */,
 			);
-			name = demo;
+			name = CortexKernelDemo;
 			packageProductDependencies = (
 			);
-			productName = demo;
-			productReference = 9FF904892FB3AE3000A38AA2 /* demo.app */;
+			productName = CortexKernelDemo;
+			productReference = 9FF904892FB3AE3000A38AA2 /* CortexKernelDemo.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -85,7 +85,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 9FF904842FB3AE3000A38AA2 /* Build configuration list for PBXProject "demo" */;
+			buildConfigurationList = 9FF904842FB3AE3000A38AA2 /* Build configuration list for PBXProject "CortexKernelDemo" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -99,7 +99,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				9FF904882FB3AE3000A38AA2 /* demo */,
+				9FF904882FB3AE3000A38AA2 /* CortexKernelDemo */,
 			);
 		};
 /* End PBXProject section */
@@ -311,7 +311,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		9FF904842FB3AE3000A38AA2 /* Build configuration list for PBXProject "demo" */ = {
+		9FF904842FB3AE3000A38AA2 /* Build configuration list for PBXProject "CortexKernelDemo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				9FF904922FB3AE3200A38AA2 /* Debug */,
@@ -320,7 +320,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		9FF904942FB3AE3200A38AA2 /* Build configuration list for PBXNativeTarget "demo" */ = {
+		9FF904942FB3AE3200A38AA2 /* Build configuration list for PBXNativeTarget "CortexKernelDemo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				9FF904952FB3AE3200A38AA2 /* Debug */,

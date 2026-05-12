@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  demo
+//  CortexKernelDemo
 //
 //  Created by Gaurav Bansal on 13/05/26.
 //
