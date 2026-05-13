@@ -6,16 +6,38 @@
 //
 
 import SwiftUI
+import CortexKernel
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        NavigationStack {
+            VStack {
+                Image("Logo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 64, height: 64)
+                    .foregroundStyle(Color.accentColor)
+                Text("CortexKernel")
+                    .font(.title2)
+                    .fontWeight(.semibold)
+            }
+            .padding()
+            .navigationTitle("CortexKernel")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        Image("Logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 24, height: 24)
+                            .foregroundStyle(Color.accentColor)
+                        Text("CortexKernel")
+                            .font(.headline)
+                    }
+                }
+            }
         }
-        .padding()
     }
 }
 

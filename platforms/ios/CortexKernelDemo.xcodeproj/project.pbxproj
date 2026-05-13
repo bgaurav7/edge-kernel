@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A0B3AE01000000000038AA02 /* CortexKernel in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE02000000000038AA02 /* CortexKernel */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		9FF904892FB3AE3000A38AA2 /* CortexKernelDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CortexKernelDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A0B3AE01000000000038AA02 /* CortexKernel in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = CortexKernelDemo;
 			packageProductDependencies = (
+				A0B3AE02000000000038AA02 /* CortexKernel */,
 			);
 			productName = CortexKernelDemo;
 			productReference = 9FF904892FB3AE3000A38AA2 /* CortexKernelDemo.app */;
@@ -94,6 +100,9 @@
 			);
 			mainGroup = 9FF904802FB3AE3000A38AA2;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernel" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9FF9048A2FB3AE3000A38AA2 /* Products */;
 			projectDirPath = "";
@@ -330,6 +339,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernel" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = CortexKernel;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A0B3AE02000000000038AA02 /* CortexKernel */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CortexKernel;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9FF904812FB3AE3000A38AA2 /* Project object */;
 }
