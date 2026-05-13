@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "CortexKernel"
 include(":app")
+include(":CortexKernel")
