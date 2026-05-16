@@ -3,6 +3,7 @@ package com.cortexswarm.cortexkernel.demo.presentation.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
+import com.cortexswarm.cortexkernel.demo.domain.usecases.CancelGenerationUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.ClearChatUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.SendMessageUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 class ChatViewModel(
     private val sendMessage: SendMessageUseCase,
     private val clearChat: ClearChatUseCase,
+    private val cancelGeneration: CancelGenerationUseCase,
     private val repository: ChatRepository,
 ) : ViewModel() {
 
@@ -22,16 +24,16 @@ class ChatViewModel(
         repository.messages,
         repository.isLoading,
         repository.error,
-        repository.isStreamingEnabled,
-    ) { messages, isLoading, error, streamingEnabled ->
+        repository.executionPreferences,
+    ) { messages, isLoading, error, prefs ->
         val isStreaming = messages.any { it.isStreaming }
         ChatUiState(
-            messages = messages.map { it.toUiModel() },
+            messages = messages.map { it.toUiModel(prefs.showThinking) },
             isLoading = isLoading,
             error = error,
             canSend = !isLoading,
-            isStreamingEnabled = streamingEnabled,
-            canStop = isLoading && streamingEnabled && isStreaming,
+            isStreamingEnabled = prefs.isStreamingEnabled,
+            canStop = isLoading && (isStreaming || prefs.isStreamingEnabled),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -43,7 +45,7 @@ class ChatViewModel(
         when (intent) {
             is ChatIntent.Send -> viewModelScope.launch { sendMessage(intent.text) }
             ChatIntent.Clear -> clearChat()
-            ChatIntent.StopGeneration -> repository.stopGeneration()
+            ChatIntent.StopGeneration -> cancelGeneration()
             ChatIntent.DismissError -> repository.dismissError()
         }
     }

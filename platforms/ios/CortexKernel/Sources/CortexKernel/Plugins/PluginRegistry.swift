@@ -2,7 +2,7 @@
 ///
 /// Functions within each plugin are addressable by fully-qualified key
 /// `pluginName.functionName`, enabling fast lookup during tool-call dispatch (Phase 5).
-public final class PluginRegistry {
+public final class PluginRegistry: @unchecked Sendable {
     private var plugins: [String: Plugin] = [:]
 
     public init() {}

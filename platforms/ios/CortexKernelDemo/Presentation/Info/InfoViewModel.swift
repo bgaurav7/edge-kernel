@@ -4,9 +4,10 @@ import Observation
 @Observable
 final class InfoViewModel {
     private let fetchModelInfo: FetchModelInfoUseCase
+    private let getDiagnostics: GetDiagnosticsUseCase
     private let getPlugins: GetPluginsUseCase
-    private let setPluginEnabledUseCase: SetPluginEnabledUseCase
     private let invokePluginFunction: InvokePluginFunctionUseCase
+    private let repository: ChatRepository
 
     var selectedPluginName: String?
     var selectedFunctionName: String?
@@ -15,32 +16,40 @@ final class InfoViewModel {
     var lastInvoked: String?
     var pluginError: String?
     var isInvoking = false
-    private var pluginsRefreshToken = 0
+    private var refreshToken = 0
 
     init(
         fetchModelInfo: FetchModelInfoUseCase,
+        getDiagnostics: GetDiagnosticsUseCase,
         getPlugins: GetPluginsUseCase,
-        setPluginEnabledUseCase: SetPluginEnabledUseCase,
-        invokePluginFunction: InvokePluginFunctionUseCase
+        invokePluginFunction: InvokePluginFunctionUseCase,
+        repository: ChatRepository
     ) {
         self.fetchModelInfo = fetchModelInfo
+        self.getDiagnostics = getDiagnostics
         self.getPlugins = getPlugins
-        self.setPluginEnabledUseCase = setPluginEnabledUseCase
         self.invokePluginFunction = invokePluginFunction
+        self.repository = repository
     }
 
-    var connectorName: String { fetchModelInfo().connectorName }
-    var modelId: String { fetchModelInfo().modelId }
-    var turnCount: Int { fetchModelInfo().turnCount }
+    var modelInfo: ModelInfo {
+        _ = refreshToken
+        return fetchModelInfo()
+    }
+
+    var diagnostics: TurnDiagnostics? {
+        _ = refreshToken
+        guard repository.executionPreferences.showDiagnostics else { return nil }
+        return getDiagnostics()
+    }
 
     var plugins: [PluginSummary] {
-        _ = pluginsRefreshToken
+        _ = refreshToken
         return getPlugins()
     }
 
-    func setPluginEnabled(pluginName: String, enabled: Bool) {
-        setPluginEnabledUseCase(pluginName: pluginName, enabled: enabled)
-        pluginsRefreshToken += 1
+    func refresh() {
+        refreshToken += 1
     }
 
     func selectFunction(pluginName: String, functionName: String) {
@@ -85,5 +94,6 @@ final class InfoViewModel {
         if !result.success {
             pluginError = result.errorMessage
         }
+        refresh()
     }
 }

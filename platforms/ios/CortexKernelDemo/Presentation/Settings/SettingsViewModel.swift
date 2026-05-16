@@ -9,6 +9,8 @@ final class SettingsViewModel {
     private let getTemplates: GetTemplatesUseCase
     private let selectTemplate: SelectTemplateUseCase
     private let updateTemplateVariables: UpdateTemplateVariablesUseCase
+    private let getPlugins: GetPluginsUseCase
+    private let setPluginEnabledUseCase: SetPluginEnabledUseCase
     private let repository: ChatRepository
 
     var instructions: String = ""
@@ -21,7 +23,11 @@ final class SettingsViewModel {
     var activeTemplate: PromptTemplateSummary? { repository.activeTemplate }
     var templateVariables: [String: String] { repository.templateVariables }
 
-    var isStreamingEnabled: Bool { repository.isStreamingEnabled }
+    var isStreamingEnabled: Bool { repository.executionPreferences.isStreamingEnabled }
+    var maxToolIterations: Int { repository.executionPreferences.maxToolIterations }
+    var showThinking: Bool { repository.executionPreferences.showThinking }
+    var showDiagnostics: Bool { repository.executionPreferences.showDiagnostics }
+    var plugins: [PluginSummary] { getPlugins() }
 
     var renderedPreview: String {
         repository.renderSelectedTemplatePreview().text
@@ -37,6 +43,8 @@ final class SettingsViewModel {
         getTemplates: GetTemplatesUseCase,
         selectTemplate: SelectTemplateUseCase,
         updateTemplateVariables: UpdateTemplateVariablesUseCase,
+        getPlugins: GetPluginsUseCase,
+        setPluginEnabledUseCase: SetPluginEnabledUseCase,
         repository: ChatRepository
     ) {
         self.updateInstructions = updateInstructions
@@ -44,6 +52,8 @@ final class SettingsViewModel {
         self.getTemplates = getTemplates
         self.selectTemplate = selectTemplate
         self.updateTemplateVariables = updateTemplateVariables
+        self.getPlugins = getPlugins
+        self.setPluginEnabledUseCase = setPluginEnabledUseCase
         self.repository = repository
         instructions = repository.instructions
     }
@@ -99,5 +109,21 @@ final class SettingsViewModel {
 
     func setStreamingEnabled(_ enabled: Bool) {
         repository.setStreamingEnabled(enabled)
+    }
+
+    func setMaxToolIterations(_ value: Int) {
+        repository.setMaxToolIterations(value)
+    }
+
+    func setShowThinking(_ enabled: Bool) {
+        repository.setShowThinking(enabled)
+    }
+
+    func setShowDiagnostics(_ enabled: Bool) {
+        repository.setShowDiagnostics(enabled)
+    }
+
+    func setPluginEnabled(_ pluginName: String, enabled: Bool) {
+        setPluginEnabledUseCase(pluginName: pluginName, enabled: enabled)
     }
 }

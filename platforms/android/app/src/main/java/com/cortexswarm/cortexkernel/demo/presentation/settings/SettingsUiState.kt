@@ -1,5 +1,6 @@
 package com.cortexswarm.cortexkernel.demo.presentation.settings
 
+import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
 
 data class SettingsUiState(
@@ -14,4 +15,8 @@ data class SettingsUiState(
     val showTemplateAppliedConfirmation: Boolean = false,
     val templateError: String? = null,
     val isStreamingEnabled: Boolean = true,
+    val maxToolIterations: Int = 10,
+    val showThinking: Boolean = true,
+    val showDiagnostics: Boolean = true,
+    val plugins: List<PluginSummary> = emptyList(),
 )

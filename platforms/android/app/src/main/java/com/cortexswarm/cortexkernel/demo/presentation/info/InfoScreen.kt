@@ -57,16 +57,66 @@ fun InfoScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
-            InfoCard(title = "Connector") {
-                Text("Type: ${uiState.connectorName}")
-                Text("Model ID: ${uiState.modelId}", modifier = Modifier.padding(top = 4.dp))
-                Text("Turns: ${uiState.turnCount}", modifier = Modifier.padding(top = 4.dp))
+            uiState.modelInfo?.let { model ->
+                InfoCard(title = "Model") {
+                    Text("Connector: ${model.connectorName}")
+                    Text("Model: ${model.modelName}", modifier = Modifier.padding(top = 4.dp))
+                    Text("ID: ${model.modelId}", modifier = Modifier.padding(top = 4.dp))
+                    Text("Family: ${model.modelFamily}", modifier = Modifier.padding(top = 4.dp))
+                    Text("Backend: ${model.backend}", modifier = Modifier.padding(top = 4.dp))
+                    Text("Context: ${model.contextWindow} tokens", modifier = Modifier.padding(top = 4.dp))
+                    Text(
+                        "Modalities: ${model.supportedModalities.joinToString()}",
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Text("Turns: ${model.turnCount}", modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+
+            if (uiState.showDiagnostics) {
+                InfoCard(title = "Token usage", modifier = Modifier.padding(top = 12.dp)) {
+                    val usage = uiState.usage
+                    if (usage == null) {
+                        Text("Send a message to populate usage stats.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Prompt: ${usage.promptTokens}")
+                        Text("Completion: ${usage.completionTokens}", modifier = Modifier.padding(top = 4.dp))
+                        Text("Total: ${usage.totalTokens}", modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+
+                InfoCard(title = "Execution", modifier = Modifier.padding(top = 12.dp)) {
+                    val timing = uiState.timing
+                    if (timing == null) {
+                        Text("No timing data yet.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("${timing.executionMs} ms")
+                    }
+                }
+
+                uiState.thinkingContent?.let { thinking ->
+                    InfoCard(title = "Thinking", modifier = Modifier.padding(top = 12.dp)) {
+                        Text(thinking, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+
+                if (uiState.toolCalls.isNotEmpty()) {
+                    InfoCard(title = "Last tool calls", modifier = Modifier.padding(top = 12.dp)) {
+                        uiState.toolCalls.forEach { call ->
+                            Text(
+                                "${call.pluginName}.${call.functionName} — ${if (call.success) "ok" else "failed"} (${call.durationMs} ms)",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             InfoCard(title = "SDK", modifier = Modifier.padding(top = 12.dp)) {
-                Text("Phases 1–4 — Kernel, Agent, Templates, Plugins")
+                Text("Phases 1–7 — Kernel through Diagnostics")
                 Text(
-                    "CortexKernel · ChatCompletionAgent · KernelPromptTemplate · PluginRegistry",
+                    "Auto tool calling · Streaming · Diagnostics",
                     modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -76,9 +126,9 @@ fun InfoScreen(
             HorizontalDivider()
             Spacer(Modifier.height(16.dp))
 
-            Text("Plugins", style = MaterialTheme.typography.titleMedium)
+            Text("Manual plugin invoke", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Enable plugins and manually invoke functions.",
+                "Plugin toggles for chat live in Settings. Invoke functions here for testing.",
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -130,12 +180,6 @@ fun InfoScreen(
                                     )
                                 }
                             }
-                            Switch(
-                                checked = plugin.isEnabled,
-                                onCheckedChange = { enabled ->
-                                    viewModel.setPluginEnabled(plugin.name, enabled)
-                                },
-                            )
                             Icon(
                                 imageVector = if (expanded) Icons.Filled.KeyboardArrowUp
                                 else Icons.Filled.KeyboardArrowDown,

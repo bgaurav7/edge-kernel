@@ -9,12 +9,16 @@ data class ChatMessageUiModel(
     val text: String,
     val isError: Boolean,
     val isStreaming: Boolean,
+    val toolCalls: List<ToolCallUiModel> = emptyList(),
+    val thinkingContent: String? = null,
 )
 
-fun ChatMessage.toUiModel() = ChatMessageUiModel(
+fun ChatMessage.toUiModel(showThinking: Boolean) = ChatMessageUiModel(
     id = id,
     role = role,
     text = text,
     isError = isError,
     isStreaming = isStreaming,
+    toolCalls = toolCalls.map { it.toUiModel() },
+    thinkingContent = if (showThinking) thinkingContent else null,
 )

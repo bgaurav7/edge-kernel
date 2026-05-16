@@ -5,6 +5,8 @@ import com.cortexswarm.cortexkernel.connectors.StreamingChunk
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.planning.AutoFunctionCalling
+import com.cortexswarm.cortexkernel.planning.ToolCallRecord
+import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -39,6 +41,10 @@ class ChatCompletionAgent(
 ) {
     private val history = ChatHistory()
 
+    /** Tool invocations from the most recent [invoke] or [invokeStreaming] call. */
+    var lastToolCallLog: List<ToolCallRecord> = emptyList()
+        private set
+
     /**
      * Send [userMessage] to the model and return the assistant reply.
      *
@@ -57,6 +63,7 @@ class ChatCompletionAgent(
     fun invoke(
         userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
+        plugins: PluginRegistry? = null,
     ): AgentResponse {
         if (history.messages.isEmpty() && instructions.isNotBlank()) {
             history.addSystemMessage(instructions)
@@ -64,8 +71,10 @@ class ChatCompletionAgent(
         history.addUserMessage(userMessage)
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
+        val registry = plugins ?: kernel.plugins
 
-        return if (kernel.plugins.isEmpty) {
+        return if (registry.isEmpty) {
+            lastToolCallLog = emptyList()
             val result = connector.runCompletion(history.messages, options.executionSettings)
             val text = result.text ?: ""
             history.addAssistantMessage(text)
@@ -75,10 +84,11 @@ class ChatCompletionAgent(
             val afcResult = afc.execute(
                 history = history,
                 connector = connector,
-                plugins = kernel.plugins,
+                plugins = registry,
                 settings = options.executionSettings,
             )
             history.addAssistantMessage(afcResult.text)
+            lastToolCallLog = afcResult.toolCallLog
             AgentResponse(
                 text = afcResult.text,
                 modelId = afcResult.modelId,
@@ -105,6 +115,7 @@ class ChatCompletionAgent(
     fun invokeStreaming(
         userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
+        plugins: PluginRegistry? = null,
     ): Flow<StreamingChunk> {
         if (history.messages.isEmpty() && instructions.isNotBlank()) {
             history.addSystemMessage(instructions)
@@ -112,22 +123,29 @@ class ChatCompletionAgent(
         history.addUserMessage(userMessage)
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
+        val registry = plugins ?: kernel.plugins
         val assembled = StringBuilder()
 
-        val source = if (kernel.plugins.isEmpty) {
+        val streamLog = mutableListOf<ToolCallRecord>()
+        val source = if (registry.isEmpty) {
+            lastToolCallLog = emptyList()
             connector.runCompletionStreaming(history.messages, options.executionSettings)
         } else {
             val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
             afc.executeStreaming(
                 history = history,
                 connector = connector,
-                plugins = kernel.plugins,
+                plugins = registry,
                 settings = options.executionSettings,
+                outLog = streamLog,
             )
         }
 
         return buildTrackingFlow(source, assembled)
-            .onCompletion { history.addAssistantMessage(assembled.toString()) }
+            .onCompletion {
+                lastToolCallLog = streamLog.toList()
+                history.addAssistantMessage(assembled.toString())
+            }
     }
 
     /**

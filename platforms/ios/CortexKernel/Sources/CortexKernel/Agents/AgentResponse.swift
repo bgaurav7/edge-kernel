@@ -1,12 +1,14 @@
-/// Result of a single ``ChatCompletionAgent/invoke(_:options:)`` call.
-public struct AgentResponse: Sendable {
-    /// Concatenated text from all content blocks returned by the connector.
-    public let text: String
-    /// Optional identifier of the model that produced the response.
-    public let modelId: String?
+import Foundation
 
-    public init(text: String, modelId: String? = nil) {
+/// Result of a single ``ChatCompletionAgent/invoke(_:options:plugins:)`` call.
+public struct AgentResponse: Sendable {
+    public let text: String
+    public let modelId: String?
+    public let toolCallLog: [ToolCallRecord]
+
+    public init(text: String, modelId: String? = nil, toolCallLog: [ToolCallRecord] = []) {
         self.text = text
         self.modelId = modelId
+        self.toolCallLog = toolCallLog
     }
 }

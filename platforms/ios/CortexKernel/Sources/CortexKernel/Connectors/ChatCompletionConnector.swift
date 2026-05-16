@@ -1,26 +1,26 @@
+import Foundation
+
 /// Inference parameters forwarded to the backend on each completion request.
-///
-/// All fields are optional; unset values defer to the connector's own defaults.
 public struct ExecutionSettings: Sendable {
     public var maxTokens: Int?
     public var temperature: Double?
     public var topP: Double?
+    public var tools: [ToolDefinition]
 
     public init(
         maxTokens: Int? = nil,
         temperature: Double? = nil,
-        topP: Double? = nil
+        topP: Double? = nil,
+        tools: [ToolDefinition] = []
     ) {
         self.maxTokens = maxTokens
         self.temperature = temperature
         self.topP = topP
+        self.tools = tools
     }
 }
 
-/// A single content block returned by the model.
-///
-/// For Phase 1, only text completions are produced. Future phases add tool-call
-/// and streaming variants.
+/// A single content block returned by the model (legacy convenience).
 public struct ChatMessageContent: Sendable {
     public let content: String
     public let modelId: String?
@@ -31,13 +31,10 @@ public struct ChatMessageContent: Sendable {
     }
 }
 
-/// A single incremental token chunk emitted from ``ChatCompletionConnector/runCompletionStreaming(messages:settings:)``.
+/// A single incremental token chunk emitted from streaming completion.
 public struct StreamingChunk: Sendable {
-    /// Partial text fragment. Empty on the final sentinel.
     public let textDelta: String
-    /// `true` on the last chunk; signals end of stream.
     public let isFinal: Bool
-    /// Connector-reported model identifier, present on the final chunk.
     public let modelId: String?
 
     public init(textDelta: String, isFinal: Bool = false, modelId: String? = nil) {
@@ -48,23 +45,9 @@ public struct StreamingChunk: Sendable {
 }
 
 /// Contract for on-device (or remote) chat-completion backends.
-///
-/// The primary implementation lives in `CortexKernelCore` and wraps the
-/// LiteRT-LM / LimeIDL C++ layer via Gluecodium-generated Swift bindings.
-/// This protocol keeps `CortexKernel` free of native dependencies at the API boundary.
-public protocol ChatCompletionConnector: AnyObject {
+public protocol ChatCompletionConnector: AnyObject, Sendable {
+    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult
 
-    /// Run a single completion turn and return all response content blocks.
-    func runCompletion(
-        messages: [ChatMessage],
-        settings: ExecutionSettings
-    ) throws -> [ChatMessageContent]
-
-    /// Stream a completion turn as an `AsyncThrowingStream` of ``StreamingChunk``s.
-    ///
-    /// The default implementation wraps ``runCompletion(messages:settings:)`` in a
-    /// single-chunk stream so non-streaming connectors work automatically.
-    /// Override for true token-by-token streaming.
     func runCompletionStreaming(
         messages: [ChatMessage],
         settings: ExecutionSettings
@@ -78,12 +61,12 @@ public extension ChatCompletionConnector {
     ) -> AsyncThrowingStream<StreamingChunk, Error> {
         AsyncThrowingStream { continuation in
             do {
-                let contents = try runCompletion(messages: messages, settings: settings)
-                let text = contents.map(\.content).joined()
+                let result = try runCompletion(messages: messages, settings: settings)
+                let text = result.text ?? ""
                 if !text.isEmpty {
                     continuation.yield(StreamingChunk(textDelta: text))
                 }
-                continuation.yield(StreamingChunk(textDelta: "", isFinal: true, modelId: contents.first?.modelId))
+                continuation.yield(StreamingChunk(textDelta: "", isFinal: true, modelId: result.modelId))
                 continuation.finish()
             } catch {
                 continuation.finish(throwing: error)

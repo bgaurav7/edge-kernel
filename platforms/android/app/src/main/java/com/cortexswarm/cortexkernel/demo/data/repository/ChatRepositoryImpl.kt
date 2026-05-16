@@ -1,31 +1,37 @@
 package com.cortexswarm.cortexkernel.demo.data.repository
 
+import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
 import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
+import com.cortexswarm.cortexkernel.demo.domain.models.ExecutionPreferences
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
-import com.cortexswarm.cortexkernel.demo.domain.models.FunctionParameter
-import com.cortexswarm.cortexkernel.demo.domain.models.FunctionSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.MessageRole
 import com.cortexswarm.cortexkernel.demo.domain.models.ModelInfo
 import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.RenderedTemplatePreview
+import com.cortexswarm.cortexkernel.demo.domain.models.TurnDiagnostics
 import com.cortexswarm.cortexkernel.demo.domain.templates.BuiltInTemplates
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.plugins.FunctionInvocationException
 import com.cortexswarm.cortexkernel.plugins.FunctionNotFoundException
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.PluginNotFoundException
+import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import java.util.UUID
+import kotlin.system.measureTimeMillis
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ChatRepositoryImpl(
@@ -54,8 +60,11 @@ class ChatRepositoryImpl(
     private val _activeTemplate = MutableStateFlow<PromptTemplateSummary?>(null)
     override val activeTemplate: StateFlow<PromptTemplateSummary?> = _activeTemplate.asStateFlow()
 
-    private val _isStreamingEnabled = MutableStateFlow(true)
-    override val isStreamingEnabled: StateFlow<Boolean> = _isStreamingEnabled.asStateFlow()
+    private val _executionPreferences = MutableStateFlow(ExecutionPreferences())
+    override val executionPreferences: StateFlow<ExecutionPreferences> = _executionPreferences.asStateFlow()
+
+    private val _latestDiagnostics = MutableStateFlow<TurnDiagnostics?>(null)
+    override val latestDiagnostics: StateFlow<TurnDiagnostics?> = _latestDiagnostics.asStateFlow()
 
     private val disabledPlugins = mutableSetOf<String>()
     private var agent: ChatCompletionAgent = buildAgent()
@@ -73,44 +82,83 @@ class ChatRepositoryImpl(
         _error.value = null
         appendMessage(ChatMessage(role = MessageRole.User, text = prompt))
 
-        if (_isStreamingEnabled.value) {
-            sendMessageStreaming(prompt)
-        } else {
-            sendMessageBlocking(prompt)
+        coroutineScope {
+            streamingJob = launch {
+                if (_executionPreferences.value.isStreamingEnabled) {
+                    sendMessageStreaming(prompt)
+                } else {
+                    sendMessageBlocking(prompt)
+                }
+            }
+            try {
+                streamingJob?.join()
+            } catch (_: CancellationException) {
+                finalizeCancelledStream()
+            }
         }
     }
 
     override fun stopGeneration() {
         streamingJob?.cancel()
-        streamingJob = null
     }
 
     override fun setStreamingEnabled(enabled: Boolean) {
-        _isStreamingEnabled.value = enabled
+        _executionPreferences.update { it.copy(isStreamingEnabled = enabled) }
+    }
+
+    override fun setMaxToolIterations(value: Int) {
+        _executionPreferences.update { it.copy(maxToolIterations = value.coerceIn(1, 20)) }
+    }
+
+    override fun setShowThinking(enabled: Boolean) {
+        _executionPreferences.update { it.copy(showThinking = enabled) }
+    }
+
+    override fun setShowDiagnostics(enabled: Boolean) {
+        _executionPreferences.update { it.copy(showDiagnostics = enabled) }
     }
 
     private suspend fun sendMessageBlocking(prompt: String) {
         try {
-            val response = withContext(Dispatchers.IO) { agent.invoke(prompt) }
-            lastModelId = response.modelId
-            appendMessage(ChatMessage(role = MessageRole.Assistant, text = response.text))
+            var responseText = ""
+            var modelId: String? = null
+            var toolLog = emptyList<com.cortexswarm.cortexkernel.planning.ToolCallRecord>()
+            val elapsed = measureTimeMillis {
+                val response = withContext(Dispatchers.IO) {
+                    agent.invoke(
+                        prompt,
+                        invokeOptions(),
+                        plugins = activePlugins(),
+                    )
+                }
+                responseText = response.text
+                modelId = response.modelId
+                toolLog = response.toolCallLog
+            }
+            publishAssistantTurn(prompt, responseText, modelId, toolLog, elapsed)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            val message = e.message ?: "Unknown error"
-            appendMessage(ChatMessage(role = MessageRole.Assistant, text = "Error: $message", isError = true))
-            _error.value = message
+            handleSendError(e)
         } finally {
             _isLoading.value = false
+            streamingJob = null
         }
     }
 
     private suspend fun sendMessageStreaming(prompt: String) {
         val streamingId = UUID.randomUUID().toString()
         appendMessage(ChatMessage(id = streamingId, role = MessageRole.Assistant, text = "", isStreaming = true))
+        val startedAt = System.currentTimeMillis()
 
         try {
-            agent.invokeStreaming(prompt)
-                .flowOn(Dispatchers.IO)
-                .collect { chunk ->
+            var finalModelId: String? = null
+            withContext(Dispatchers.IO) {
+                agent.invokeStreaming(
+                    prompt,
+                    invokeOptions(),
+                    plugins = activePlugins(),
+                ).flowOn(Dispatchers.IO).collect { chunk ->
                     if (!chunk.isFinal) {
                         _messages.update { list ->
                             list.map { msg ->
@@ -118,38 +166,131 @@ class ChatRepositoryImpl(
                             }
                         }
                     } else {
-                        lastModelId = chunk.modelId
-                        _messages.update { list ->
-                            list.map { msg ->
-                                if (msg.id == streamingId) msg.copy(isStreaming = false) else msg
-                            }
-                        }
+                        finalModelId = chunk.modelId
                     }
                 }
-        } catch (e: Exception) {
-            val message = e.message ?: "Unknown error"
+            }
+            val rawText = _messages.value.find { it.id == streamingId }?.text.orEmpty()
+            val elapsed = System.currentTimeMillis() - startedAt
+            val timeline = ToolCallMapper.map(agent.lastToolCallLog, elapsed)
+            val (visible, thinking) = ResponseParser.extractThinking(rawText)
             _messages.update { list ->
                 list.map { msg ->
                     if (msg.id == streamingId) {
-                        msg.copy(text = if (msg.text.isNotEmpty()) msg.text else "Error: $message", isError = msg.text.isEmpty(), isStreaming = false)
+                        msg.copy(
+                            text = visible,
+                            isStreaming = false,
+                            toolCalls = timeline,
+                            thinkingContent = thinking,
+                        )
                     } else {
                         msg
                     }
                 }
             }
-            if (_messages.value.find { it.id == streamingId }?.text?.startsWith("Error:") == true) {
-                _error.value = message
-            }
+            lastModelId = finalModelId
+            recordDiagnostics(prompt, visible, timeline, thinking, elapsed, finalModelId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleStreamingError(streamingId, e)
         } finally {
             _isLoading.value = false
             streamingJob = null
         }
     }
 
+    private fun publishAssistantTurn(
+        prompt: String,
+        rawText: String,
+        modelId: String?,
+        toolLog: List<com.cortexswarm.cortexkernel.planning.ToolCallRecord>,
+        elapsedMs: Long,
+    ) {
+        lastModelId = modelId
+        val timeline = ToolCallMapper.map(toolLog, elapsedMs)
+        _latestDiagnostics.value = TurnDiagnostics(
+            promptTokens = ResponseParser.estimateTokens(prompt),
+            completionTokens = ResponseParser.estimateTokens(rawText),
+            totalTokens = ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(rawText),
+            thinkingContent = ResponseParser.extractThinking(rawText).second,
+            executionMs = elapsedMs,
+            toolCalls = timeline,
+            modelId = modelId,
+        )
+        val (visible, thinking) = ResponseParser.extractThinking(rawText)
+        appendMessage(
+            ChatMessage(
+                role = MessageRole.Assistant,
+                text = visible,
+                toolCalls = timeline,
+                thinkingContent = thinking,
+            ),
+        )
+    }
+
+    private fun recordDiagnostics(
+        prompt: String,
+        text: String,
+        timeline: List<com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry>,
+        thinking: String?,
+        elapsedMs: Long,
+        modelId: String?,
+    ) {
+        _latestDiagnostics.value = TurnDiagnostics(
+            promptTokens = ResponseParser.estimateTokens(prompt),
+            completionTokens = ResponseParser.estimateTokens(text),
+            totalTokens = ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(text),
+            thinkingContent = thinking,
+            executionMs = elapsedMs,
+            toolCalls = timeline,
+            modelId = modelId,
+        )
+    }
+
+    private fun finalizeCancelledStream() {
+        _messages.update { list ->
+            list.map { msg ->
+                if (msg.isStreaming) msg.copy(isStreaming = false) else msg
+            }
+        }
+        _isLoading.value = false
+        streamingJob = null
+    }
+
+    private fun handleSendError(e: Exception) {
+        val message = e.message ?: "Unknown error"
+        appendMessage(ChatMessage(role = MessageRole.Assistant, text = "Error: $message", isError = true))
+        _error.value = message
+    }
+
+    private fun handleStreamingError(streamingId: String, e: Exception) {
+        val message = e.message ?: "Unknown error"
+        _messages.update { list ->
+            list.map { msg ->
+                if (msg.id == streamingId) {
+                    msg.copy(
+                        text = if (msg.text.isNotEmpty()) msg.text else "Error: $message",
+                        isError = msg.text.isEmpty(),
+                        isStreaming = false,
+                    )
+                } else {
+                    msg
+                }
+            }
+        }
+        if (_messages.value.find { it.id == streamingId }?.text?.startsWith("Error:") == true) {
+            _error.value = message
+        }
+    }
+
     override fun clear() {
+        streamingJob?.cancel()
+        streamingJob = null
         agent = buildAgent()
         _messages.value = emptyList()
         _error.value = null
+        _latestDiagnostics.value = null
     }
 
     override fun updateInstructions(text: String) {
@@ -161,7 +302,19 @@ class ChatRepositoryImpl(
         connectorName = StubConnector.CONNECTOR_NAME,
         modelId = lastModelId ?: StubConnector.MODEL_ID,
         turnCount = _messages.value.count { it.role == MessageRole.Assistant && !it.isError },
+        modelName = StubConnector.MODEL_NAME,
+        modelFamily = StubConnector.MODEL_FAMILY,
+        backend = StubConnector.BACKEND,
+        contextWindow = StubConnector.CONTEXT_WINDOW,
+        supportedModalities = listOf("text"),
     )
+
+    override fun getLatestDiagnostics(): TurnDiagnostics? = _latestDiagnostics.value
+
+    override fun getToolCallTimeline(): List<com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry> =
+        _latestDiagnostics.value?.toolCalls
+            ?: _messages.value.lastOrNull { it.role == MessageRole.Assistant }?.toolCalls
+            ?: emptyList()
 
     override fun dismissError() {
         _error.value = null
@@ -212,11 +365,11 @@ class ChatRepositoryImpl(
                 description = plugin.description,
                 isEnabled = plugin.name !in disabledPlugins,
                 functions = plugin.functions.values.map { fn ->
-                    FunctionSummary(
+                    com.cortexswarm.cortexkernel.demo.domain.models.FunctionSummary(
                         name = fn.metadata.name,
                         description = fn.metadata.description,
                         parameters = fn.metadata.parameters.map { param ->
-                            FunctionParameter(
+                            com.cortexswarm.cortexkernel.demo.domain.models.FunctionParameter(
                                 name = param.name,
                                 description = param.description,
                                 isRequired = param.isRequired,
@@ -284,6 +437,18 @@ class ChatRepositoryImpl(
         } catch (e: FunctionInvocationException) {
             FunctionInvocationResult(success = false, value = null, errorMessage = e.message)
         }
+    }
+
+    private fun invokeOptions() = AgentInvokeOptions(
+        maxToolIterations = _executionPreferences.value.maxToolIterations,
+    )
+
+    private fun activePlugins(): PluginRegistry {
+        val filtered = PluginRegistry()
+        kernel.plugins.allPlugins
+            .filter { it.name !in disabledPlugins }
+            .forEach { filtered.add(it) }
+        return filtered
     }
 
     private fun resolvePrompt(userText: String): String {

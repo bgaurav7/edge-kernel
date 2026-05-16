@@ -78,6 +78,47 @@ fun SettingsScreen(
                 )
             }
 
+            Text("Max tool iterations", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${uiState.maxToolIterations}",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+            androidx.compose.material3.Slider(
+                value = uiState.maxToolIterations.toFloat(),
+                onValueChange = { viewModel.setMaxToolIterations(it.toInt()) },
+                valueRange = 1f..20f,
+                steps = 18,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            SettingsSwitchRow(
+                label = "Show thinking content in chat",
+                checked = uiState.showThinking,
+                onCheckedChange = viewModel::setShowThinking,
+            )
+            SettingsSwitchRow(
+                label = "Show diagnostics on Info tab",
+                checked = uiState.showDiagnostics,
+                onCheckedChange = viewModel::setShowDiagnostics,
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text("Plugins", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Disabled plugins are excluded from automatic tool calling.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            uiState.plugins.forEach { plugin ->
+                SettingsSwitchRow(
+                    label = plugin.name,
+                    checked = plugin.isEnabled,
+                    onCheckedChange = { viewModel.setPluginEnabled(plugin.name, it) },
+                )
+            }
+
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             Text("System Instructions", style = MaterialTheme.typography.titleMedium)
@@ -245,5 +286,23 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

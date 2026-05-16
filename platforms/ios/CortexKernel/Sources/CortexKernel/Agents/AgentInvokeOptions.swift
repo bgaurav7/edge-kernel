@@ -1,9 +1,15 @@
-/// Per-invocation options forwarded to the underlying connector.
-public struct AgentInvokeOptions: Sendable {
-    /// Inference parameters (temperature, max tokens, etc.).
-    public var executionSettings: ExecutionSettings
+import Foundation
 
-    public init(executionSettings: ExecutionSettings = ExecutionSettings()) {
+/// Per-invocation options forwarded to the underlying connector and tool-call loop.
+public struct AgentInvokeOptions: Sendable {
+    public var executionSettings: ExecutionSettings
+    public var maxToolIterations: Int
+
+    public init(
+        executionSettings: ExecutionSettings = ExecutionSettings(),
+        maxToolIterations: Int = AutoFunctionCalling.defaultMaxIterations
+    ) {
         self.executionSettings = executionSettings
+        self.maxToolIterations = maxToolIterations
     }
 }

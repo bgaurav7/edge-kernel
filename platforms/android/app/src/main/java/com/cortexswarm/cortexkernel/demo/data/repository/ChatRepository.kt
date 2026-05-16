@@ -1,11 +1,14 @@
 package com.cortexswarm.cortexkernel.demo.data.repository
 
 import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
+import com.cortexswarm.cortexkernel.demo.domain.models.ExecutionPreferences
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
 import com.cortexswarm.cortexkernel.demo.domain.models.ModelInfo
 import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.RenderedTemplatePreview
+import com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry
+import com.cortexswarm.cortexkernel.demo.domain.models.TurnDiagnostics
 import kotlinx.coroutines.flow.StateFlow
 
 interface ChatRepository {
@@ -16,14 +19,20 @@ interface ChatRepository {
     val selectedTemplate: StateFlow<PromptTemplateSummary?>
     val templateVariables: StateFlow<Map<String, String>>
     val activeTemplate: StateFlow<PromptTemplateSummary?>
-    val isStreamingEnabled: StateFlow<Boolean>
+    val executionPreferences: StateFlow<ExecutionPreferences>
+    val latestDiagnostics: StateFlow<TurnDiagnostics?>
 
     suspend fun sendMessage(text: String)
     fun stopGeneration()
     fun setStreamingEnabled(enabled: Boolean)
+    fun setMaxToolIterations(value: Int)
+    fun setShowThinking(enabled: Boolean)
+    fun setShowDiagnostics(enabled: Boolean)
     fun clear()
     fun updateInstructions(text: String)
     fun getModelInfo(): ModelInfo
+    fun getLatestDiagnostics(): TurnDiagnostics?
+    fun getToolCallTimeline(): List<ToolCallTimelineEntry>
     fun dismissError()
 
     fun getAvailableTemplates(): List<PromptTemplateSummary>

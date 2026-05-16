@@ -112,10 +112,11 @@ class AutoFunctionCalling(
         connector: ChatCompletionConnector,
         plugins: PluginRegistry,
         settings: ExecutionSettings = ExecutionSettings(),
+        outLog: MutableList<ToolCallRecord>? = null,
     ): Flow<StreamingChunk> = flow {
         val toolDefs = buildToolDefinitions(plugins)
         val settingsWithTools = settings.copy(tools = toolDefs)
-        val toolCallLog = mutableListOf<ToolCallRecord>()
+        val toolCallLog = outLog ?: mutableListOf<ToolCallRecord>()
 
         // Run tool-call loop non-streaming until no more tool calls remain.
         for (iteration in 0 until maxIterations) {

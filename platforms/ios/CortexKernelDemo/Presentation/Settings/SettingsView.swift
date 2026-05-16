@@ -13,10 +13,37 @@ struct SettingsView: View {
                         get: { viewModel.isStreamingEnabled },
                         set: { viewModel.setStreamingEnabled($0) }
                     ))
+                    Stepper(
+                        "Max tool iterations: \(viewModel.maxToolIterations)",
+                        value: Binding(
+                            get: { viewModel.maxToolIterations },
+                            set: { viewModel.setMaxToolIterations($0) }
+                        ),
+                        in: 1...20
+                    )
+                    Toggle("Show thinking in chat", isOn: Binding(
+                        get: { viewModel.showThinking },
+                        set: { viewModel.setShowThinking($0) }
+                    ))
+                    Toggle("Show diagnostics on Info", isOn: Binding(
+                        get: { viewModel.showDiagnostics },
+                        set: { viewModel.setShowDiagnostics($0) }
+                    ))
                 } header: {
-                    Text("Streaming")
+                    Text("Execution")
+                }
+
+                Section {
+                    ForEach(viewModel.plugins) { plugin in
+                        Toggle(plugin.name, isOn: Binding(
+                            get: { plugin.isEnabled },
+                            set: { viewModel.setPluginEnabled(plugin.name, enabled: $0) }
+                        ))
+                    }
+                } header: {
+                    Text("Plugins")
                 } footer: {
-                    Text("When enabled, responses stream word-by-word. Disable for single-shot delivery.")
+                    Text("Disabled plugins are excluded from automatic tool calling in chat.")
                 }
 
                 Section {

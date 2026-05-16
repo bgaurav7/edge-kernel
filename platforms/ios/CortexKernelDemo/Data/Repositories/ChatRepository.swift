@@ -9,14 +9,20 @@ protocol ChatRepository: AnyObject {
     var selectedTemplate: PromptTemplateSummary? { get }
     var templateVariables: [String: String] { get }
     var activeTemplate: PromptTemplateSummary? { get }
-    var isStreamingEnabled: Bool { get }
+    var executionPreferences: ExecutionPreferences { get }
+    var latestDiagnostics: TurnDiagnostics? { get }
 
     func sendMessage(_ text: String) async
     func stopGeneration()
     func setStreamingEnabled(_ enabled: Bool)
+    func setMaxToolIterations(_ value: Int)
+    func setShowThinking(_ enabled: Bool)
+    func setShowDiagnostics(_ enabled: Bool)
     func clear()
     func updateInstructions(_ text: String)
     func getModelInfo() -> ModelInfo
+    func getLatestDiagnostics() -> TurnDiagnostics?
+    func getToolCallTimeline() -> [ToolCallTimelineEntry]
     func dismissError()
 
     func getAvailableTemplates() -> [PromptTemplateSummary]

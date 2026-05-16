@@ -3,12 +3,15 @@ package com.cortexswarm.cortexkernel.demo.domain
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepositoryImpl
 import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
+import com.cortexswarm.cortexkernel.demo.domain.models.ExecutionPreferences
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
 import com.cortexswarm.cortexkernel.demo.domain.models.MessageRole
 import com.cortexswarm.cortexkernel.demo.domain.models.ModelInfo
 import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.RenderedTemplatePreview
+import com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry
+import com.cortexswarm.cortexkernel.demo.domain.models.TurnDiagnostics
 import com.cortexswarm.cortexkernel.demo.domain.templates.BuiltInTemplates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +39,15 @@ class FakeChatRepository : ChatRepository {
     private val _activeTemplate = MutableStateFlow<PromptTemplateSummary?>(null)
     override val activeTemplate: StateFlow<PromptTemplateSummary?> = _activeTemplate.asStateFlow()
 
+    private val _executionPreferences = MutableStateFlow(ExecutionPreferences())
+    override val executionPreferences: StateFlow<ExecutionPreferences> = _executionPreferences.asStateFlow()
+
+    private val _latestDiagnostics = MutableStateFlow<TurnDiagnostics?>(null)
+    override val latestDiagnostics: StateFlow<TurnDiagnostics?> = _latestDiagnostics.asStateFlow()
+
     var sendMessageCalls = 0
     var clearCalls = 0
+    var stopGenerationCalls = 0
     var updateInstructionsCalls = 0
     var selectTemplateCalls = 0
     var applyActiveTemplateCalls = 0
@@ -59,9 +69,31 @@ class FakeChatRepository : ChatRepository {
         _messages.value += ChatMessage(role = MessageRole.User, text = text)
     }
 
+    override fun stopGeneration() {
+        stopGenerationCalls++
+        _isLoading.value = false
+    }
+
+    override fun setStreamingEnabled(enabled: Boolean) {
+        _executionPreferences.value = _executionPreferences.value.copy(isStreamingEnabled = enabled)
+    }
+
+    override fun setMaxToolIterations(value: Int) {
+        _executionPreferences.value = _executionPreferences.value.copy(maxToolIterations = value)
+    }
+
+    override fun setShowThinking(enabled: Boolean) {
+        _executionPreferences.value = _executionPreferences.value.copy(showThinking = enabled)
+    }
+
+    override fun setShowDiagnostics(enabled: Boolean) {
+        _executionPreferences.value = _executionPreferences.value.copy(showDiagnostics = enabled)
+    }
+
     override fun clear() {
         clearCalls++
         _messages.value = emptyList()
+        _latestDiagnostics.value = null
     }
 
     override fun updateInstructions(text: String) {
@@ -75,6 +107,11 @@ class FakeChatRepository : ChatRepository {
         modelId = "fake-1",
         turnCount = _messages.value.count { it.role == MessageRole.Assistant },
     )
+
+    override fun getLatestDiagnostics(): TurnDiagnostics? = _latestDiagnostics.value
+
+    override fun getToolCallTimeline(): List<ToolCallTimelineEntry> =
+        _latestDiagnostics.value?.toolCalls ?: emptyList()
 
     override fun dismissError() {
         _error.value = null

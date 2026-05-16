@@ -2,11 +2,15 @@ package com.cortexswarm.cortexkernel.demo.presentation.info
 
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
 import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
+import com.cortexswarm.cortexkernel.demo.presentation.chat.ToolCallUiModel
 
 data class InfoUiState(
-    val connectorName: String = "",
-    val modelId: String = "",
-    val turnCount: Int = 0,
+    val modelInfo: ModelInfoUiModel? = null,
+    val usage: UsageUiModel? = null,
+    val timing: TimingUiModel? = null,
+    val thinkingContent: String? = null,
+    val toolCalls: List<ToolCallUiModel> = emptyList(),
+    val showDiagnostics: Boolean = true,
     val plugins: List<PluginSummary> = emptyList(),
     val selectedPluginName: String? = null,
     val selectedFunctionName: String? = null,

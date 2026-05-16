@@ -2,8 +2,10 @@ package com.cortexswarm.cortexkernel.demo.presentation.info
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationRequest
 import com.cortexswarm.cortexkernel.demo.domain.usecases.FetchModelInfoUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.GetDiagnosticsUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.GetPluginsUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.InvokePluginFunctionUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.SetPluginEnabledUseCase
@@ -17,9 +19,11 @@ import kotlinx.coroutines.launch
 
 class InfoViewModel(
     private val fetchModelInfo: FetchModelInfoUseCase,
+    private val getDiagnostics: GetDiagnosticsUseCase,
     private val getPlugins: GetPluginsUseCase,
     private val setPluginEnabledUseCase: SetPluginEnabledUseCase,
     private val invokePluginFunction: InvokePluginFunctionUseCase,
+    private val repository: ChatRepository,
 ) : ViewModel() {
 
     private val selection = MutableStateFlow(SelectionState())
@@ -27,17 +31,27 @@ class InfoViewModel(
     private val pluginError = MutableStateFlow<String?>(null)
     private val refreshTick = MutableStateFlow(0)
 
+    private val panelState = combine(selection, invocation, pluginError, refreshTick) { sel, inv, error, _ ->
+        PanelState(sel, inv, error)
+    }
+
     val uiState: StateFlow<InfoUiState> = combine(
-        selection,
-        invocation,
-        pluginError,
-        refreshTick,
-    ) { sel, inv, error, _ ->
+        panelState,
+        repository.latestDiagnostics,
+        repository.executionPreferences,
+    ) { panel, diagnostics, prefs ->
+        val sel = panel.selection
+        val inv = panel.invocation
+        val error = panel.pluginError
         val info = fetchModelInfo()
+        val diag = if (prefs.showDiagnostics) diagnostics else null
         InfoUiState(
-            connectorName = info.connectorName,
-            modelId = info.modelId,
-            turnCount = info.turnCount,
+            modelInfo = info.toUiModel(),
+            usage = diag?.toUsageUiModel(),
+            timing = diag?.toTimingUiModel(),
+            thinkingContent = diag?.thinkingContent,
+            toolCalls = diag?.toolCallsUi() ?: emptyList(),
+            showDiagnostics = prefs.showDiagnostics,
             plugins = getPlugins(),
             selectedPluginName = sel.pluginName,
             selectedFunctionName = sel.functionName,
@@ -53,13 +67,13 @@ class InfoViewModel(
         initialValue = InfoUiState(),
     )
 
-    fun refreshPlugins() {
+    fun refresh() {
         refreshTick.update { it + 1 }
     }
 
     fun setPluginEnabled(pluginName: String, enabled: Boolean) {
         setPluginEnabledUseCase(pluginName, enabled)
-        refreshPlugins()
+        refresh()
     }
 
     fun selectFunction(pluginName: String, functionName: String) {
@@ -119,5 +133,11 @@ class InfoViewModel(
         val lastResult: com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult? = null,
         val lastInvoked: String? = null,
         val isInvoking: Boolean = false,
+    )
+
+    private data class PanelState(
+        val selection: SelectionState,
+        val invocation: InvocationState,
+        val pluginError: String?,
     )
 }

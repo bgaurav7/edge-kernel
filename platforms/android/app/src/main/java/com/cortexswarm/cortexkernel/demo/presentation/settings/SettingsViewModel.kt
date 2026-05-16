@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
 import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
+import com.cortexswarm.cortexkernel.demo.domain.usecases.GetPluginsUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.GetTemplatesUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.SelectTemplateUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.SendMessageUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.SetPluginEnabledUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.UpdateInstructionsUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.UpdateTemplateVariablesUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,12 +25,15 @@ class SettingsViewModel(
     private val getTemplates: GetTemplatesUseCase,
     private val selectTemplate: SelectTemplateUseCase,
     private val updateTemplateVariables: UpdateTemplateVariablesUseCase,
+    private val getPlugins: GetPluginsUseCase,
+    private val setPluginEnabledUseCase: SetPluginEnabledUseCase,
     private val repository: ChatRepository,
 ) : ViewModel() {
 
     private val showConfirmation = MutableStateFlow(false)
     private val showTemplateApplied = MutableStateFlow(false)
     private val templateError = MutableStateFlow<String?>(null)
+    private val refreshPlugins = MutableStateFlow(0)
 
     private val repositoryState = combine(
         repository.instructions,
@@ -40,9 +45,12 @@ class SettingsViewModel(
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
-        combine(repositoryState, showConfirmation, showTemplateApplied, templateError) { a, b, c, d -> listOf(a, b, c, d) },
-        repository.isStreamingEnabled,
-    ) { parts, streamingEnabled ->
+        combine(repositoryState, showConfirmation, showTemplateApplied, templateError) { a, b, c, d ->
+            listOf(a, b, c, d)
+        },
+        repository.executionPreferences,
+        refreshPlugins,
+    ) { parts, prefs, _ ->
         @Suppress("UNCHECKED_CAST")
         val repo = parts[0] as RepositoryTemplateState
         val confirmed = parts[1] as Boolean
@@ -60,7 +68,11 @@ class SettingsViewModel(
             previewHasUnresolvedPlaceholders = preview.hasUnresolvedPlaceholders,
             showTemplateAppliedConfirmation = applied,
             templateError = error,
-            isStreamingEnabled = streamingEnabled,
+            isStreamingEnabled = prefs.isStreamingEnabled,
+            maxToolIterations = prefs.maxToolIterations,
+            showThinking = prefs.showThinking,
+            showDiagnostics = prefs.showDiagnostics,
+            plugins = getPlugins(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -128,6 +140,23 @@ class SettingsViewModel(
 
     fun setStreamingEnabled(enabled: Boolean) {
         repository.setStreamingEnabled(enabled)
+    }
+
+    fun setMaxToolIterations(value: Int) {
+        repository.setMaxToolIterations(value)
+    }
+
+    fun setShowThinking(enabled: Boolean) {
+        repository.setShowThinking(enabled)
+    }
+
+    fun setShowDiagnostics(enabled: Boolean) {
+        repository.setShowDiagnostics(enabled)
+    }
+
+    fun setPluginEnabled(pluginName: String, enabled: Boolean) {
+        setPluginEnabledUseCase(pluginName, enabled)
+        refreshPlugins.update { it + 1 }
     }
 
     private data class RepositoryTemplateState(

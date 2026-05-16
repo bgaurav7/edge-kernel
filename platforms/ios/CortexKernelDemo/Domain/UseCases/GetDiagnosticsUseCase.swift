@@ -1,0 +1,13 @@
+import Foundation
+
+struct GetDiagnosticsUseCase {
+    private let repository: ChatRepository
+
+    init(repository: ChatRepository) {
+        self.repository = repository
+    }
+
+    func callAsFunction() -> TurnDiagnostics? {
+        repository.getLatestDiagnostics()
+    }
+}

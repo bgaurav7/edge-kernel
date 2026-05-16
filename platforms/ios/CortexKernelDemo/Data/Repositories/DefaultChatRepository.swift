@@ -14,8 +14,8 @@ final class DefaultChatRepository: ChatRepository {
     private(set) var selectedTemplate: PromptTemplateSummary?
     private(set) var templateVariables: [String: String] = [:]
     private(set) var activeTemplate: PromptTemplateSummary?
-
-    private(set) var isStreamingEnabled: Bool = true
+    private(set) var executionPreferences = ExecutionPreferences()
+    private(set) var latestDiagnostics: TurnDiagnostics?
 
     private let kernel: CortexKernel
     private let connector: StubConnector
@@ -33,7 +33,6 @@ final class DefaultChatRepository: ChatRepository {
     func sendMessage(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isLoading else { return }
-
         let prompt = resolvePrompt(userText: trimmed)
         guard !prompt.isEmpty else { return }
 
@@ -41,88 +40,182 @@ final class DefaultChatRepository: ChatRepository {
         error = nil
         messages.append(ConversationMessage(role: .user, text: prompt))
 
-        if isStreamingEnabled {
-            await sendMessageStreaming(prompt)
-        } else {
-            await sendMessageBlocking(prompt)
+        streamingTask = Task {
+            if executionPreferences.isStreamingEnabled {
+                await sendMessageStreaming(prompt)
+            } else {
+                await sendMessageBlocking(prompt)
+            }
         }
+        await streamingTask?.value
     }
 
     func stopGeneration() {
         streamingTask?.cancel()
         streamingTask = nil
+        messages = messages.map { msg in
+            msg.isStreaming ? ConversationMessage(
+                id: msg.id, role: msg.role, text: msg.text,
+                isError: msg.isError, isStreaming: false,
+                toolCalls: msg.toolCalls, thinkingContent: msg.thinkingContent
+            ) : msg
+        }
+        isLoading = false
     }
 
     func setStreamingEnabled(_ enabled: Bool) {
-        isStreamingEnabled = enabled
+        executionPreferences.isStreamingEnabled = enabled
+    }
+
+    func setMaxToolIterations(_ value: Int) {
+        executionPreferences.maxToolIterations = min(max(value, 1), 20)
+    }
+
+    func setShowThinking(_ enabled: Bool) {
+        executionPreferences.showThinking = enabled
+    }
+
+    func setShowDiagnostics(_ enabled: Bool) {
+        executionPreferences.showDiagnostics = enabled
     }
 
     private func sendMessageBlocking(_ prompt: String) async {
+        let started = Date()
         do {
-            try await Task.sleep(nanoseconds: 700_000_000)
-            let response = try agent.invoke(prompt)
+            let response = try agent.invoke(
+                prompt,
+                options: AgentInvokeOptions(maxToolIterations: executionPreferences.maxToolIterations),
+                plugins: activePlugins()
+            )
             lastModelId = response.modelId
-            messages.append(ConversationMessage(role: .assistant, text: response.text))
+            publishAssistantTurn(
+                prompt: prompt,
+                rawText: response.text,
+                modelId: response.modelId,
+                toolLog: response.toolCallLog,
+                elapsedMs: Int64(Date().timeIntervalSince(started) * 1000)
+            )
         } catch {
-            let message = error.localizedDescription
-            messages.append(ConversationMessage(role: .assistant, text: "Error: \(message)", isError: true))
-            self.error = message
+            if !Task.isCancelled {
+                let message = error.localizedDescription
+                messages.append(ConversationMessage(role: .assistant, text: "Error: \(message)", isError: true))
+                self.error = message
+            }
         }
         isLoading = false
+        streamingTask = nil
     }
 
     private func sendMessageStreaming(_ prompt: String) async {
         let streamingId = UUID()
         messages.append(ConversationMessage(id: streamingId, role: .assistant, text: "", isStreaming: true))
+        let started = Date()
 
-        let task = Task { [weak self] in
-            guard let self else { return }
-            do {
-                let stream = try self.agent.invokeStreaming(prompt)
-                for try await chunk in stream {
-                    guard !Task.isCancelled else { break }
-                    guard let idx = self.messages.firstIndex(where: { $0.id == streamingId }) else { continue }
-                    if !chunk.isFinal {
-                        self.messages[idx] = ConversationMessage(
-                            id: streamingId,
-                            role: .assistant,
-                            text: self.messages[idx].text + chunk.textDelta,
-                            isStreaming: true
-                        )
-                    } else {
-                        self.lastModelId = chunk.modelId
-                        self.messages[idx] = ConversationMessage(
-                            id: streamingId,
-                            role: .assistant,
-                            text: self.messages[idx].text,
-                            isStreaming: false
-                        )
-                    }
-                }
-            } catch {
-                if let idx = self.messages.firstIndex(where: { $0.id == streamingId }) {
-                    let existing = self.messages[idx].text
-                    self.messages[idx] = ConversationMessage(
+        do {
+            let stream = try agent.invokeStreaming(
+                prompt,
+                options: AgentInvokeOptions(maxToolIterations: executionPreferences.maxToolIterations),
+                plugins: activePlugins()
+            )
+            for try await chunk in stream {
+                guard !Task.isCancelled else { break }
+                guard let idx = messages.firstIndex(where: { $0.id == streamingId }) else { continue }
+                if !chunk.isFinal {
+                    let current = messages[idx]
+                    messages[idx] = ConversationMessage(
                         id: streamingId,
                         role: .assistant,
-                        text: existing.isEmpty ? "Error: \(error.localizedDescription)" : existing,
-                        isError: existing.isEmpty,
-                        isStreaming: false
+                        text: current.text + chunk.textDelta,
+                        isStreaming: true
                     )
-                    if existing.isEmpty { self.error = error.localizedDescription }
+                } else {
+                    lastModelId = chunk.modelId
                 }
             }
-            self.isLoading = false
-            self.streamingTask = nil
+            guard let idx = messages.firstIndex(where: { $0.id == streamingId }) else { return }
+            let raw = messages[idx].text
+            let elapsed = Int64(Date().timeIntervalSince(started) * 1000)
+            let timeline = ToolCallMapper.map(agent.lastToolCallLog, totalMs: elapsed)
+            let parsed = ResponseParser.extractThinking(from: raw)
+            messages[idx] = ConversationMessage(
+                id: streamingId,
+                role: .assistant,
+                text: parsed.visible,
+                isStreaming: false,
+                toolCalls: timeline,
+                thinkingContent: parsed.thinking
+            )
+            recordDiagnostics(prompt: prompt, text: parsed.visible, timeline: timeline, thinking: parsed.thinking, elapsedMs: elapsed, modelId: lastModelId)
+        } catch {
+            if !Task.isCancelled, let idx = messages.firstIndex(where: { $0.id == streamingId }) {
+                let existing = messages[idx].text
+                messages[idx] = ConversationMessage(
+                    id: streamingId,
+                    role: .assistant,
+                    text: existing.isEmpty ? "Error: \(error.localizedDescription)" : existing,
+                    isError: existing.isEmpty,
+                    isStreaming: false
+                )
+                if existing.isEmpty { self.error = error.localizedDescription }
+            }
         }
-        streamingTask = task
-        await task.value
+        isLoading = false
+        streamingTask = nil
+    }
+
+    private func publishAssistantTurn(
+        prompt: String,
+        rawText: String,
+        modelId: String?,
+        toolLog: [ToolCallRecord],
+        elapsedMs: Int64
+    ) {
+        lastModelId = modelId
+        let timeline = ToolCallMapper.map(toolLog, totalMs: elapsedMs)
+        let parsed = ResponseParser.extractThinking(from: rawText)
+        latestDiagnostics = TurnDiagnostics(
+            promptTokens: ResponseParser.estimateTokens(prompt),
+            completionTokens: ResponseParser.estimateTokens(rawText),
+            totalTokens: ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(rawText),
+            thinkingContent: parsed.thinking,
+            executionMs: elapsedMs,
+            toolCalls: timeline,
+            modelId: modelId
+        )
+        messages.append(ConversationMessage(
+            role: .assistant,
+            text: parsed.visible,
+            toolCalls: timeline,
+            thinkingContent: parsed.thinking
+        ))
+    }
+
+    private func recordDiagnostics(
+        prompt: String,
+        text: String,
+        timeline: [ToolCallTimelineEntry],
+        thinking: String?,
+        elapsedMs: Int64,
+        modelId: String?
+    ) {
+        latestDiagnostics = TurnDiagnostics(
+            promptTokens: ResponseParser.estimateTokens(prompt),
+            completionTokens: ResponseParser.estimateTokens(text),
+            totalTokens: ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(text),
+            thinkingContent: thinking,
+            executionMs: elapsedMs,
+            toolCalls: timeline,
+            modelId: modelId
+        )
     }
 
     func clear() {
+        streamingTask?.cancel()
+        streamingTask = nil
         agent = ChatCompletionAgent(kernel: kernel, instructions: instructions)
         messages = []
         error = nil
+        latestDiagnostics = nil
     }
 
     func updateInstructions(_ text: String) {
@@ -135,21 +228,26 @@ final class DefaultChatRepository: ChatRepository {
         ModelInfo(
             connectorName: StubConnector.connectorName,
             modelId: lastModelId ?? StubConnector.modelId,
-            turnCount: messages.filter { $0.role == .assistant && !$0.isError }.count
+            turnCount: messages.filter { $0.role == .assistant && !$0.isError }.count,
+            modelName: StubConnector.modelName,
+            modelFamily: StubConnector.modelFamily,
+            backend: StubConnector.backend,
+            contextWindow: StubConnector.contextWindow,
+            supportedModalities: ["text"]
         )
     }
 
-    func dismissError() {
-        error = nil
+    func getLatestDiagnostics() -> TurnDiagnostics? { latestDiagnostics }
+
+    func getToolCallTimeline() -> [ToolCallTimelineEntry] {
+        latestDiagnostics?.toolCalls ?? messages.last(where: { $0.role == .assistant })?.toolCalls ?? []
     }
 
-    func getAvailableTemplates() -> [PromptTemplateSummary] {
-        BuiltInTemplates.all
-    }
+    func dismissError() { error = nil }
 
-    func getSelectedTemplate() -> PromptTemplateSummary? {
-        selectedTemplate
-    }
+    func getAvailableTemplates() -> [PromptTemplateSummary] { BuiltInTemplates.all }
+
+    func getSelectedTemplate() -> PromptTemplateSummary? { selectedTemplate }
 
     func selectTemplate(_ templateId: String?) {
         guard let templateId else {
@@ -157,9 +255,7 @@ final class DefaultChatRepository: ChatRepository {
             templateVariables = [:]
             return
         }
-        guard let summary = BuiltInTemplates.all.first(where: { $0.templateId == templateId }) else {
-            return
-        }
+        guard let summary = BuiltInTemplates.all.first(where: { $0.templateId == templateId }) else { return }
         selectedTemplate = summary
         templateVariables = Dictionary(uniqueKeysWithValues: summary.variableNames.map { ($0, "") })
     }
@@ -180,11 +276,7 @@ final class DefaultChatRepository: ChatRepository {
     @discardableResult
     func applyActiveTemplate() throws -> RenderedTemplatePreview {
         guard let selection = selectedTemplate else {
-            throw NSError(
-                domain: "ChatRepository",
-                code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "No template selected"]
-            )
+            throw NSError(domain: "ChatRepository", code: 2, userInfo: [NSLocalizedDescriptionKey: "No template selected"])
         }
         let missing = selection.variableNames.filter {
             templateVariables[$0, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -193,10 +285,7 @@ final class DefaultChatRepository: ChatRepository {
             throw NSError(
                 domain: "ChatRepository",
                 code: 3,
-                userInfo: [
-                    NSLocalizedDescriptionKey:
-                        "Fill all template variables before applying: \(missing.joined(separator: ", "))",
-                ]
+                userInfo: [NSLocalizedDescriptionKey: "Fill all template variables: \(missing.joined(separator: ", "))"]
             )
         }
         let preview = renderSelectedTemplatePreview()
@@ -212,12 +301,8 @@ final class DefaultChatRepository: ChatRepository {
                     FunctionSummary(
                         name: meta.name,
                         description: meta.description,
-                        parameters: meta.parameters.map { param in
-                            FunctionParameter(
-                                name: param.name,
-                                description: param.description,
-                                isRequired: param.isRequired
-                            )
+                        parameters: meta.parameters.map {
+                            FunctionParameter(name: $0.name, description: $0.description, isRequired: $0.isRequired)
                         }
                     )
                 }
@@ -231,11 +316,7 @@ final class DefaultChatRepository: ChatRepository {
     }
 
     func setPluginEnabled(pluginName: String, enabled: Bool) {
-        if enabled {
-            disabledPlugins.remove(pluginName)
-        } else {
-            disabledPlugins.insert(pluginName)
-        }
+        if enabled { disabledPlugins.remove(pluginName) } else { disabledPlugins.insert(pluginName) }
     }
 
     func invokePluginFunction(
@@ -244,48 +325,32 @@ final class DefaultChatRepository: ChatRepository {
         arguments: [String: String]
     ) async -> FunctionInvocationResult {
         if disabledPlugins.contains(pluginName) {
-            return FunctionInvocationResult(
-                success: false,
-                value: nil,
-                errorMessage: "Plugin \"\(pluginName)\" is disabled"
-            )
+            return FunctionInvocationResult(success: false, value: nil, errorMessage: "Plugin \"\(pluginName)\" is disabled")
         }
         guard kernel.plugins.getFunction(pluginName: pluginName, functionName: functionName) != nil else {
-            return FunctionInvocationResult(
-                success: false,
-                value: nil,
-                errorMessage: "Function not found: \(pluginName).\(functionName)"
-            )
+            return FunctionInvocationResult(success: false, value: nil, errorMessage: "Function not found")
         }
         let fn = kernel.plugins.getFunction(pluginName: pluginName, functionName: functionName)!
-        let missing = fn.metadata.parameters
-            .filter(\.isRequired)
-            .map(\.name)
+        let missing = fn.metadata.parameters.filter(\.isRequired).map(\.name)
             .filter { arguments[$0]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false }
         if !missing.isEmpty {
-            return FunctionInvocationResult(
-                success: false,
-                value: nil,
-                errorMessage: "Missing required parameters: \(missing.joined(separator: ", "))"
-            )
+            return FunctionInvocationResult(success: false, value: nil, errorMessage: "Missing: \(missing.joined(separator: ", "))")
         }
         do {
             let result = try kernel.invokeFunction(pluginName, functionName, arguments: arguments)
             switch result {
-            case .success(let value):
-                return FunctionInvocationResult(success: true, value: value, errorMessage: nil)
-            case .failure(let message):
-                return FunctionInvocationResult(success: false, value: nil, errorMessage: message)
+            case .success(let value): return FunctionInvocationResult(success: true, value: value, errorMessage: nil)
+            case .failure(let message): return FunctionInvocationResult(success: false, value: nil, errorMessage: message)
             }
-        } catch let error as PluginNotFoundError {
-            return FunctionInvocationResult(success: false, value: nil, errorMessage: error.localizedDescription)
-        } catch let error as FunctionNotFoundError {
-            return FunctionInvocationResult(success: false, value: nil, errorMessage: error.localizedDescription)
-        } catch let error as FunctionInvocationError {
-            return FunctionInvocationResult(success: false, value: nil, errorMessage: error.message)
         } catch {
             return FunctionInvocationResult(success: false, value: nil, errorMessage: error.localizedDescription)
         }
+    }
+
+    private func activePlugins() -> PluginRegistry {
+        let filtered = PluginRegistry()
+        kernel.plugins.allPlugins.filter { !disabledPlugins.contains($0.name) }.forEach { filtered.add($0) }
+        return filtered
     }
 
     private func resolvePrompt(userText: String) -> String {
@@ -299,29 +364,17 @@ final class DefaultChatRepository: ChatRepository {
         }
         var rendered = renderKernelTemplate(kernelTemplate, variables: vars)
         if rendered.hasUnresolvedPlaceholders, !userText.isEmpty {
-            let text = rendered.text.replacingOccurrences(
-                of: #"\{\{\w+\}\}"#,
-                with: userText,
-                options: .regularExpression
-            )
-            let stillUnresolved = text.range(of: #"\{\{\w+\}\}"#, options: .regularExpression) != nil
-            rendered = RenderedTemplatePreview(text: text, hasUnresolvedPlaceholders: stillUnresolved)
+            let text = rendered.text.replacingOccurrences(of: #"\{\{\w+\}\}"#, with: userText, options: .regularExpression)
+            rendered = RenderedTemplatePreview(text: text, hasUnresolvedPlaceholders: false)
         }
         return rendered.text
     }
 
-    private func renderKernelTemplate(
-        _ template: KernelPromptTemplate,
-        variables: [String: String]
-    ) -> RenderedTemplatePreview {
+    private func renderKernelTemplate(_ template: KernelPromptTemplate, variables: [String: String]) -> RenderedTemplatePreview {
         let text = template.render(variables)
-        let hasUnresolved = placeholderRegex.firstMatch(
-            in: text,
-            range: NSRange(text.startIndex..., in: text)
-        ) != nil
+        let hasUnresolved = text.range(of: #"\{\{\w+\}\}"#, options: .regularExpression) != nil
         return RenderedTemplatePreview(text: text, hasUnresolvedPlaceholders: hasUnresolved)
     }
 
     private let chatVariableKeys: Set<String> = ["text", "input", "message", "code"]
-    private let placeholderRegex = try! NSRegularExpression(pattern: #"\{\{\w+\}\}"#)
 }

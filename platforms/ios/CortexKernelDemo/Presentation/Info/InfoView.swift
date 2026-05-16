@@ -6,14 +6,51 @@ struct InfoView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Connector") {
-                    LabeledContent("Type", value: viewModel.connectorName)
-                    LabeledContent("Model ID", value: viewModel.modelId)
-                    LabeledContent("Turns", value: "\(viewModel.turnCount)")
+                Section("Model") {
+                    let model = viewModel.modelInfo
+                    LabeledContent("Connector", value: model.connectorName)
+                    LabeledContent("Model", value: model.modelName)
+                    LabeledContent("ID", value: model.modelId)
+                    LabeledContent("Family", value: model.modelFamily)
+                    LabeledContent("Backend", value: model.backend)
+                    LabeledContent("Context", value: "\(model.contextWindow) tokens")
+                    LabeledContent("Modalities", value: model.supportedModalities.joined(separator: ", "))
+                    LabeledContent("Turns", value: "\(model.turnCount)")
+                }
+
+                if let diag = viewModel.diagnostics {
+                    Section("Token usage") {
+                        LabeledContent("Prompt", value: "\(diag.promptTokens)")
+                        LabeledContent("Completion", value: "\(diag.completionTokens)")
+                        LabeledContent("Total", value: "\(diag.totalTokens)")
+                    }
+                    Section("Execution") {
+                        LabeledContent("Duration", value: "\(diag.executionMs) ms")
+                    }
+                    if let thinking = diag.thinkingContent {
+                        Section("Thinking") {
+                            Text(thinking)
+                                .font(.caption)
+                        }
+                    }
+                    if !diag.toolCalls.isEmpty {
+                        Section("Last tool calls") {
+                            ForEach(diag.toolCalls, id: \.id) { call in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("\(call.pluginName).\(call.functionName)")
+                                        .font(.caption.weight(.semibold))
+                                    Text("\(call.success ? "success" : "failure") · \(call.durationMs) ms")
+                                        .font(.caption2)
+                                    Text(call.result)
+                                        .font(.caption2.monospaced())
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Section("SDK") {
-                    LabeledContent("Phase", value: "1–4 — Kernel, Agent, Templates, Plugins")
+                    LabeledContent("Phase", value: "1–7 — through Diagnostics")
                     LabeledContent("Components") {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("CortexKernel")
@@ -46,7 +83,7 @@ struct InfoView: View {
                 } header: {
                     Text("Plugins")
                 } footer: {
-                    Text("Enable plugins and manually invoke functions.")
+                    Text("Plugin toggles for chat are in Settings. Invoke functions here for testing.")
                 }
             }
             .navigationTitle("Info")
@@ -75,11 +112,8 @@ private struct PluginInfoSection: View {
                     }
                 }
                 Spacer()
-                Toggle("", isOn: Binding(
-                    get: { plugin.isEnabled },
-                    set: { viewModel.setPluginEnabled(pluginName: plugin.name, enabled: $0) }
-                ))
-                .labelsHidden()
+                Image(systemName: plugin.isEnabled ? "checkmark.circle" : "xmark.circle")
+                    .foregroundStyle(plugin.isEnabled ? .green : .secondary)
             }
         }
     }

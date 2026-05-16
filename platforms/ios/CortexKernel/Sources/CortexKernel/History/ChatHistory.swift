@@ -12,21 +12,27 @@ public enum AuthorRole: String, Sendable {
 public struct ChatMessage: Sendable {
     public let role: AuthorRole
     public let content: String
-    /// Optional display name (used in multi-agent scenarios).
     public let name: String?
+    public let toolCallId: String?
+    public let toolCalls: [ToolCall]?
 
-    public init(role: AuthorRole, content: String, name: String? = nil) {
+    public init(
+        role: AuthorRole,
+        content: String,
+        name: String? = nil,
+        toolCallId: String? = nil,
+        toolCalls: [ToolCall]? = nil
+    ) {
         self.role = role
         self.content = content
         self.name = name
+        self.toolCallId = toolCallId
+        self.toolCalls = toolCalls
     }
 }
 
 /// Ordered list of ``ChatMessage``s representing the full conversation context.
-///
-/// Used by ``ChatCompletionAgent`` to build the prompt payload and accumulate
-/// streaming responses.
-public final class ChatHistory {
+public final class ChatHistory: @unchecked Sendable {
     private var _messages: [ChatMessage] = []
     public var messages: [ChatMessage] { _messages }
 
@@ -42,6 +48,14 @@ public final class ChatHistory {
 
     public func addAssistantMessage(_ content: String) {
         add(role: .assistant, content: content)
+    }
+
+    public func addAssistantWithToolCallsMessage(_ toolCalls: [ToolCall]) {
+        _messages.append(ChatMessage(role: .assistant, content: "", toolCalls: toolCalls))
+    }
+
+    public func addToolResultMessage(toolCallId: String, result: String) {
+        _messages.append(ChatMessage(role: .tool, content: result, toolCallId: toolCallId))
     }
 
     private func add(role: AuthorRole, content: String, name: String? = nil) {
