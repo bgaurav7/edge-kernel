@@ -13,7 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TemplatePhase3Test {
+class TemplateTest {
 
     // ── Fakes ──────────────────────────────────────────────────────────────
 
@@ -180,10 +180,10 @@ class TemplatePhase3Test {
         assertEquals("", v.defaultValue)
     }
 
-    // ── Full Phase 3 flow ──────────────────────────────────────────────────
+    // ── Full full flow ──────────────────────────────────────────────────
 
     @Test
-    fun `full Phase 3 flow — template to agent response`() {
+    fun `template to agent response`() {
         val connector = EchoConnector()
         val kernel = CortexKernel.builder().addConnector(connector).build()
         val agent = ChatCompletionAgent(

@@ -64,7 +64,7 @@ private func buildKernel(
 
 // MARK: - Single tool call
 
-@Suite("Phase 5 — Single tool call")
+@Suite("Single tool call")
 struct AutoFunctionCallingSingleTests {
 
     @Test("model requests function, result injected, final text returned")
@@ -124,7 +124,7 @@ struct AutoFunctionCallingSingleTests {
 
 // MARK: - Multi-step tool calls
 
-@Suite("Phase 5 — Multi-step tool calls")
+@Suite("Multi-step tool calls")
 struct AutoFunctionCallingMultiStepTests {
 
     @Test("two sequential tool calls before final answer")
@@ -167,7 +167,7 @@ struct AutoFunctionCallingMultiStepTests {
 
 // MARK: - Iteration limit
 
-@Suite("Phase 5 — Iteration limit")
+@Suite("Iteration limit")
 struct AutoFunctionCallingIterationLimitTests {
 
     @Test("forces final call without tools when maxIterations reached")
@@ -209,7 +209,7 @@ struct AutoFunctionCallingIterationLimitTests {
 
 // MARK: - Unknown function graceful fallback
 
-@Suite("Phase 5 — Unknown function fallback")
+@Suite("Unknown function fallback")
 struct AutoFunctionCallingUnknownFunctionTests {
 
     @Test("unknown function call recorded as error result and loop continues")
@@ -228,12 +228,12 @@ struct AutoFunctionCallingUnknownFunctionTests {
     }
 }
 
-// MARK: - Full Phase 5 flow
+// MARK: - Full  flow
 
-@Suite("Phase 5 — Full flow")
+@Suite("Full flow")
 struct AutoFunctionCallingFullFlowTests {
 
-    @Test("full Phase 5 flow — kernel with plugin auto-calls Weather getForecast")
+    @Test("full  flow — kernel with plugin auto-calls Weather getForecast")
     func fullFlow() throws {
         let connector = ScriptedConnector(
             InferenceResult(toolCalls: [ToolCall(id: "id1", name: "Weather.getForecast", arguments: ["city": "Mumbai"])]),

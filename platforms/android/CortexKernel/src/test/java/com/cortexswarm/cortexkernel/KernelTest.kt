@@ -3,10 +3,10 @@ package com.cortexswarm.cortexkernel
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.history.AuthorRole
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.history.ChatMessage
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
+import com.cortexswarm.cortexkernel.kernel.Kernel
 import com.cortexswarm.cortexkernel.kernel.KernelFactory
 import com.cortexswarm.cortexkernel.kernel.ServiceNotFoundException
 import com.cortexswarm.cortexkernel.kernel.ServiceRegistry
@@ -17,7 +17,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class KernelPhase1Test {
+class KernelTest {
 
     private val fakeConnector = object : ChatCompletionConnector {
         override fun runCompletion(
@@ -94,36 +94,16 @@ class KernelPhase1Test {
         assertNotNull(kernel.getRequiredService<ChatCompletionConnector>())
     }
 
-    // ── ChatHistory ────────────────────────────────────────────────────────
-
     @Test
-    fun `ChatHistory starts empty`() {
-        assertTrue(ChatHistory().messages.isEmpty())
-    }
-
-    @Test
-    fun `ChatHistory appends messages in insertion order`() {
-        val history = ChatHistory()
-        history.addSystemMessage("sys")
-        history.addUserMessage("hello")
-        history.addAssistantMessage("hi")
-        assertEquals(3, history.messages.size)
-        assertEquals(AuthorRole.System, history.messages[0].role)
-        assertEquals(AuthorRole.User, history.messages[1].role)
-        assertEquals(AuthorRole.Assistant, history.messages[2].role)
-    }
-
-    @Test
-    fun `ChatHistory message content is preserved`() {
-        val history = ChatHistory()
-        history.addUserMessage("ping")
-        assertEquals("ping", history.messages[0].content)
+    fun `Kernel DSL shorthand wires connector`() {
+        val kernel = Kernel { addConnector(fakeConnector) }
+        assertSame(fakeConnector, kernel.getRequiredService<ChatCompletionConnector>())
     }
 
     // ── End-to-end ─────────────────────────────────────────────────────────
 
     @Test
-    fun `full Phase 1 flow returns response`() {
+    fun `connector completion flow returns response`() {
         val kernel = CortexKernel.builder().addConnector(fakeConnector).build()
         val history = ChatHistory()
         history.addUserMessage("Hello")

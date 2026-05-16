@@ -17,7 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class PluginPhase4Test {
+class PluginTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -230,10 +230,10 @@ class PluginPhase4Test {
         kernel.invokeFunction("Test", "boom")
     }
 
-    // ── Full Phase 4 flow ──────────────────────────────────────────────────
+    // ── Full full flow ──────────────────────────────────────────────────
 
     @Test
-    fun `full Phase 4 flow — register plugin and invoke function`() {
+    fun `register plugin and invoke function`() {
         val plugin = Plugin.builder("Calc", "Simple arithmetic")
             .addFunction(kernelFunction(
                 name = "add",

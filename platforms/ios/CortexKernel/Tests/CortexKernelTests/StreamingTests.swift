@@ -34,7 +34,7 @@ private func buildKernel(_ connector: any ChatCompletionConnector) -> CortexKern
 
 // MARK: - StreamingChunk model
 
-@Suite("Phase 6 — StreamingChunk model")
+@Suite("StreamingChunk model")
 struct StreamingChunkModelTests {
 
     @Test("StreamingChunk defaults")
@@ -55,7 +55,7 @@ struct StreamingChunkModelTests {
 
 // MARK: - Default fallback
 
-@Suite("Phase 6 — Default connector fallback")
+@Suite("Default connector fallback")
 struct StreamingFallbackTests {
 
     @Test("default runCompletionStreaming wraps blocking result into stream")
@@ -98,7 +98,7 @@ struct StreamingFallbackTests {
 
 // MARK: - Ordered chunks + assembly
 
-@Suite("Phase 6 — Chunk ordering and assembly")
+@Suite("Chunk ordering and assembly")
 struct StreamingChunkOrderTests {
 
     @Test("invokeStreaming emits ordered chunks")
@@ -159,7 +159,7 @@ struct StreamingChunkOrderTests {
 
 // MARK: - Cancellation
 
-@Suite("Phase 6 — Streaming cancellation")
+@Suite("Streaming cancellation")
 struct StreamingCancellationTests {
 
     @Test("cancellation mid-stream does not corrupt history")

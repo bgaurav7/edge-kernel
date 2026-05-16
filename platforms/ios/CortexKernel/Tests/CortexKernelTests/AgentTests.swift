@@ -1,0 +1,143 @@
+import Testing
+@testable import CortexKernel
+
+private final class RecordingConnector: ChatCompletionConnector, @unchecked Sendable {
+    let reply: String
+    let replyModelId: String?
+    nonisolated(unsafe) var calls: [[ChatMessage]] = []
+    nonisolated(unsafe) var lastSettings: ExecutionSettings?
+
+    init(reply: String = "pong", modelId: String? = nil) {
+        self.reply = reply
+        self.replyModelId = modelId
+    }
+
+    func runCompletion(
+        messages: [ChatMessage],
+        settings: ExecutionSettings
+    ) throws -> InferenceResult {
+        calls.append(messages)
+        lastSettings = settings
+        return InferenceResult(text: reply, modelId: replyModelId)
+    }
+}
+
+@Suite("ChatCompletionAgent")
+struct AgentTests {
+
+    @Test("invoke inserts system instruction as first message")
+    func systemInstructionFirst() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
+
+        _ = try agent.invoke("Hello")
+
+        let sent = connector.calls[0]
+        #expect(sent[0].role == .system)
+        #expect(sent[0].content == "You are a helpful assistant.")
+    }
+
+    @Test("invoke with empty instructions skips system message")
+    func emptyInstructionsSkipsSystem() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "")
+
+        _ = try agent.invoke("Hello")
+
+        #expect(connector.calls[0][0].role == .user)
+    }
+
+    @Test("system instruction inserted only once across multiple turns")
+    func systemInsertedOnce() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be concise.")
+
+        _ = try agent.invoke("Turn 1")
+        _ = try agent.invoke("Turn 2")
+
+        let systemCount = connector.calls[1].filter { $0.role == .system }.count
+        #expect(systemCount == 1)
+    }
+
+    @Test("invoke returns connector reply as response text")
+    func responseText() throws {
+        let kernel = CortexKernel.builder().addConnector(RecordingConnector(reply: "hello back")).build()
+        let response = try ChatCompletionAgent(kernel: kernel).invoke("hi")
+        #expect(response.text == "hello back")
+    }
+
+    @Test("invoke propagates modelId from connector")
+    func modelIdPropagated() throws {
+        let kernel = CortexKernel.builder()
+            .addConnector(RecordingConnector(reply: "ok", modelId: "gemma-3n")).build()
+        let response = try ChatCompletionAgent(kernel: kernel).invoke("hello")
+        #expect(response.modelId == "gemma-3n")
+    }
+
+    @Test("invoke with no modelId returns nil")
+    func modelIdNilWhenAbsent() throws {
+        let kernel = CortexKernel.builder().addConnector(RecordingConnector()).build()
+        let response = try ChatCompletionAgent(kernel: kernel).invoke("hello")
+        #expect(response.modelId == nil)
+    }
+
+    @Test("history grows correctly across turns")
+    func historyGrowsAcrossTurns() throws {
+        let connector = RecordingConnector(reply: "reply")
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be terse.")
+
+        _ = try agent.invoke("First")
+        _ = try agent.invoke("Second")
+
+        let turn2 = connector.calls[1]
+        #expect(turn2.count == 4)
+        #expect(turn2[0].role == .system)
+        #expect(turn2[1].role == .user)
+        #expect(turn2[1].content == "First")
+        #expect(turn2[2].role == .assistant)
+        #expect(turn2[2].content == "reply")
+        #expect(turn2[3].role == .user)
+        #expect(turn2[3].content == "Second")
+    }
+
+    @Test("assistant reply is stored in history")
+    func assistantReplyStored() throws {
+        let connector = RecordingConnector(reply: "I am fine")
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+
+        _ = try agent.invoke("How are you?")
+        _ = try agent.invoke("Next turn")
+
+        let assistantMsg = connector.calls[1].first { $0.role == .assistant }
+        #expect(assistantMsg?.content == "I am fine")
+    }
+
+    @Test("custom execution settings forwarded to connector")
+    func customSettingsForwarded() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        let settings = ExecutionSettings(maxTokens: 256, temperature: 0.5)
+
+        _ = try agent.invoke("hi", options: AgentInvokeOptions(executionSettings: settings))
+
+        #expect(connector.lastSettings?.maxTokens == 256)
+        #expect(connector.lastSettings?.temperature == 0.5)
+    }
+
+    @Test("kernel builder to agent response")
+    func kernelBuilderToAgentResponse() throws {
+        let connector = RecordingConnector(reply: "World")
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
+
+        let response = try agent.invoke("Hello")
+
+        #expect(response.text == "World")
+    }
+}

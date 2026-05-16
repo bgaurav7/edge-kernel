@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class AgentPhase2Test {
+class AgentTest {
 
     // ── Fakes ──────────────────────────────────────────────────────────────
 
@@ -156,10 +156,10 @@ class AgentPhase2Test {
         assertEquals(0.5, connector.lastSettings?.temperature)
     }
 
-    // ── Full Phase 2 flow ─────────────────────────────────────────────────
+    // ── Integration ───────────────────────────────────────────────────────
 
     @Test
-    fun `full Phase 2 flow — kernel builder to agent response`() {
+    fun `kernel builder to agent response`() {
         val connector = RecordingConnector("World")
         val kernel = CortexKernel.builder().addConnector(connector).build()
         val agent = ChatCompletionAgent(

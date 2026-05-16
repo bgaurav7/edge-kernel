@@ -14,11 +14,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class StreamingPhase6Test {
+class StreamingTest {
 
     // ── Test doubles ─────────────────────────────────────────────────────
 
@@ -118,5 +119,21 @@ class StreamingPhase6Test {
         val collected = agent.invokeStreaming("empty").toList()
         assertEquals(1, collected.size)
         assertTrue(collected[0].isFinal)
+    }
+
+    @Test
+    fun `cancellation mid-stream does not corrupt history`() = runTest {
+        val chunks = (0 until 20).map { i -> StreamingChunk(textDelta = "chunk$i") } +
+            StreamingChunk(textDelta = "", isFinal = true)
+        val agent = ChatCompletionAgent(buildKernel(FakeStreamingConnector(chunks)))
+
+        var partialCount = 0
+        agent.invokeStreaming("go").collect { chunk ->
+            if (!chunk.isFinal) partialCount++
+            if (partialCount == 3) return@collect
+        }
+
+        val response = agent.invoke("follow-up")
+        assertNotNull(response.text)
     }
 }

@@ -17,7 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class AutoFunctionCallingPhase5Test {
+class AutoFunctionCallingTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -250,10 +250,10 @@ class AutoFunctionCallingPhase5Test {
         assertEquals(3, afc.maxIterations)
     }
 
-    // ── Full Phase 5 integration flow ─────────────────────────────────────
+    // ── Integration ───────────────────────────────────────────────────────
 
     @Test
-    fun `full Phase 5 flow — kernel with plugin auto-calls Weather getForecast`() {
+    fun `kernel with plugin auto-calls Weather getForecast`() {
         val connector = ScriptedConnector(
             InferenceResult(toolCalls = listOf(ToolCall("id1", "Weather.getForecast", mapOf("city" to "Mumbai")))),
             InferenceResult(text = "The weather in Mumbai is Sunny, 30°C."),

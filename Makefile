@@ -28,14 +28,19 @@ MODEL_FILES ?= $(_mf_$(MODEL_ID))
 _EFF_MODEL_ID    := $(or $(m),$(MODEL_ID))
 _EFF_MODEL_FILES := $(_mf_$(_EFF_MODEL_ID))
 
-.PHONY: help
+.PHONY: help test
 help:
 	@echo "CortexKernel — run from repo root"
 	@echo ""
 	@echo "  make dev a            Android demo: build/install/logcat"
 	@echo "  make dev i            iOS demo: build Simulator/device + logs"
 	@echo ""
+	@echo "  make test             Unit tests: Android + iOS (pass/fail + coverage summary)"
+	@echo "  make test a           Android: JUnit + JaCoCo line coverage report"
+	@echo "  make test i           iOS: xcodebuild test + CortexKernel target coverage"
+	@echo ""
 	@echo "  Prereqs (in cortexkernel-core): make platform a|i, make download-model <id>"
+	@echo "  iOS tests need: cd cortexkernel-core && make platform i"
 	@echo "  Default model: $(MODEL_ID); override: make dev a m=gemma-3-1b"
 	@echo "  CORE_ROOT=$(CORE_ROOT)"
 	@echo ""
@@ -48,14 +53,14 @@ _check-core-root:
 	  exit 1; \
 	}
 
-.PHONY: dev a i
+.PHONY: dev test a i
 a:
 	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
-	  printf '%s\n' "Use: make dev a" >&2; exit 1; fi
+	  printf '%s\n' "Use: make dev a  or  make test a" >&2; exit 1; fi
 
 i:
 	@if [ "$(MAKECMDGOALS)" = "i" ]; then \
-	  printf '%s\n' "Use: make dev i" >&2; exit 1; fi
+	  printf '%s\n' "Use: make dev i  or  make test i" >&2; exit 1; fi
 
 dev: _check-core-root
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
@@ -72,6 +77,20 @@ dev: _check-core-root
 	  $(MAKE) help; \
 	  printf '%s\n' "Specify: make dev a  or  make dev i" >&2; \
 	  exit 1; \
+	fi
+
+test: _check-core-root
+	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	_run_a() { CORE_ROOT="$(CORE_ROOT)" bash "$(CURDIR)/scripts/test-android.sh"; }; \
+	_run_i() { CORE_ROOT="$(CORE_ROOT)" bash "$(CURDIR)/scripts/test-ios.sh"; }; \
+	if [ -n "$$_a" ] && [ -n "$$_i" ]; then \
+	  _run_a && _run_i; \
+	elif [ -n "$$_a" ]; then \
+	  _run_a; \
+	elif [ -n "$$_i" ]; then \
+	  _run_i; \
+	else \
+	  _run_a && _run_i; \
 	fi
 
 .PHONY: _check-model-present

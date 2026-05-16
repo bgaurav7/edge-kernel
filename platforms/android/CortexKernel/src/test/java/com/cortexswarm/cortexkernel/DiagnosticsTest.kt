@@ -22,7 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class DiagnosticsPhase7Test {
+class DiagnosticsTest {
 
     // ── Test doubles ──────────────────────────────────────────────────────
 
@@ -102,6 +102,14 @@ class DiagnosticsPhase7Test {
     fun `TokenUsage totalTokens computed from prompt and completion`() {
         val u = TokenUsage(promptTokens = 100, completionTokens = 50)
         assertEquals(150, u.totalTokens)
+    }
+
+    @Test
+    fun `TokenUsage defaults are zero`() {
+        val u = TokenUsage()
+        assertEquals(0, u.promptTokens)
+        assertEquals(0, u.completionTokens)
+        assertEquals(0, u.totalTokens)
     }
 
     // ── AgentDiagnostics present on every invoke ──────────────────────────
@@ -204,6 +212,20 @@ class DiagnosticsPhase7Test {
         assertEquals("unknown", meta.modelId)
         assertNull(meta.contextWindow)
         assertEquals(listOf("text"), meta.modalities)
+    }
+
+    @Test
+    fun `ModelMetadata custom values stored`() {
+        val meta = ModelMetadata(
+            connectorId = "litert",
+            modelId = "gemma-3-2b",
+            backend = "on-device",
+            contextWindow = 8192,
+        )
+        assertEquals("litert", meta.connectorId)
+        assertEquals("gemma-3-2b", meta.modelId)
+        assertEquals("on-device", meta.backend)
+        assertEquals(8192, meta.contextWindow)
     }
 
     @Test

@@ -71,7 +71,7 @@ private func buildKernel(_ connector: any ChatCompletionConnector, plugin: Plugi
 
 // MARK: - TokenUsage
 
-@Suite("Phase 7 — TokenUsage")
+@Suite("TokenUsage")
 struct TokenUsageTests {
 
     @Test("addition accumulates prompt and completion tokens")
@@ -101,7 +101,7 @@ struct TokenUsageTests {
 
 // MARK: - AgentDiagnostics present on every invoke
 
-@Suite("Phase 7 — AgentDiagnostics on invoke")
+@Suite("AgentDiagnostics on invoke")
 struct AgentDiagnosticsInvokeTests {
 
     @Test("invoke returns diagnostics")
@@ -143,7 +143,7 @@ struct AgentDiagnosticsInvokeTests {
 
 // MARK: - Timings
 
-@Suite("Phase 7 — ExecutionTimings")
+@Suite("ExecutionTimings")
 struct ExecutionTimingsTests {
 
     @Test("timings totalMs is non-negative")
@@ -162,7 +162,7 @@ struct ExecutionTimingsTests {
 
 // MARK: - Tool-call loop diagnostics
 
-@Suite("Phase 7 — Tool-call loop diagnostics")
+@Suite("Tool-call loop diagnostics")
 struct ToolLoopDiagnosticsTests {
 
     @Test("tool calls populated after loop")
@@ -197,7 +197,7 @@ struct ToolLoopDiagnosticsTests {
 
 // MARK: - ModelMetadata
 
-@Suite("Phase 7 — ModelMetadata")
+@Suite("ModelMetadata")
 struct ModelMetadataTests {
 
     @Test("defaults produce unknown strings and nil contextWindow")
