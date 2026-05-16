@@ -1,10 +1,13 @@
 package com.cortexswarm.cortexkernel
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.history.ChatHistory
-import com.cortexswarm.cortexkernel.history.ChatMessage
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.kernel.Kernel
 import com.cortexswarm.cortexkernel.kernel.KernelFactory
@@ -22,8 +25,11 @@ class KernelTest {
     private val fakeConnector = object : ChatCompletionConnector {
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: ExecutionSettings,
-        ): InferenceResult = InferenceResult(text = "pong")
+            settings: CoreExecutionSettings,
+        ): CoreInferenceResult = InferenceResult(text = "pong")
+
+        override fun fetchModelInfo(): ModelInfo =
+            ModelInfo("test", attributes = emptyMap())
     }
 
     // ── ServiceRegistry ────────────────────────────────────────────────────
@@ -50,8 +56,9 @@ class KernelTest {
         val registry = ServiceRegistry()
         val primary = fakeConnector
         val fallback = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
                 InferenceResult(text = "fallback")
+            override fun fetchModelInfo(): ModelInfo = ModelInfo("fallback", attributes = emptyMap())
         }
         registry.register<ChatCompletionConnector>(primary, id = "primary")
         registry.register<ChatCompletionConnector>(fallback, id = "fallback")
@@ -64,8 +71,9 @@ class KernelTest {
         val registry = ServiceRegistry()
         val a = fakeConnector
         val b = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
                 InferenceResult(text = "b")
+            override fun fetchModelInfo(): ModelInfo = ModelInfo("b", attributes = emptyMap())
         }
         registry.register<ChatCompletionConnector>(a, id = "a")
         registry.register<ChatCompletionConnector>(b, id = "b")

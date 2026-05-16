@@ -1,61 +1,63 @@
+@preconcurrency import CortexKernelCore
 import Foundation
 
-/// Role assigned to a ``ChatMessage``.
-public enum AuthorRole: String, Sendable {
-    case system
-    case user
-    case assistant
-    case tool
-}
+// Backward-compatible typealias so existing call sites that reference `AuthorRole` continue
+// to compile without changes.
+public typealias AuthorRole = ChatRole
 
-/// A single turn in the conversation.
-public struct ChatMessage: Sendable {
-    public let role: AuthorRole
-    public let content: String
-    public let name: String?
-    public let toolCallId: String?
-    public let toolCalls: [ToolCall]?
-
-    public init(
-        role: AuthorRole,
-        content: String,
-        name: String? = nil,
-        toolCallId: String? = nil,
-        toolCalls: [ToolCall]? = nil
-    ) {
-        self.role = role
-        self.content = content
-        self.name = name
-        self.toolCallId = toolCallId
-        self.toolCalls = toolCalls
-    }
-}
-
-/// Ordered list of ``ChatMessage``s representing the full conversation context.
+/// Ordered list of `ChatMessage`s representing the full conversation context.
+///
+/// Internally stores `CortexKernelCore.ChatMessage` objects so that the conversation
+/// history can be forwarded directly to any `ChatCompletionConnector` without mapping.
 public final class ChatHistory: @unchecked Sendable {
+
     private var _messages: [ChatMessage] = []
+
     public var messages: [ChatMessage] { _messages }
 
     public init() {}
 
+    // MARK: - Append helpers
+
     public func addSystemMessage(_ content: String) {
-        add(role: .system, content: content)
+        append(role: .system, text: content)
     }
 
     public func addUserMessage(_ content: String) {
-        add(role: .user, content: content)
+        append(role: .user, text: content)
     }
 
     public func addAssistantMessage(_ content: String) {
-        add(role: .assistant, content: content)
+        append(role: .assistant, text: content)
     }
 
+    /// Appends an assistant turn that only requested tool calls (no reply text).
+    ///
+    /// The tool-call list is JSON-encoded into `metadata[metaToolCallsKey]` because
+    /// `CortexKernelCore.ChatMessage` does not have a direct `toolCalls` field for the
+    /// assistant role — that field belongs to `ToolResult` inside the subsequent TOOL turn.
     public func addAssistantWithToolCallsMessage(_ toolCalls: [ToolCall]) {
-        _messages.append(ChatMessage(role: .assistant, content: "", toolCalls: toolCalls))
+        let meta = [ChatHistory.metaToolCallsKey: encodeToolCalls(toolCalls)]
+        let msg = ChatMessage(
+            role: .assistant,
+            parts: [.text("")],
+            toolResults: [],
+            metadata: meta
+        )
+        _messages.append(msg)
     }
 
-    public func addToolResultMessage(toolCallId: String, result: String) {
-        _messages.append(ChatMessage(role: .tool, content: result, toolCallId: toolCallId))
+    /// Appends a TOOL-role message carrying the result of one function invocation.
+    public func addToolResultMessage(toolCallId: String, toolName: String = "", result: String, isError: Bool = false) {
+        let toolResult = ToolResult(callId: toolCallId, name: toolName, result: result, isError: isError)
+        let msg = ChatMessage(
+            role: .tool,
+            parts: [.text("")],
+            toolResults: [toolResult],
+            toolCallId: toolCallId,
+            metadata: [:]
+        )
+        _messages.append(msg)
     }
 
     /// Removes all messages. Safe to call on an already-empty history.
@@ -63,7 +65,27 @@ public final class ChatHistory: @unchecked Sendable {
         _messages.removeAll()
     }
 
-    private func add(role: AuthorRole, content: String, name: String? = nil) {
-        _messages.append(ChatMessage(role: role, content: content, name: name))
+    // MARK: - Private helpers
+
+    private func append(role: ChatRole, text: String) {
+        _messages.append(
+            ChatMessage(role: role, parts: [.text(text)], toolResults: [], metadata: [:])
+        )
     }
+
+    private func encodeToolCalls(_ toolCalls: [ToolCall]) -> String {
+        let items = toolCalls.map { tc in
+            """
+            {"id":"\(esc(tc.id))","name":"\(esc(tc.name))","arguments":{\(tc.arguments.map { k, v in "\"\(esc(k))\":\"\(esc(v))\"" }.joined(separator: ","))}}
+            """
+        }
+        return "[\(items.joined(separator: ","))]"
+    }
+
+    private func esc(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+    }
+
+    static let metaToolCallsKey = "__tool_calls"
 }

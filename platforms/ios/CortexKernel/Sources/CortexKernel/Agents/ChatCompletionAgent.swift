@@ -1,3 +1,4 @@
+@preconcurrency import CortexKernelCore
 import Foundation
 
 /// Conversational agent backed by an on-device chat-completion connector.
@@ -7,8 +8,9 @@ public final class ChatCompletionAgent: @unchecked Sendable {
     public let instructions: String
 
     private let history = ChatHistory()
+    private var cachedModelInfo: ModelInfo?
 
-    /// Tool invocations from the most recent ``invoke`` or ``invokeStreaming`` call.
+    /// Tool invocations from the most recent `invoke` or `invokeStreaming` call.
     public private(set) var lastToolCallLog: [ToolCallRecord] = []
 
     public init(
@@ -20,6 +22,8 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         self.name = name
         self.instructions = instructions
     }
+
+    // MARK: - Blocking invoke
 
     public func invoke(
         _ userMessage: String,
@@ -34,20 +38,20 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         let connector = try kernel.getRequiredService((any ChatCompletionConnector).self)
         let registry = plugins ?? kernel.plugins
         let startMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let modelInfo = resolveModelInfo(connector: connector)
 
         if registry.isEmpty {
             lastToolCallLog = []
             let result = try connector.runCompletion(messages: history.messages, settings: options.executionSettings)
-            let text = result.text ?? ""
-            history.addAssistantMessage(text)
+            history.addAssistantMessage(result.text)
             let elapsed = Int64(Date().timeIntervalSince1970 * 1000) - startMs
             return AgentResponse(
-                text: text,
-                modelId: result.modelId,
+                result: result,
                 diagnostics: AgentDiagnostics(
                     usage: result.usage,
                     thinking: result.thinkingContent,
-                    timings: ExecutionTimings(totalMs: elapsed, iterationCount: 1)
+                    timings: ExecutionTimings(totalMs: elapsed, iterationCount: 1),
+                    modelInfo: modelInfo
                 )
             )
         }
@@ -64,15 +68,21 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         history.addAssistantMessage(outcome.text)
         lastToolCallLog = log
         let elapsed = Int64(Date().timeIntervalSince1970 * 1000) - startMs
-        return AgentResponse(
+
+        let finalResult = makeInferenceResult(
             text: outcome.text,
-            modelId: outcome.modelId,
+            usage: outcome.usage,
+            thinkingContent: outcome.thinkingContent
+        )
+        return AgentResponse(
+            result: finalResult,
             toolCallLog: log,
             diagnostics: AgentDiagnostics(
                 usage: outcome.usage,
                 toolCalls: log,
                 thinking: outcome.thinkingContent,
-                timings: ExecutionTimings(totalMs: elapsed, iterationCount: outcome.iterationCount)
+                timings: ExecutionTimings(totalMs: elapsed, iterationCount: outcome.iterationCount),
+                modelInfo: modelInfo
             )
         )
     }
@@ -85,6 +95,8 @@ public final class ChatCompletionAgent: @unchecked Sendable {
     ) throws -> AgentResponse {
         try invoke(template.render(variables), options: options, plugins: plugins)
     }
+
+    // MARK: - Streaming invoke
 
     public func invokeStreaming(
         _ userMessage: String,
@@ -102,13 +114,14 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         let settings = options.executionSettings
         let history = self.history
         let maxToolIterations = options.maxToolIterations
+        let modelId = resolveModelInfo(connector: connector)?.modelId
 
         return AsyncThrowingStream { continuation in
             Task {
                 var assembled = ""
                 let logAccumulator = ToolCallLogAccumulator()
                 do {
-                    let chunkStream: AsyncThrowingStream<StreamingChunk, Error>
+                    let chunkStream: AsyncThrowingStream<StreamChunk, Error>
                     if registry.isEmpty {
                         chunkStream = connector.runCompletionStreaming(messages: messages, settings: settings)
                     } else {
@@ -122,12 +135,12 @@ public final class ChatCompletionAgent: @unchecked Sendable {
                         )
                     }
                     for try await chunk in chunkStream {
-                        if !chunk.textDelta.isEmpty { assembled += chunk.textDelta }
+                        assembled += chunk.text
                         continuation.yield(
                             AgentStreamingChunk(
-                                textDelta: chunk.textDelta,
+                                textDelta: chunk.text,
                                 isFinal: chunk.isFinal,
-                                modelId: chunk.modelId
+                                modelId: chunk.isFinal ? modelId : nil
                             )
                         )
                         if chunk.isFinal { break }
@@ -144,23 +157,6 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         }
     }
 
-    /// Resets the agent's conversation history.
-    ///
-    /// Clears all accumulated ``ChatHistory`` messages, including any previously injected
-    /// system instructions. The ``instructions`` property is retained and will be
-    /// re-injected as a system message on the next ``invoke(_:options:plugins:)`` or
-    /// ``invokeStreaming(_:options:plugins:)`` call.
-    ///
-    /// Safe to call repeatedly or on an already-empty history.
-    ///
-    /// ```swift
-    /// agent.reset()   // start a fresh conversation
-    /// ```
-    public func reset() {
-        history.clear()
-        lastToolCallLog = []
-    }
-
     public func invokeStreaming(
         template: KernelPromptTemplate,
         variables: [String: Any] = [:],
@@ -168,5 +164,23 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         plugins: PluginRegistry? = nil
     ) throws -> AsyncThrowingStream<AgentStreamingChunk, Error> {
         try invokeStreaming(template.render(variables), options: options, plugins: plugins)
+    }
+
+    // MARK: - Reset
+
+    /// Clears accumulated conversation history. Instructions are retained and
+    /// re-injected on the next `invoke` call.
+    public func reset() {
+        history.clear()
+        lastToolCallLog = []
+    }
+
+    // MARK: - Private helpers
+
+    private func resolveModelInfo(connector: any ChatCompletionConnector) -> ModelInfo? {
+        if let cached = cachedModelInfo { return cached }
+        let info = connector.fetchModelInfo()
+        cachedModelInfo = info
+        return info
     }
 }

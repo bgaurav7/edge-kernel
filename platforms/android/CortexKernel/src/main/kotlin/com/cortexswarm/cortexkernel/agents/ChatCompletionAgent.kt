@@ -1,21 +1,21 @@
 package com.cortexswarm.cortexkernel.agents
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.StreamingChunk
+import com.cortexswarm.cortexkernel.connectors.isFinal
+import com.cortexswarm.cortexkernel.connectors.thinkingContent
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings
-import com.cortexswarm.cortexkernel.diagnostics.TokenUsage
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.planning.AutoFunctionCalling
 import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.withContext
 
 /**
  * Conversational agent backed by an on-device chat-completion connector.
@@ -45,6 +45,7 @@ class ChatCompletionAgent(
     val instructions: String = "",
 ) {
     private val history = ChatHistory()
+    private var cachedModelInfo: ModelInfo? = null
 
     /** Tool invocations from the most recent [invoke] or [invokeStreaming] call. */
     var lastToolCallLog: List<ToolCallRecord> = emptyList()
@@ -72,6 +73,7 @@ class ChatCompletionAgent(
      *
      * @param userMessage Text from the user.
      * @param options     Per-call inference and tool-calling settings.
+     * @param plugins     Optional plugin registry override; falls back to kernel plugins.
      * @return [AgentResponse] containing the final assistant reply and tool-call audit log.
      */
     fun invoke(
@@ -93,15 +95,14 @@ class ChatCompletionAgent(
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
         val registry = plugins ?: kernel.plugins
         val startMs = System.currentTimeMillis()
+        val modelInfo = resolveModelInfo(connector)
 
         return if (registry.isEmpty) {
             lastToolCallLog = emptyList()
             val result = connector.runCompletion(history.messages, options.executionSettings)
-            val text = result.text ?: ""
-            history.addAssistantMessage(text)
+            history.addAssistantMessage(result.text)
             AgentResponse(
-                text = text,
-                modelId = result.modelId,
+                result = result,
                 diagnostics = AgentDiagnostics(
                     usage = result.usage,
                     thinking = result.thinkingContent,
@@ -109,6 +110,7 @@ class ChatCompletionAgent(
                         totalMs = System.currentTimeMillis() - startMs,
                         iterationCount = 1,
                     ),
+                    modelInfo = modelInfo,
                 ),
             )
         } else {
@@ -122,8 +124,11 @@ class ChatCompletionAgent(
             history.addAssistantMessage(afcResult.text)
             lastToolCallLog = afcResult.toolCallLog
             AgentResponse(
-                text = afcResult.text,
-                modelId = afcResult.modelId,
+                result = com.cortexswarm.cortexkernel.connectors.InferenceResult(
+                    text = afcResult.text,
+                    usage = afcResult.usage,
+                    thinkingContent = afcResult.thinkingContent,
+                ),
                 toolCallLog = afcResult.toolCallLog,
                 diagnostics = AgentDiagnostics(
                     usage = afcResult.usage,
@@ -133,6 +138,7 @@ class ChatCompletionAgent(
                         totalMs = System.currentTimeMillis() - startMs,
                         iterationCount = afcResult.iterationCount,
                     ),
+                    modelInfo = modelInfo,
                 ),
             )
         }
@@ -141,23 +147,21 @@ class ChatCompletionAgent(
     /**
      * Send [userMessage] to the model and stream the assistant reply token by token.
      *
-     * The flow emits [StreamingChunk]s as they arrive. The last chunk has
-     * [StreamingChunk.isFinal] == `true`; its [StreamingChunk.modelId] is populated.
+     * The flow emits [StreamChunk]s as they arrive. The last chunk has a non-null
+     * [StreamChunk.finishReason]; use the [isFinal] extension property to detect it.
      * The full response text is assembled from deltas and appended to internal history
      * when the flow completes.
      *
-     * Cancelling the returned flow cancels the in-flight generation; partial text
-     * is still committed to history so the conversation remains coherent.
-     *
      * @param userMessage Text from the user.
      * @param options     Per-call inference and tool-calling settings.
-     * @return [Flow] of [StreamingChunk]s.
+     * @param plugins     Optional plugin registry override.
+     * @return [Flow] of [StreamChunk]s.
      */
     fun invokeStreaming(
         userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = null,
-    ): Flow<StreamingChunk> {
+    ): Flow<StreamChunk> {
         if (history.messages.isEmpty() && instructions.isNotBlank()) {
             history.addSystemMessage(instructions)
         }
@@ -166,8 +170,8 @@ class ChatCompletionAgent(
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
         val registry = plugins ?: kernel.plugins
         val assembled = StringBuilder()
-
         val streamLog = mutableListOf<ToolCallRecord>()
+
         val source = if (registry.isEmpty) {
             lastToolCallLog = emptyList()
             connector.runCompletionStreaming(history.messages, options.executionSettings)
@@ -191,23 +195,15 @@ class ChatCompletionAgent(
 
     /**
      * Render [template] with [variables] and stream the result.
-     *
-     * Convenience overload — equivalent to `invokeStreaming(template.render(variables), options)`.
      */
     fun invokeStreaming(
         template: KernelPromptTemplate,
         variables: Map<String, Any> = emptyMap(),
         options: AgentInvokeOptions = AgentInvokeOptions(),
-    ): Flow<StreamingChunk> = invokeStreaming(template.render(variables), options)
+    ): Flow<StreamChunk> = invokeStreaming(template.render(variables), options)
 
     /**
      * Render [template] with [variables] and send the result as a user message.
-     *
-     * Convenience overload — equivalent to `invoke(template.render(variables), options)`.
-     *
-     * @param template  Prompt template to render.
-     * @param variables Values substituted into `{{key}}` placeholders.
-     * @param options   Per-call inference settings.
      */
     fun invoke(
         template: KernelPromptTemplate,
@@ -219,14 +215,8 @@ class ChatCompletionAgent(
      * Resets the agent's conversation history.
      *
      * Clears all accumulated [ChatHistory] messages, including previously injected system
-     * instructions. The [instructions] property is retained and will be re-injected as a
-     * system message on the next [invoke] or [invokeStreaming] call.
-     *
-     * Safe to call repeatedly or on an already-empty history.
-     *
-     * ```kotlin
-     * agent.reset()   // start a fresh conversation
-     * ```
+     * instructions. The [instructions] property is retained and will be re-injected on the
+     * next [invoke] or [invokeStreaming] call.
      */
     fun reset() {
         history.clear()
@@ -235,12 +225,24 @@ class ChatCompletionAgent(
 
     // ── Private helpers ───────────────────────────────────────────────────
 
+    /**
+     * Returns [ModelInfo] for the connector, caching the result after the first call.
+     *
+     * Some connectors perform a native call to fetch model info; caching avoids
+     * repeating this on every turn.
+     */
+    private fun resolveModelInfo(connector: ChatCompletionConnector): ModelInfo? = try {
+        cachedModelInfo ?: connector.fetchModelInfo().also { cachedModelInfo = it }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun buildTrackingFlow(
-        source: Flow<StreamingChunk>,
+        source: Flow<StreamChunk>,
         assembled: StringBuilder,
-    ): Flow<StreamingChunk> = flow {
+    ): Flow<StreamChunk> = flow {
         source.collect { chunk ->
-            if (chunk.textDelta.isNotEmpty()) assembled.append(chunk.textDelta)
+            if (chunk.text.isNotEmpty()) assembled.append(chunk.text)
             emit(chunk)
         }
     }

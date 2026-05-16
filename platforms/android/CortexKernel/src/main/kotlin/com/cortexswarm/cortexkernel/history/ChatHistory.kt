@@ -1,38 +1,21 @@
 package com.cortexswarm.cortexkernel.history
 
-import com.cortexswarm.cortexkernel.connectors.ToolCall
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolResult
 
-/**
- * Role assigned to a [ChatMessage].
- */
-enum class AuthorRole {
-    System,
-    User,
-    Assistant,
-    Tool,
-}
-
-/**
- * A single turn in the conversation.
- *
- * @param role        Who authored this message.
- * @param content     Text content (empty for assistant tool-call messages).
- * @param name        Optional display name (used in multi-agent scenarios).
- * @param toolCallId  Present on [AuthorRole.Tool] messages; links this result back to
- *                    the [ToolCall.id] that requested it.
- * @param toolCalls   Present on [AuthorRole.Assistant] messages that request function
- *                    invocations instead of producing a final text response.
- */
-data class ChatMessage(
-    val role: AuthorRole,
-    val content: String,
-    val name: String? = null,
-    val toolCallId: String? = null,
-    val toolCalls: List<ToolCall>? = null,
-)
+// Re-export Core types at the history package level for convenience.
+typealias AuthorRole = ChatRole
 
 /**
  * Ordered list of [ChatMessage]s representing the full conversation context.
+ *
+ * Stores canonical Core [ChatMessage] objects internally. All helper methods construct
+ * Core types, encapsulating the multimodal [ContentPart] structure from callers who
+ * only need text-based conversations.
  *
  * Used by [com.cortexswarm.cortexkernel.agents.ChatCompletionAgent] and
  * [com.cortexswarm.cortexkernel.planning.AutoFunctionCalling] to build the prompt
@@ -42,36 +25,46 @@ class ChatHistory {
     private val _messages = mutableListOf<ChatMessage>()
     val messages: List<ChatMessage> get() = _messages
 
-    fun addSystemMessage(content: String) = add(AuthorRole.System, content)
-    fun addUserMessage(content: String) = add(AuthorRole.User, content)
-    fun addAssistantMessage(content: String) = add(AuthorRole.Assistant, content)
+    fun addSystemMessage(content: String) = addText(ChatRole.SYSTEM, content)
+    fun addUserMessage(content: String) = addText(ChatRole.USER, content)
+    fun addAssistantMessage(content: String) = addText(ChatRole.ASSISTANT, content)
 
     /**
-     * Appends an assistant message that carries tool-call requests rather than text.
+     * Appends an assistant message that carries tool-call requests rather than final text.
+     *
+     * Tool call intent is encoded in [ChatMessage.metadata] under the
+     * `"__tool_calls"` key as a compact JSON array so downstream connectors can reconstruct
+     * the full multi-turn context when building native prompt payloads.
      *
      * Called by [com.cortexswarm.cortexkernel.planning.AutoFunctionCalling] when the
-     * model returns [com.cortexswarm.cortexkernel.connectors.InferenceResult.toolCalls].
+     * model returns [com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult.toolCalls].
      */
     fun addAssistantWithToolCallsMessage(toolCalls: List<ToolCall>) {
-        _messages += ChatMessage(
-            role = AuthorRole.Assistant,
-            content = "",
-            toolCalls = toolCalls,
-        )
+        val emptyTextPart = textPart("")
+        val meta = mapOf(META_TOOL_CALLS to encodeToolCalls(toolCalls))
+        val msg = ChatMessage(ChatRole.ASSISTANT, listOf(emptyTextPart), emptyList(), meta)
+        _messages += msg
     }
 
     /**
-     * Appends a [AuthorRole.Tool] result message correlating to [toolCallId].
+     * Appends a [ChatRole.TOOL] result message correlating to [toolCallId].
      *
      * @param toolCallId  The [ToolCall.id] this result answers.
+     * @param toolName    The [ToolCall.name] that was invoked.
      * @param result      String output of the invoked function.
+     * @param isError     True when the function invocation failed.
      */
-    fun addToolResultMessage(toolCallId: String, result: String) {
-        _messages += ChatMessage(
-            role = AuthorRole.Tool,
-            content = result,
-            toolCallId = toolCallId,
-        )
+    fun addToolResultMessage(
+        toolCallId: String,
+        toolName: String,
+        result: String,
+        isError: Boolean = false,
+    ) {
+        val toolResult = ToolResult(toolCallId, toolName, result, isError)
+        val emptyTextPart = textPart("")
+        val msg = ChatMessage(ChatRole.TOOL, listOf(emptyTextPart), listOf(toolResult), emptyMap())
+        msg.toolCallId = toolCallId
+        _messages += msg
     }
 
     /** Removes all messages. Safe to call on an already-empty history. */
@@ -79,7 +72,46 @@ class ChatHistory {
         _messages.clear()
     }
 
-    private fun add(role: AuthorRole, content: String, name: String? = null) {
-        _messages += ChatMessage(role, content, name)
+    // ── Private helpers ───────────────────────────────────────────────────
+
+    private fun addText(role: ChatRole, content: String, name: String? = null) {
+        val msg = ChatMessage(role, listOf(textPart(content)), emptyList(), emptyMap())
+        msg.name = name
+        _messages += msg
+    }
+
+    private fun textPart(text: String): ContentPart {
+        val part = ContentPart(ContentPartType.TEXT, emptyMap())
+        part.text = text
+        return part
+    }
+
+    companion object {
+        /**
+         * Metadata key used to store serialised tool-call requests on assistant messages.
+         * Connectors that support multi-turn tool calling read this key to reconstruct
+         * the assistant's tool-call intent when building native prompt payloads.
+         */
+        const val META_TOOL_CALLS = "__tool_calls"
     }
 }
+
+// ── Tool-call JSON encoding ───────────────────────────────────────────────────
+
+/**
+ * Serialises a list of [ToolCall]s to a compact JSON array without external dependencies.
+ * Only string escaping is required since arguments are `Map<String, String>`.
+ */
+internal fun encodeToolCalls(toolCalls: List<ToolCall>): String =
+    toolCalls.joinToString(",", "[", "]") { call ->
+        val argsJson = call.arguments.entries.joinToString(",", "{", "}") { (k, v) ->
+            "\"${k.jsonEscape()}\":\"${v.jsonEscape()}\""
+        }
+        "{\"id\":\"${call.id.jsonEscape()}\",\"name\":\"${call.name.jsonEscape()}\",\"arguments\":$argsJson}"
+    }
+
+private fun String.jsonEscape(): String = replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+    .replace("\n", "\\n")
+    .replace("\r", "\\r")
+    .replace("\t", "\\t")

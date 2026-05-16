@@ -1,26 +1,21 @@
-import Foundation
+@preconcurrency import CortexKernelCore
 
-/// Static connector and model descriptor surfaced through ``AgentDiagnostics``.
+// ModelMetadata.swift — deprecated SDK type retained for backward compatibility.
+//
+// New code should use `CortexKernelCore.ModelInfo` directly (re-exported as
+// `ModelInfo` from ChatCompletionConnector.swift).
+
+/// Legacy model-descriptor type.
 ///
-/// Connectors populate this at registration time or during the first completion call.
-/// Fields are informational; the SDK does not enforce any contract on their values.
+/// Prefer `ModelInfo` (from `CortexKernelCore`) for all new code.
+/// `ModelMetadata` is preserved so that existing call sites compile without changes.
+@available(*, deprecated, renamed: "ModelInfo", message: "Use CortexKernelCore.ModelInfo instead.")
 public struct ModelMetadata: Sendable {
-    /// Identifier for the connector implementation (e.g. `"litert-lm"`).
     public let connectorId: String
-
-    /// Model identifier reported by the backend (e.g. `"gemma-3-2b-it-q4"`).
     public let modelId: String
-
-    /// High-level family label (e.g. `"gemma"`, `"llama"`).
     public let modelFamily: String
-
-    /// Execution backend label (e.g. `"on-device"`, `"cloud"`, `"stub"`).
     public let backend: String
-
-    /// Maximum context length in tokens; nil when unreported.
     public let contextWindow: Int?
-
-    /// Input/output modalities supported (e.g. `["text"]`, `["text", "image"]`).
     public let modalities: [String]
 
     public init(
@@ -37,5 +32,16 @@ public struct ModelMetadata: Sendable {
         self.backend = backend
         self.contextWindow = contextWindow
         self.modalities = modalities
+    }
+
+    /// Converts to the canonical `ModelInfo` type.
+    public func toModelInfo() -> ModelInfo {
+        var attrs: [String: String] = [
+            "connector": connectorId,
+            "family": modelFamily,
+            "backend": backend,
+        ]
+        if let ctx = contextWindow { attrs["context_length"] = "\(ctx)" }
+        return ModelInfo(modelId: modelId, attributes: attrs)
     }
 }

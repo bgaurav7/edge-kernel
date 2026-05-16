@@ -1,12 +1,16 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.StreamingChunk
-import com.cortexswarm.cortexkernel.history.ChatMessage
+import com.cortexswarm.cortexkernel.connectors.isFinal
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -24,39 +28,51 @@ class StreamingTest {
     // ── Test doubles ─────────────────────────────────────────────────────
 
     private class FakeStreamingConnector(
-        private val chunks: List<StreamingChunk>,
+        private val chunks: List<StreamChunk>,
         private val fallbackText: String = "non-streaming reply",
     ) : ChatCompletionConnector {
 
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: ExecutionSettings,
-        ): InferenceResult = InferenceResult(text = fallbackText, modelId = "fake-v1")
+            settings: CoreExecutionSettings,
+        ): CoreInferenceResult = InferenceResult(text = fallbackText)
 
         override fun runCompletionStreaming(
             messages: List<ChatMessage>,
-            settings: ExecutionSettings,
-        ): Flow<StreamingChunk> = flow { chunks.forEach { emit(it) } }
+            settings: CoreExecutionSettings,
+        ): Flow<StreamChunk> = flow { chunks.forEach { emit(it) } }
+
+        override fun fetchModelInfo(): ModelInfo =
+            ModelInfo("fake-v1", attributes = emptyMap())
     }
 
     private fun buildKernel(connector: ChatCompletionConnector): CortexKernel =
         CortexKernel.builder().addConnector(connector).build()
 
-    // ── StreamingChunk model ──────────────────────────────────────────────
+    private fun textChunk(text: String, index: Int = 0): StreamChunk =
+        StreamChunk(text, index, emptyMap())
+
+    private fun finalChunk(index: Int = 0, modelId: String? = null): StreamChunk {
+        val chunk = StreamChunk("", index, emptyMap())
+        chunk.finishReason = FinishReason.STOP
+        if (modelId != null) chunk.metadata = mapOf("model_id" to modelId)
+        return chunk
+    }
+
+    // ── StreamChunk model ──────────────────────────────────────────────
 
     @Test
-    fun `StreamingChunk defaults`() {
-        val chunk = StreamingChunk(textDelta = "hello")
-        assertEquals("hello", chunk.textDelta)
+    fun `StreamChunk text is preserved`() {
+        val chunk = StreamChunk("hello", 0, emptyMap())
+        assertEquals("hello", chunk.text)
         assertEquals(false, chunk.isFinal)
-        assertEquals(null, chunk.modelId)
     }
 
     @Test
-    fun `StreamingChunk final sentinel`() {
-        val chunk = StreamingChunk(textDelta = "", isFinal = true, modelId = "m1")
+    fun `StreamChunk with finishReason is final`() {
+        val chunk = StreamChunk("", 1, emptyMap())
+        chunk.finishReason = FinishReason.STOP
         assertTrue(chunk.isFinal)
-        assertEquals("m1", chunk.modelId)
     }
 
     // ── Default fallback in connector interface ───────────────────────────
@@ -66,14 +82,16 @@ class StreamingTest {
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(
                 messages: List<ChatMessage>,
-                settings: ExecutionSettings,
-            ) = InferenceResult(text = "full text", modelId = "m2")
+                settings: CoreExecutionSettings,
+            ) = InferenceResult(text = "full text")
+
+            override fun fetchModelInfo(): ModelInfo =
+                ModelInfo("m2", attributes = emptyMap())
         }
         val chunks = connector.runCompletionStreaming(emptyList()).toList()
         assertEquals(2, chunks.size)
-        assertEquals("full text", chunks[0].textDelta)
+        assertEquals("full text", chunks[0].text)
         assertTrue(chunks[1].isFinal)
-        assertEquals("m2", chunks[1].modelId)
     }
 
     // ── Ordered chunks + assembly ─────────────────────────────────────────
@@ -81,40 +99,33 @@ class StreamingTest {
     @Test
     fun `invokeStreaming emits ordered chunks`() = runTest {
         val expected = listOf("Hello", " world", "!")
-        val fakeChunks = expected.map { StreamingChunk(textDelta = it) } +
-            StreamingChunk(textDelta = "", isFinal = true, modelId = "fake-v1")
+        val fakeChunks = expected.mapIndexed { i, t -> textChunk(t, i) } + finalChunk(expected.size)
 
         val agent = ChatCompletionAgent(buildKernel(FakeStreamingConnector(fakeChunks)))
         val collected = agent.invokeStreaming("hi").toList()
 
-        val deltas = collected.filter { !it.isFinal }.map { it.textDelta }
-        assertEquals(expected, deltas)
-
-        val finalChunk = collected.last()
-        assertTrue(finalChunk.isFinal)
-        assertEquals("fake-v1", finalChunk.modelId)
+        val texts = collected.filter { !it.isFinal }.map { it.text }
+        assertEquals(expected, texts)
+        assertTrue(collected.last().isFinal)
     }
 
     @Test
     fun `invokeStreaming assembles full text into history`() = runTest {
         val fakeChunks = listOf(
-            StreamingChunk(textDelta = "Kotlin"),
-            StreamingChunk(textDelta = " rocks"),
-            StreamingChunk(textDelta = "", isFinal = true, modelId = "fake-v1"),
+            textChunk("Kotlin", 0),
+            textChunk(" rocks", 1),
+            finalChunk(2),
         )
         val agent = ChatCompletionAgent(buildKernel(FakeStreamingConnector(fakeChunks)))
         agent.invokeStreaming("tell me").toList()
 
-        // Second call should see prior history — agent maintains state.
         val chunks2 = agent.invokeStreaming("again").toList()
         assertTrue(chunks2.any { !it.isFinal })
     }
 
     @Test
-    fun `invokeStreaming with empty delta chunks still emits final`() = runTest {
-        val fakeChunks = listOf(
-            StreamingChunk(textDelta = "", isFinal = true, modelId = "m3"),
-        )
+    fun `invokeStreaming with empty text chunks still emits final`() = runTest {
+        val fakeChunks = listOf(finalChunk(0))
         val agent = ChatCompletionAgent(buildKernel(FakeStreamingConnector(fakeChunks)))
         val collected = agent.invokeStreaming("empty").toList()
         assertEquals(1, collected.size)
@@ -123,8 +134,7 @@ class StreamingTest {
 
     @Test
     fun `cancellation mid-stream does not corrupt history`() = runTest {
-        val chunks = (0 until 20).map { i -> StreamingChunk(textDelta = "chunk$i") } +
-            StreamingChunk(textDelta = "", isFinal = true)
+        val chunks = (0 until 20).map { i -> textChunk("chunk$i", i) } + finalChunk(20)
         val agent = ChatCompletionAgent(buildKernel(FakeStreamingConnector(chunks)))
 
         var partialCount = 0

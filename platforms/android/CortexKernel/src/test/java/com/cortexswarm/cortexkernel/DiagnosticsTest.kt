@@ -1,18 +1,18 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage as CoreTokenUsage
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.ToolCall
+import com.cortexswarm.cortexkernel.connectors.plus
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
-import com.cortexswarm.cortexkernel.diagnostics.ModelMetadata
-import com.cortexswarm.cortexkernel.diagnostics.TokenUsage
-import com.cortexswarm.cortexkernel.history.ChatMessage
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
-import com.cortexswarm.cortexkernel.plugins.KernelFunctionMetadata
 import com.cortexswarm.cortexkernel.plugins.KernelParameterMetadata
 import com.cortexswarm.cortexkernel.plugins.Plugin
 import com.cortexswarm.cortexkernel.plugins.kernelFunction
@@ -28,46 +28,49 @@ class DiagnosticsTest {
 
     private class FixedConnector(
         private val text: String = "done",
-        private val modelId: String? = "test-model",
-        private val usage: TokenUsage? = null,
+        private val modelId: String = "test-model",
+        private val usage: CoreTokenUsage? = null,
         private val thinking: String? = null,
     ) : ChatCompletionConnector {
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: ExecutionSettings,
+            settings: CoreExecutionSettings,
         ) = InferenceResult(
             text = text,
-            modelId = modelId,
             usage = usage,
             thinkingContent = thinking,
         )
+
+        override fun fetchModelInfo(): ModelInfo =
+            ModelInfo(modelId, attributes = emptyMap())
     }
 
-    /** Connector: first call returns a tool call, second returns text. */
     private class ToolThenTextConnector(
         private val toolText: String = "done after tool",
-        private val perTurnUsage: TokenUsage = TokenUsage(10, 5),
+        private val perTurnUsage: CoreTokenUsage = CoreTokenUsage(10, 5, 15),
     ) : ChatCompletionConnector {
         private var callCount = 0
+
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: ExecutionSettings,
-        ): InferenceResult {
+            settings: CoreExecutionSettings,
+        ): CoreInferenceResult {
             callCount++
             return if (callCount == 1) {
                 InferenceResult(
                     toolCalls = listOf(ToolCall("c1", "echo.echo", mapOf("text" to "hello"))),
-                    modelId = "tool-model",
                     usage = perTurnUsage,
                 )
             } else {
                 InferenceResult(
                     text = toolText,
-                    modelId = "tool-model",
                     usage = perTurnUsage,
                 )
             }
         }
+
+        override fun fetchModelInfo(): ModelInfo =
+            ModelInfo("tool-model", attributes = emptyMap())
     }
 
     private fun echoPlugin(): Plugin = Plugin.builder("echo", "Echoes input")
@@ -86,37 +89,23 @@ class DiagnosticsTest {
         return builder.build()
     }
 
-    // ── TokenUsage ────────────────────────────────────────────────────────
+    // ── TokenUsage helpers ────────────────────────────────────────────────
 
     @Test
-    fun `TokenUsage addition`() {
-        val a = TokenUsage(10, 5)
-        val b = TokenUsage(20, 15)
+    fun `TokenUsage plus extension accumulates counts`() {
+        val a = CoreTokenUsage(10, 5, 15)
+        val b = CoreTokenUsage(20, 15, 35)
         val sum = a + b
         assertEquals(30, sum.promptTokens)
         assertEquals(20, sum.completionTokens)
         assertEquals(50, sum.totalTokens)
     }
 
-    @Test
-    fun `TokenUsage totalTokens computed from prompt and completion`() {
-        val u = TokenUsage(promptTokens = 100, completionTokens = 50)
-        assertEquals(150, u.totalTokens)
-    }
-
-    @Test
-    fun `TokenUsage defaults are zero`() {
-        val u = TokenUsage()
-        assertEquals(0, u.promptTokens)
-        assertEquals(0, u.completionTokens)
-        assertEquals(0, u.totalTokens)
-    }
-
     // ── AgentDiagnostics present on every invoke ──────────────────────────
 
     @Test
-    fun `invoke returns diagnostics when connector has no plugins`() {
-        val connector = FixedConnector(usage = TokenUsage(8, 4))
+    fun `invoke returns diagnostics`() {
+        val connector = FixedConnector(usage = CoreTokenUsage(8, 4, 12))
         val agent = ChatCompletionAgent(buildKernel(connector))
         val response = agent.invoke("hello")
         assertNotNull(response.diagnostics)
@@ -124,7 +113,7 @@ class DiagnosticsTest {
 
     @Test
     fun `diagnostics usage reflects connector report`() {
-        val usage = TokenUsage(promptTokens = 12, completionTokens = 6)
+        val usage = CoreTokenUsage(12, 6, 18)
         val connector = FixedConnector(usage = usage)
         val agent = ChatCompletionAgent(buildKernel(connector))
         val diag = agent.invoke("hello").diagnostics!!
@@ -186,11 +175,10 @@ class DiagnosticsTest {
 
     @Test
     fun `diagnostics usage accumulates across tool iterations`() {
-        val perTurn = TokenUsage(10, 5)
+        val perTurn = CoreTokenUsage(10, 5, 15)
         val connector = ToolThenTextConnector(perTurnUsage = perTurn)
         val agent = ChatCompletionAgent(buildKernel(connector, echoPlugin()))
         val diag = agent.invoke("trigger tool").diagnostics!!
-        // 2 connector turns × (10 prompt + 5 completion)
         assertEquals(20, diag.usage!!.promptTokens)
         assertEquals(10, diag.usage.completionTokens)
     }
@@ -203,29 +191,15 @@ class DiagnosticsTest {
         assertEquals(2, diag.timings!!.iterationCount)
     }
 
-    // ── ModelMetadata standalone ──────────────────────────────────────────
+    // ── ModelInfo (replaces ModelMetadata) ────────────────────────────────
 
     @Test
-    fun `ModelMetadata defaults`() {
-        val meta = ModelMetadata()
-        assertEquals("unknown", meta.connectorId)
-        assertEquals("unknown", meta.modelId)
-        assertNull(meta.contextWindow)
-        assertEquals(listOf("text"), meta.modalities)
-    }
-
-    @Test
-    fun `ModelMetadata custom values stored`() {
-        val meta = ModelMetadata(
-            connectorId = "litert",
-            modelId = "gemma-3-2b",
-            backend = "on-device",
-            contextWindow = 8192,
-        )
-        assertEquals("litert", meta.connectorId)
-        assertEquals("gemma-3-2b", meta.modelId)
-        assertEquals("on-device", meta.backend)
-        assertEquals(8192, meta.contextWindow)
+    fun `diagnostics modelInfo populated from fetchModelInfo`() {
+        val connector = FixedConnector(modelId = "gemma-3-2b")
+        val agent = ChatCompletionAgent(buildKernel(connector))
+        val diag = agent.invoke("hello").diagnostics!!
+        assertNotNull(diag.modelInfo)
+        assertEquals("gemma-3-2b", diag.modelInfo!!.modelId)
     }
 
     @Test
@@ -235,10 +209,18 @@ class DiagnosticsTest {
     }
 
     @Test
-    fun `AgentDiagnostics modelInfo can be set`() {
-        val meta = ModelMetadata(connectorId = "litert", modelId = "gemma-3-2b", backend = "on-device")
-        val diag = AgentDiagnostics(modelInfo = meta)
-        assertEquals("litert", diag.modelInfo!!.connectorId)
-        assertEquals("gemma-3-2b", diag.modelInfo.modelId)
+    fun `AgentDiagnostics can carry Core ModelInfo`() {
+        val info = ModelInfo("litert-gemma", attributes = mapOf("context_length" to "8192"))
+        val diag = AgentDiagnostics(modelInfo = info)
+        assertEquals("litert-gemma", diag.modelInfo!!.modelId)
+        assertEquals("8192", diag.modelInfo.attributes["context_length"])
+    }
+
+    @Test
+    fun `AgentResponse modelId derives from diagnostics modelInfo`() {
+        val connector = FixedConnector(modelId = "gemma-3n")
+        val agent = ChatCompletionAgent(buildKernel(connector))
+        val response = agent.invoke("hello")
+        assertEquals("gemma-3n", response.modelId)
     }
 }

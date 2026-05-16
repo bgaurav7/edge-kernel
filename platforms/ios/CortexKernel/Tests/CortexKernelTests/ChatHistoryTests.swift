@@ -21,10 +21,70 @@ struct ChatHistoryTests {
         #expect(history.messages[2].role == .assistant)
     }
 
-    @Test("message content is preserved")
+    @Test("message textContent is preserved")
     func contentPreserved() {
         let history = ChatHistory()
         history.addUserMessage("ping")
-        #expect(history.messages[0].content == "ping")
+        #expect(history.messages[0].textContent == "ping")
+    }
+
+    @Test("addSystemMessage stores system role")
+    func systemRole() {
+        let h = ChatHistory()
+        h.addSystemMessage("You are an AI.")
+        #expect(h.messages[0].role == .system)
+        #expect(h.messages[0].textContent == "You are an AI.")
+    }
+
+    @Test("addAssistantWithToolCallsMessage stores assistant role with metadata")
+    func assistantToolCallsMetadata() {
+        let h = ChatHistory()
+        let tc = ToolCall(id: "tc1", name: "Foo.bar", arguments: ["x": "1"])
+        h.addAssistantWithToolCallsMessage([tc])
+        let msg = h.messages[0]
+        #expect(msg.role == .assistant)
+        #expect(msg.metadata[ChatHistory.metaToolCallsKey] != nil)
+    }
+
+    @Test("addToolResultMessage stores tool role with ToolResult")
+    func toolResultMessage() {
+        let h = ChatHistory()
+        h.addToolResultMessage(toolCallId: "tc1", toolName: "Foo.bar", result: "42")
+        let msg = h.messages[0]
+        #expect(msg.role == .tool)
+        #expect(msg.toolCallId == "tc1")
+        #expect(msg.toolResults.first?.result == "42")
+        #expect(msg.toolResults.first?.name == "Foo.bar")
+        #expect(msg.toolResults.first?.isError == false)
+    }
+
+    @Test("addToolResultMessage isError flag propagated")
+    func toolResultError() {
+        let h = ChatHistory()
+        h.addToolResultMessage(toolCallId: "tc2", toolName: "Fail.fn", result: "Error: oops", isError: true)
+        #expect(h.messages[0].toolResults.first?.isError == true)
+    }
+
+    @Test("clear removes all messages")
+    func clearRemovesAll() {
+        let h = ChatHistory()
+        h.addUserMessage("a")
+        h.addUserMessage("b")
+        h.clear()
+        #expect(h.messages.isEmpty)
+    }
+
+    @Test("clear on empty history is safe")
+    func clearEmpty() {
+        let h = ChatHistory()
+        h.clear()
+        #expect(h.messages.isEmpty)
+    }
+
+    @Test("AuthorRole typealias is identical to ChatRole")
+    func authorRoleAlias() {
+        let role: AuthorRole = .user
+        let chatRole: ChatRole = .user
+        #expect(role == chatRole)
     }
 }

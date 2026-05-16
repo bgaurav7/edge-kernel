@@ -4,52 +4,60 @@ import Testing
 // MARK: - Test doubles
 
 private final class FakeStreamingConnector: ChatCompletionConnector, @unchecked Sendable {
-    private let chunks: [StreamingChunk]
+    private let chunks: [StreamChunk]
     private let fallbackText: String
 
-    init(chunks: [StreamingChunk], fallbackText: String = "non-streaming reply") {
+    init(chunks: [StreamChunk], fallbackText: String = "non-streaming reply") {
         self.chunks = chunks
         self.fallbackText = fallbackText
     }
 
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        InferenceResult(text: fallbackText, modelId: "fake-v1")
+        makeInferenceResult(text: fallbackText)
     }
 
     func runCompletionStreaming(
         messages: [ChatMessage],
         settings: ExecutionSettings
-    ) -> AsyncThrowingStream<StreamingChunk, Error> {
+    ) -> AsyncThrowingStream<StreamChunk, Error> {
         let chunks = self.chunks
         return AsyncThrowingStream { continuation in
             for chunk in chunks { continuation.yield(chunk) }
             continuation.finish()
         }
     }
+
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fake-v1", attributes: [:]) }
 }
 
 private func buildKernel(_ connector: any ChatCompletionConnector) -> CortexKernel {
     CortexKernel.builder().addConnector(connector).build()
 }
 
-// MARK: - StreamingChunk model
+// MARK: - StreamChunk model
 
-@Suite("StreamingChunk model")
-struct StreamingChunkModelTests {
+@Suite("StreamChunk model")
+struct StreamChunkModelTests {
 
-    @Test("StreamingChunk defaults")
+    @Test("StreamChunk text and isFinal=false by default")
     func defaults() {
-        let chunk = StreamingChunk(textDelta: "hello")
-        #expect(chunk.textDelta == "hello")
+        let chunk = StreamChunk(text: "hello", index: 0, metadata: [:])
+        #expect(chunk.text == "hello")
         #expect(chunk.isFinal == false)
-        #expect(chunk.modelId == nil)
+        #expect(chunk.finishReason == nil)
     }
 
-    @Test("StreamingChunk final sentinel")
+    @Test("StreamChunk with finishReason is final")
     func finalSentinel() {
-        let chunk = StreamingChunk(textDelta: "", isFinal: true, modelId: "m1")
+        let chunk = StreamChunk(text: "", index: 1, finishReason: .stop, metadata: [:])
         #expect(chunk.isFinal == true)
-        #expect(chunk.modelId == "m1")
+        #expect(chunk.finishReason == .stop)
+    }
+
+    @Test("isFinal false when finishReason nil")
+    func isFinalFalseWhenNoReason() {
+        let chunk = StreamChunk(text: "partial", index: 0, metadata: [:])
+        #expect(chunk.isFinal == false)
     }
 }
 
@@ -58,41 +66,22 @@ struct StreamingChunkModelTests {
 @Suite("Default connector fallback")
 struct StreamingFallbackTests {
 
-    @Test("default runCompletionStreaming wraps blocking result into stream")
-    func defaultFallbackWraps() async throws {
-        let connector = FakeStreamingConnector(
-            chunks: [
-                StreamingChunk(textDelta: "full text"),
-                StreamingChunk(textDelta: "", isFinal: true, modelId: "m2"),
-            ]
-        )
-        var collected: [StreamingChunk] = []
-        for try await chunk in connector.runCompletionStreaming(messages: [], settings: ExecutionSettings()) {
-            collected.append(chunk)
-        }
-        #expect(collected.count == 2)
-        #expect(collected[0].textDelta == "full text")
-        #expect(collected[1].isFinal == true)
-        #expect(collected[1].modelId == "m2")
-    }
-
     @Test("non-streaming connector default produces two chunks: text then final")
     func nonStreamingConnectorDefault() async throws {
-        // Use connector with no custom runCompletionStreaming → falls back to default impl
         final class PlainConnector: ChatCompletionConnector {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                InferenceResult(text: "full text", modelId: "m2")
+                makeInferenceResult(text: "full text")
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "plain", attributes: [:]) }
         }
         let connector = PlainConnector()
-        var collected: [StreamingChunk] = []
-        for try await chunk in connector.runCompletionStreaming(messages: [], settings: ExecutionSettings()) {
+        var collected: [StreamChunk] = []
+        for try await chunk in connector.runCompletionStreaming(messages: [], settings: defaultExecutionSettings()) {
             collected.append(chunk)
         }
         #expect(collected.count == 2)
-        #expect(collected[0].textDelta == "full text")
+        #expect(collected[0].text == "full text")
         #expect(collected[1].isFinal == true)
-        #expect(collected[1].modelId == "m2")
     }
 }
 
@@ -104,8 +93,13 @@ struct StreamingChunkOrderTests {
     @Test("invokeStreaming emits ordered chunks")
     func orderedChunks() async throws {
         let expected = ["Hello", " world", "!"]
-        let fakeChunks = expected.map { StreamingChunk(textDelta: $0) }
-            + [StreamingChunk(textDelta: "", isFinal: true, modelId: "fake-v1")]
+        var idx: Int32 = 0
+        var fakeChunks: [StreamChunk] = expected.map { text in
+            let c = StreamChunk(text: text, index: idx, metadata: [:])
+            idx += 1
+            return c
+        }
+        fakeChunks.append(StreamChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
 
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
         var collected: [AgentStreamingChunk] = []
@@ -117,24 +111,21 @@ struct StreamingChunkOrderTests {
         let deltas = collected.filter { !$0.isFinal }.map { $0.textDelta }
         #expect(deltas == expected)
         #expect(collected.last?.isFinal == true)
-        #expect(collected.last?.modelId == "fake-v1")
     }
 
     @Test("invokeStreaming assembles full text into history")
     func assemblesIntoHistory() async throws {
-        let fakeChunks = [
-            StreamingChunk(textDelta: "Kotlin"),
-            StreamingChunk(textDelta: " rocks"),
-            StreamingChunk(textDelta: "", isFinal: true, modelId: "fake-v1"),
+        let fakeChunks: [StreamChunk] = [
+            StreamChunk(text: "Kotlin", index: 0, metadata: [:]),
+            StreamChunk(text: " rocks", index: 1, metadata: [:]),
+            StreamChunk(text: "", index: 2, finishReason: .stop, metadata: [:]),
         ]
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
 
-        // First streaming call
         for try await chunk in try agent.invokeStreaming("tell me") {
             if chunk.isFinal { break }
         }
 
-        // Second call must succeed — history state preserved
         var secondCallChunks = 0
         for try await _ in try agent.invokeStreaming("again") {
             secondCallChunks += 1
@@ -144,7 +135,9 @@ struct StreamingChunkOrderTests {
 
     @Test("invokeStreaming with only final chunk emits it")
     func onlyFinalChunk() async throws {
-        let fakeChunks = [StreamingChunk(textDelta: "", isFinal: true, modelId: "m3")]
+        let fakeChunks: [StreamChunk] = [
+            StreamChunk(text: "", index: 0, finishReason: .stop, metadata: [:]),
+        ]
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
 
         var collected: [AgentStreamingChunk] = []
@@ -164,18 +157,23 @@ struct StreamingCancellationTests {
 
     @Test("cancellation mid-stream does not corrupt history")
     func cancellationPreservesHistory() async throws {
-        let chunks = (0..<20).map { i in StreamingChunk(textDelta: "chunk\(i)") }
-            + [StreamingChunk(textDelta: "", isFinal: true)]
+        var idx: Int32 = 0
+        var chunks: [StreamChunk] = (0..<20).map { i in
+            let c = StreamChunk(text: "chunk\(i)", index: idx, metadata: [:])
+            idx += 1
+            return c
+        }
+        chunks.append(StreamChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
+
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: chunks)))
 
         var partialCount = 0
         for try await chunk in try agent.invokeStreaming("go") {
             if !chunk.isFinal { partialCount += 1 }
-            if partialCount == 3 { break }  // Cancel early
+            if partialCount == 3 { break }
         }
 
-        // Subsequent invoke must succeed without crash
         let response = try agent.invoke("follow-up")
-        #expect(!response.text.isEmpty || response.text.isEmpty)  // Just must not throw
+        #expect(!response.text.isEmpty || response.text.isEmpty)
     }
 }

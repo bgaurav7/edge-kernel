@@ -1,40 +1,35 @@
+@preconcurrency import CortexKernelCore
 import Foundation
 
-/// Runtime diagnostics attached to every ``AgentResponse``.
+/// Runtime diagnostics attached to every `AgentResponse`.
+///
+/// - `usage` uses `CortexKernelCore.TokenUsage` (all counts are `Int32`).
+/// - `modelInfo` uses `CortexKernelCore.ModelInfo` (`modelId`, `displayName`, `attributes`).
 ///
 /// All fields are optional — connectors that do not report a given signal leave the
-/// corresponding field nil or empty, ensuring backward compatibility.
-///
-/// ```swift
-/// let response = try await agent.invoke("What's the weather in Mumbai?")
-/// print(response.diagnostics?.usage)
-/// print(response.diagnostics?.toolCalls)
-/// print(response.diagnostics?.thinking)
-/// print(response.diagnostics?.timings)
-/// print(response.diagnostics?.modelInfo)
-/// ```
-public struct AgentDiagnostics: Sendable {
+/// corresponding field nil, ensuring backward compatibility.
+public struct AgentDiagnostics: @unchecked Sendable {
     /// Aggregated token counts across all tool-call iterations.
     public let usage: TokenUsage?
 
     /// Ordered record of every function invoked during the tool-call loop.
     public let toolCalls: [ToolCallRecord]
 
-    /// Reasoning / chain-of-thought text produced before the final answer; nil when absent.
+    /// Chain-of-thought text from `InferenceResult.metadata["thinking"]`; nil when absent.
     public let thinking: String?
 
     /// Wall-clock measurements for the invocation.
     public let timings: ExecutionTimings?
 
-    /// Connector and model descriptor.
-    public let modelInfo: ModelMetadata?
+    /// Model descriptor from `ChatCompletionConnector.fetchModelInfo()`.
+    public let modelInfo: ModelInfo?
 
     public init(
         usage: TokenUsage? = nil,
         toolCalls: [ToolCallRecord] = [],
         thinking: String? = nil,
         timings: ExecutionTimings? = nil,
-        modelInfo: ModelMetadata? = nil
+        modelInfo: ModelInfo? = nil
     ) {
         self.usage = usage
         self.toolCalls = toolCalls

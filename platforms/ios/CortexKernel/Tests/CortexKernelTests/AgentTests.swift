@@ -18,7 +18,11 @@ private final class RecordingConnector: ChatCompletionConnector, @unchecked Send
     ) throws -> InferenceResult {
         calls.append(messages)
         lastSettings = settings
-        return InferenceResult(text: reply, modelId: replyModelId)
+        return makeInferenceResult(text: reply)
+    }
+
+    func fetchModelInfo() -> ModelInfo {
+        ModelInfo(modelId: replyModelId ?? "stub", attributes: [:])
     }
 }
 
@@ -35,7 +39,7 @@ struct AgentTests {
 
         let sent = connector.calls[0]
         #expect(sent[0].role == .system)
-        #expect(sent[0].content == "You are a helpful assistant.")
+        #expect(sent[0].textContent == "You are a helpful assistant.")
     }
 
     @Test("invoke with empty instructions skips system message")
@@ -69,7 +73,7 @@ struct AgentTests {
         #expect(response.text == "hello back")
     }
 
-    @Test("invoke propagates modelId from connector")
+    @Test("invoke propagates modelId from fetchModelInfo")
     func modelIdPropagated() throws {
         let kernel = CortexKernel.builder()
             .addConnector(RecordingConnector(reply: "ok", modelId: "gemma-3n")).build()
@@ -77,11 +81,11 @@ struct AgentTests {
         #expect(response.modelId == "gemma-3n")
     }
 
-    @Test("invoke with no modelId returns nil")
-    func modelIdNilWhenAbsent() throws {
+    @Test("invoke with default modelId returns 'stub'")
+    func modelIdDefaultStub() throws {
         let kernel = CortexKernel.builder().addConnector(RecordingConnector()).build()
         let response = try ChatCompletionAgent(kernel: kernel).invoke("hello")
-        #expect(response.modelId == nil)
+        #expect(response.modelId == "stub")
     }
 
     @Test("history grows correctly across turns")
@@ -97,11 +101,11 @@ struct AgentTests {
         #expect(turn2.count == 4)
         #expect(turn2[0].role == .system)
         #expect(turn2[1].role == .user)
-        #expect(turn2[1].content == "First")
+        #expect(turn2[1].textContent == "First")
         #expect(turn2[2].role == .assistant)
-        #expect(turn2[2].content == "reply")
+        #expect(turn2[2].textContent == "reply")
         #expect(turn2[3].role == .user)
-        #expect(turn2[3].content == "Second")
+        #expect(turn2[3].textContent == "Second")
     }
 
     @Test("assistant reply is stored in history")
@@ -114,7 +118,7 @@ struct AgentTests {
         _ = try agent.invoke("Next turn")
 
         let assistantMsg = connector.calls[1].first { $0.role == .assistant }
-        #expect(assistantMsg?.content == "I am fine")
+        #expect(assistantMsg?.textContent == "I am fine")
     }
 
     @Test("custom execution settings forwarded to connector")
@@ -122,12 +126,12 @@ struct AgentTests {
         let connector = RecordingConnector()
         let kernel = CortexKernel.builder().addConnector(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
-        let settings = ExecutionSettings(maxTokens: 256, temperature: 0.5)
+        let settings = makeExecutionSettings(temperature: 0.5, maxTokens: 256)
 
         _ = try agent.invoke("hi", options: AgentInvokeOptions(executionSettings: settings))
 
         #expect(connector.lastSettings?.maxTokens == 256)
-        #expect(connector.lastSettings?.temperature == 0.5)
+        #expect(connector.lastSettings?.temperature == Float(0.5))
     }
 
     @Test("kernel builder to agent response")
@@ -153,12 +157,11 @@ struct AgentTests {
         agent.reset()
         _ = try agent.invoke("After reset")
 
-        // After reset the second call should contain only system + user
         let callAfterReset = connector.calls[1]
         #expect(callAfterReset.count == 2)
         #expect(callAfterReset[0].role == .system)
         #expect(callAfterReset[1].role == .user)
-        #expect(callAfterReset[1].content == "After reset")
+        #expect(callAfterReset[1].textContent == "After reset")
     }
 
     @Test("reset preserves instructions for next conversation")
@@ -173,7 +176,7 @@ struct AgentTests {
 
         let afterReset = connector.calls[1]
         #expect(afterReset[0].role == .system)
-        #expect(afterReset[0].content == "Be helpful.")
+        #expect(afterReset[0].textContent == "Be helpful.")
     }
 
     @Test("reset on empty history is safe")
@@ -181,7 +184,7 @@ struct AgentTests {
         let kernel = CortexKernel.builder().addConnector(RecordingConnector()).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         agent.reset()
-        agent.reset()   // should not throw or crash
+        agent.reset()
     }
 
     @Test("reset clears lastToolCallLog")

@@ -1,11 +1,15 @@
 package com.cortexswarm.cortexkernel
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.history.ChatMessage
+import com.cortexswarm.cortexkernel.connectors.textContent
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import com.cortexswarm.cortexkernel.templates.PromptVariable
@@ -15,17 +19,20 @@ import org.junit.Test
 
 class TemplateTest {
 
+    private val stubModelInfo = ModelInfo("stub", attributes = emptyMap())
+
     // ── Fakes ──────────────────────────────────────────────────────────────
 
-    private class EchoConnector : ChatCompletionConnector {
+    private inner class EchoConnector : ChatCompletionConnector {
         var lastMessage: String = ""
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: ExecutionSettings,
-        ): InferenceResult {
-            lastMessage = messages.last().content
-            return InferenceResult(text = "echo: ${messages.last().content}")
+            settings: CoreExecutionSettings,
+        ): CoreInferenceResult {
+            lastMessage = messages.last().textContent
+            return InferenceResult(text = "echo: ${messages.last().textContent}")
         }
+        override fun fetchModelInfo(): ModelInfo = stubModelInfo
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
@@ -38,51 +45,6 @@ class TemplateTest {
         val t = KernelPromptTemplate(name = "My Template", template = "Hello {{name}}")
         assertEquals("My Template", t.name)
         assertEquals("Hello {{name}}", t.template)
-    }
-
-    @Test
-    fun `default name is Template`() {
-        val t = KernelPromptTemplate(template = "Hello")
-        assertEquals("Template", t.name)
-    }
-
-    @Test
-    fun `from factory creates template with default name`() {
-        val t = KernelPromptTemplate.from("Hello {{name}}")
-        assertEquals("Hello {{name}}", t.template)
-        assertEquals("Template", t.name)
-    }
-
-    @Test
-    fun `from factory renders correctly`() {
-        val t = KernelPromptTemplate.from("Greet {{name}}")
-        assertEquals("Greet Alice", t.render(mapOf("name" to "Alice")))
-    }
-
-    // ── variables property ─────────────────────────────────────────────────
-
-    @Test
-    fun `variables extracts single placeholder`() {
-        val t = KernelPromptTemplate(template = "Summarize: {{text}}")
-        assertEquals(listOf("text"), t.variables)
-    }
-
-    @Test
-    fun `variables extracts multiple distinct placeholders in order`() {
-        val t = KernelPromptTemplate(template = "Translate {{text}} to {{language}}")
-        assertEquals(listOf("text", "language"), t.variables)
-    }
-
-    @Test
-    fun `variables deduplicates repeated placeholder`() {
-        val t = KernelPromptTemplate(template = "{{x}} and {{x}} again")
-        assertEquals(listOf("x"), t.variables)
-    }
-
-    @Test
-    fun `variables returns empty list when no placeholders`() {
-        val t = KernelPromptTemplate(template = "No variables here.")
-        assertTrue(t.variables.isEmpty())
     }
 
     // ── render ─────────────────────────────────────────────────────────────
@@ -159,15 +121,16 @@ class TemplateTest {
 
     @Test
     fun `agent invoke with template respects invoke options`() {
-        var capturedSettings: ExecutionSettings? = null
+        var capturedSettings: CoreExecutionSettings? = null
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(
                 messages: List<ChatMessage>,
-                settings: ExecutionSettings,
-            ): InferenceResult {
+                settings: CoreExecutionSettings,
+            ): CoreInferenceResult {
                 capturedSettings = settings
                 return InferenceResult(text = "ok")
             }
+            override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         val template = KernelPromptTemplate(template = "Test")

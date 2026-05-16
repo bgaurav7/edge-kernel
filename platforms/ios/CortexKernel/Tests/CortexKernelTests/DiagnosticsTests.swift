@@ -5,24 +5,28 @@ import Testing
 
 private final class FixedConnector: ChatCompletionConnector {
     let text: String
-    let modelId: String?
     let usage: TokenUsage?
     let thinking: String?
+    let modelIdStr: String
 
     init(
         text: String = "done",
-        modelId: String? = "test-model",
+        modelId: String = "test-model",
         usage: TokenUsage? = nil,
         thinking: String? = nil
     ) {
         self.text = text
-        self.modelId = modelId
+        self.modelIdStr = modelId
         self.usage = usage
         self.thinking = thinking
     }
 
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        InferenceResult(text: text, modelId: modelId, usage: usage, thinkingContent: thinking)
+        makeInferenceResult(text: text, usage: usage, thinkingContent: thinking)
+    }
+
+    func fetchModelInfo() -> ModelInfo {
+        ModelInfo(modelId: modelIdStr, attributes: [:])
     }
 }
 
@@ -32,7 +36,10 @@ private final class ToolThenTextConnector: ChatCompletionConnector, @unchecked S
     let perTurnUsage: TokenUsage
     nonisolated(unsafe) private var callCount = 0
 
-    init(toolText: String = "done after tool", perTurnUsage: TokenUsage = TokenUsage(promptTokens: 10, completionTokens: 5)) {
+    init(
+        toolText: String = "done after tool",
+        perTurnUsage: TokenUsage = TokenUsage(promptTokens: 10, completionTokens: 5, totalTokens: 15)
+    ) {
         self.toolText = toolText
         self.perTurnUsage = perTurnUsage
     }
@@ -40,14 +47,15 @@ private final class ToolThenTextConnector: ChatCompletionConnector, @unchecked S
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
         callCount += 1
         if callCount == 1 {
-            return InferenceResult(
+            return makeInferenceResult(
                 toolCalls: [ToolCall(id: "c1", name: "echo.echo", arguments: ["text": "hello"])],
-                modelId: "tool-model",
                 usage: perTurnUsage
             )
         }
-        return InferenceResult(text: toolText, modelId: "tool-model", usage: perTurnUsage)
+        return makeInferenceResult(text: toolText, usage: perTurnUsage)
     }
+
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "tool-model", attributes: [:]) }
 }
 
 private func makeEchoPlugin() -> Plugin {
@@ -76,8 +84,8 @@ struct TokenUsageTests {
 
     @Test("addition accumulates prompt and completion tokens")
     func addition() {
-        let a = TokenUsage(promptTokens: 10, completionTokens: 5)
-        let b = TokenUsage(promptTokens: 20, completionTokens: 15)
+        let a = TokenUsage(promptTokens: 10, completionTokens: 5, totalTokens: 15)
+        let b = TokenUsage(promptTokens: 20, completionTokens: 15, totalTokens: 35)
         let sum = a + b
         #expect(sum.promptTokens == 30)
         #expect(sum.completionTokens == 20)
@@ -86,16 +94,8 @@ struct TokenUsageTests {
 
     @Test("totalTokens is sum of prompt and completion")
     func totalTokens() {
-        let u = TokenUsage(promptTokens: 100, completionTokens: 50)
+        let u = TokenUsage(promptTokens: 100, completionTokens: 50, totalTokens: 150)
         #expect(u.totalTokens == 150)
-    }
-
-    @Test("default values are zero")
-    func defaults() {
-        let u = TokenUsage()
-        #expect(u.promptTokens == 0)
-        #expect(u.completionTokens == 0)
-        #expect(u.totalTokens == 0)
     }
 }
 
@@ -113,7 +113,7 @@ struct AgentDiagnosticsInvokeTests {
 
     @Test("diagnostics usage reflects connector report")
     func usageFromConnector() throws {
-        let usage = TokenUsage(promptTokens: 12, completionTokens: 6)
+        let usage = TokenUsage(promptTokens: 12, completionTokens: 6, totalTokens: 18)
         let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector(usage: usage)))
         let diag = try agent.invoke("hello").diagnostics!
         #expect(diag.usage?.promptTokens == 12)
@@ -138,6 +138,15 @@ struct AgentDiagnosticsInvokeTests {
     func thinkingNilWhenAbsent() throws {
         let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector()))
         #expect(try agent.invoke("hi").diagnostics!.thinking == nil)
+    }
+
+    @Test("modelId derived from fetchModelInfo")
+    func modelIdFromInfo() throws {
+        let connector = FixedConnector(modelId: "gemma-3n")
+        let agent = ChatCompletionAgent(kernel: buildKernel(connector))
+        let response = try agent.invoke("hello")
+        #expect(response.modelId == "gemma-3n")
+        #expect(response.diagnostics?.modelInfo?.modelId == "gemma-3n")
     }
 }
 
@@ -177,11 +186,10 @@ struct ToolLoopDiagnosticsTests {
 
     @Test("usage accumulates across tool iterations")
     func usageAccumulates() throws {
-        let perTurn = TokenUsage(promptTokens: 10, completionTokens: 5)
+        let perTurn = TokenUsage(promptTokens: 10, completionTokens: 5, totalTokens: 15)
         let connector = ToolThenTextConnector(perTurnUsage: perTurn)
         let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: makeEchoPlugin()))
         let diag = try agent.invoke("trigger").diagnostics!
-        // 2 turns × (10 prompt + 5 completion)
         #expect(diag.usage?.promptTokens == 20)
         #expect(diag.usage?.completionTokens == 10)
     }
@@ -195,32 +203,17 @@ struct ToolLoopDiagnosticsTests {
     }
 }
 
-// MARK: - ModelMetadata
+// MARK: - ModelInfo (replaces ModelMetadata)
 
-@Suite("ModelMetadata")
-struct ModelMetadataTests {
+@Suite("ModelInfo")
+struct ModelInfoTests {
 
-    @Test("defaults produce unknown strings and nil contextWindow")
-    func defaults() {
-        let meta = ModelMetadata()
-        #expect(meta.connectorId == "unknown")
-        #expect(meta.modelId == "unknown")
-        #expect(meta.contextWindow == nil)
-        #expect(meta.modalities == ["text"])
-    }
-
-    @Test("custom values stored correctly")
-    func customValues() {
-        let meta = ModelMetadata(
-            connectorId: "litert",
-            modelId: "gemma-3-2b",
-            backend: "on-device",
-            contextWindow: 8192
-        )
-        #expect(meta.connectorId == "litert")
-        #expect(meta.modelId == "gemma-3-2b")
-        #expect(meta.backend == "on-device")
-        #expect(meta.contextWindow == 8192)
+    @Test("ModelInfo stores modelId and attributes")
+    func modelInfoFields() {
+        let info = ModelInfo(modelId: "gemma-3-2b", displayName: "Gemma 3 2B", attributes: ["backend": "on-device"])
+        #expect(info.modelId == "gemma-3-2b")
+        #expect(info.displayName == "Gemma 3 2B")
+        #expect(info.attributes["backend"] == "on-device")
     }
 
     @Test("AgentDiagnostics modelInfo is nil by default")
@@ -230,8 +223,9 @@ struct ModelMetadataTests {
 
     @Test("AgentDiagnostics modelInfo can be set")
     func modelInfoSet() {
-        let meta = ModelMetadata(connectorId: "litert", modelId: "gemma-3-2b")
-        let diag = AgentDiagnostics(modelInfo: meta)
-        #expect(diag.modelInfo?.connectorId == "litert")
+        let info = ModelInfo(modelId: "gemma-3-2b", attributes: ["connector": "litert"])
+        let diag = AgentDiagnostics(modelInfo: info)
+        #expect(diag.modelInfo?.modelId == "gemma-3-2b")
+        #expect(diag.modelInfo?.attributes["connector"] == "litert")
     }
 }

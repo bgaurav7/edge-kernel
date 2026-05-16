@@ -8,18 +8,20 @@ private final class StaticConnector: ChatCompletionConnector {
     private let text: String
     init(_ text: String = "ok") { self.text = text }
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        InferenceResult(text: text)
+        makeInferenceResult(text: text)
     }
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "static", attributes: [:]) }
 }
 
 private final class AlwaysToolConnector: ChatCompletionConnector, @unchecked Sendable {
     nonisolated(unsafe) private(set) var callCount = 0
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
         callCount += 1
-        return InferenceResult(
+        return makeInferenceResult(
             toolCalls: [ToolCall(id: "cx", name: "Echo.echo", arguments: ["text": "hi"])]
         )
     }
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "always-tool", attributes: [:]) }
 }
 
 private func echoPlugin() -> Plugin {
@@ -35,17 +37,13 @@ private func echoPlugin() -> Plugin {
 @Suite("Edge Cases — maxToolIterations")
 struct MaxToolIterationsEdgeCaseTests {
 
-    @Test("maxToolIterations = 0 exits immediately with one connector call for final answer")
+    @Test("maxToolIterations = 0 exits with empty toolCallLog")
     func zeroIterations() throws {
         let connector = AlwaysToolConnector()
         let kernel = CortexKernel.builder().addConnector(connector).addPlugin(echoPlugin()).build()
         let agent = ChatCompletionAgent(kernel: kernel)
 
-        // With maxIterations=0, AutoFunctionCalling loop runs 0 times → falls through to forced final call
-        // The connector always returns a tool call, so forced final must return that as text fallback
         let response = try agent.invoke("go", options: AgentInvokeOptions(maxToolIterations: 0))
-
-        // toolCallLog is empty since 0 iterations were performed
         #expect(response.toolCallLog.isEmpty)
     }
 }
@@ -61,7 +59,7 @@ struct TemplateEdgeCaseTests {
         #expect(t.render([:]) == "Hello {{name}}, you are {{age}}.")
     }
 
-    @Test("render with nil/missing variable leaves placeholder")
+    @Test("render with missing variable leaves placeholder")
     func missingVariable() {
         let t = KernelPromptTemplate(template: "Hello {{name}}!")
         #expect(t.render() == "Hello {{name}}!")
@@ -97,18 +95,17 @@ struct MissingConnectorEdgeCaseTests {
 @Suite("Edge Cases — Plugin visibility")
 struct PluginVisibilityTests {
 
-    @Test("only plugins registered at kernel build time are exposed to tool calling")
+    @Test("empty plugin registry at call site hides tools from connector")
     func disabledPluginNotExposed() throws {
-        // Kernel built without a plugin — settings.tools must be empty
         final class CapturingConnector: ChatCompletionConnector, @unchecked Sendable {
             nonisolated(unsafe) var lastSettings: ExecutionSettings?
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
                 lastSettings = settings
-                return InferenceResult(text: "done")
+                return makeInferenceResult(text: "done")
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "capture", attributes: [:]) }
         }
         let connector = CapturingConnector()
-        // Register plugin at kernel level, then override with empty registry at call site
         let kernel = CortexKernel.builder()
             .addConnector(connector)
             .addPlugin(echoPlugin())
@@ -131,8 +128,9 @@ struct EmptyPromptEdgeCaseTests {
     func emptyPrompt() throws {
         final class OkConnector: ChatCompletionConnector {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                InferenceResult(text: "")
+                makeInferenceResult(text: "")
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(OkConnector()).build())
         let response = try agent.invoke("")
@@ -143,12 +141,13 @@ struct EmptyPromptEdgeCaseTests {
     func whitespacePrompt() throws {
         final class OkConnector: ChatCompletionConnector {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                InferenceResult(text: "ok")
+                makeInferenceResult(text: "ok")
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(OkConnector()).build())
         let response = try agent.invoke("   \t\n")
-        #expect(!response.text.isEmpty || response.text.isEmpty) // must not throw
+        #expect(!response.text.isEmpty || response.text.isEmpty)
     }
 }
 
@@ -165,6 +164,7 @@ struct ConnectorErrorEdgeCaseTests {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
                 throw ConnectorError()
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(BrokenConnector()).build())
         #expect(throws: ConnectorError.self) {
@@ -178,11 +178,12 @@ struct ConnectorErrorEdgeCaseTests {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
                 throw ConnectorError()
             }
-            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamingChunk, Error> {
+            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamChunk, Error> {
                 AsyncThrowingStream { continuation in
                     continuation.finish(throwing: ConnectorError())
                 }
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(BrokenConnector()).build())
         var caught = false
@@ -204,14 +205,15 @@ struct EmptyStreamResponseTests {
     func emptyStreamResponse() async throws {
         final class EmptyStreamConnector: ChatCompletionConnector, @unchecked Sendable {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                InferenceResult(text: "")
+                makeInferenceResult(text: "")
             }
-            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamingChunk, Error> {
+            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamChunk, Error> {
                 AsyncThrowingStream { continuation in
-                    continuation.yield(StreamingChunk(textDelta: "", isFinal: true))
+                    continuation.yield(StreamChunk(text: "", index: 0, finishReason: .stop, metadata: [:]))
                     continuation.finish()
                 }
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "empty", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(EmptyStreamConnector()).build())
         var chunks: [AgentStreamingChunk] = []
@@ -242,10 +244,11 @@ struct EmptyToolResultTests {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
                 defer { call += 1 }
                 if call == 0 {
-                    return InferenceResult(toolCalls: [ToolCall(id: "c1", name: "Empty.fn", arguments: [:])])
+                    return makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Empty.fn", arguments: [:])])
                 }
-                return InferenceResult(text: "Done with empty result.")
+                return makeInferenceResult(text: "Done with empty result.")
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two-turn", attributes: [:]) }
         }
 
         let agent = ChatCompletionAgent(
@@ -259,7 +262,7 @@ struct EmptyToolResultTests {
     }
 }
 
-// MARK: - Concurrent / sequential invocations
+// MARK: - Sequential invocations
 
 @Suite("Edge Cases — Sequential invocations")
 struct SequentialInvocationTests {
@@ -270,8 +273,9 @@ struct SequentialInvocationTests {
             nonisolated(unsafe) private var call = 0
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
                 call += 1
-                return InferenceResult(text: "reply\(call)")
+                return makeInferenceResult(text: "reply\(call)")
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "counting", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(CountingConnector()).build())
 
@@ -301,12 +305,13 @@ struct FunctionResultFailureTests {
             func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
                 defer { call += 1 }
                 if call == 0 {
-                    return InferenceResult(
+                    return makeInferenceResult(
                         toolCalls: [ToolCall(id: "c1", name: "Fail.boom", arguments: [:])]
                     )
                 }
-                return InferenceResult(text: "Recovered after failure.")
+                return makeInferenceResult(text: "Recovered after failure.")
             }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two-turn", attributes: [:]) }
         }
 
         let kernel = CortexKernel.builder()

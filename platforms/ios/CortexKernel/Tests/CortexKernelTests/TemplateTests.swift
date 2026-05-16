@@ -4,17 +4,19 @@ import Testing
 private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable {
     nonisolated(unsafe) var lastMessage = ""
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        lastMessage = messages.last?.content ?? ""
-        return InferenceResult(text: "echo: \(lastMessage)")
+        lastMessage = messages.last?.textContent ?? ""
+        return makeInferenceResult(text: "echo: \(lastMessage)")
     }
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "echo", attributes: [:]) }
 }
 
 private final class SettingsCapturingConnector: ChatCompletionConnector, @unchecked Sendable {
     nonisolated(unsafe) var lastSettings: ExecutionSettings?
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
         lastSettings = settings
-        return InferenceResult(text: "ok")
+        return makeInferenceResult(text: "ok")
     }
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "capture", attributes: [:]) }
 }
 
 @Suite("KernelPromptTemplate")
@@ -143,7 +145,7 @@ struct TemplateTests {
         let kernel = CortexKernel.builder().addConnector(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         let template = KernelPromptTemplate(template: "Test")
-        let options = AgentInvokeOptions(executionSettings: ExecutionSettings(maxTokens: 128))
+        let options = AgentInvokeOptions(executionSettings: makeExecutionSettings(maxTokens: 128))
 
         _ = try agent.invoke(template: template, options: options)
 

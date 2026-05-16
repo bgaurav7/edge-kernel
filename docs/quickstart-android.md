@@ -75,17 +75,18 @@ The `ChatCompletionConnector` is implemented in `cortexkernel-core`. In the demo
 `StubConnector` is used for testing:
 
 ```kotlin
+// All types (ChatMessage, ExecutionSettings, InferenceResult, ModelInfo) are from
+// CortexKernelCore, re-exported by CortexKernel via CoreTypeAliases.kt.
 class StubConnector : ChatCompletionConnector {
     override fun runCompletion(
         messages: List<ChatMessage>,
         settings: ExecutionSettings,
-    ): InferenceResult {
-        val last = messages.lastOrNull { it.role == AuthorRole.User }?.content ?: ""
-        return InferenceResult(
-            text = "Echo: $last",
-            modelId = "stub-v1",
-        )
-    }
+    ): InferenceResult = InferenceResult(  // SDK factory from CoreExtensions.kt
+        text = "Echo: ${messages.lastOrNull { it.role == ChatRole.User }?.textContent ?: ""}",
+    )
+
+    override fun fetchModelInfo(): ModelInfo =
+        ModelInfo("stub-v1", attributes = emptyMap())
 }
 ```
 

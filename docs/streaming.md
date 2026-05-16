@@ -1,18 +1,37 @@
 # Streaming Responses
 
 `ChatCompletionAgent.invokeStreaming` emits tokens as they are generated so your UI can
-update in real time. On Android the result is a Kotlin `Flow<StreamingChunk>`; on iOS it
+update in real time. On Android the result is a Kotlin `Flow<StreamChunk>`; on iOS it
 is an `AsyncThrowingStream<AgentStreamingChunk, Error>`.
+
+Streaming chunks are based on the `StreamChunk` type from `CortexKernelCore`.
 
 ---
 
-## StreamingChunk
+## StreamChunk (CortexKernelCore)
+
+The canonical streaming token from `CortexKernelCore`:
 
 | Field | Type | Description |
 |---|---|---|
-| `textDelta` | `String` | Partial text fragment for this chunk. Empty on the final sentinel. |
-| `isFinal` | `Boolean` / `Bool` | `true` on the last chunk — signals end-of-stream. |
-| `modelId` | `String?` | Model identifier populated on the final chunk. |
+| `text` | `String` | Partial text fragment for this chunk. Empty on the final sentinel. |
+| `index` | `Int32` | Zero-based chunk sequence number. |
+| `finishReason` | `FinishReason?` | Non-null on the last chunk — signals end-of-stream (`stop`, `length`, etc.). |
+
+SDK extension properties added by `CoreExtensions`:
+
+| Extension | Description |
+|---|---|
+| `isFinal` | `true` when `finishReason != null`. |
+| `textDelta` | Alias for `text` — matches legacy `StreamingChunk.textDelta` API. |
+
+## AgentStreamingChunk (iOS agent layer)
+
+| Field | Type | Description |
+|---|---|---|
+| `textDelta` | `String` | Partial text for this chunk. |
+| `isFinal` | `Bool` | `true` on the sentinel chunk. |
+| `modelId` | `String?` | Model identifier from `fetchModelInfo()`, populated on the final chunk. |
 
 ---
 
@@ -235,7 +254,8 @@ final class ChatViewModel {
 ## Non-streaming connectors
 
 `ChatCompletionConnector` provides a default `runCompletionStreaming` implementation that
-wraps `runCompletion` in a single-chunk flow. Non-streaming connectors get automatic
+wraps `runCompletion` in a two-chunk stream: one content chunk followed by a final sentinel
+`StreamChunk` with `finishReason = .stop`. Non-streaming connectors get automatic
 compatibility — no code change required. Override `runCompletionStreaming` for true
 token-by-token streaming.
 

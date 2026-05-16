@@ -1,17 +1,18 @@
+@preconcurrency import CortexKernelCore
 import Foundation
 
-/// Output of ``AutoFunctionCalling/execute(history:connector:plugins:settings:outLog:)``.
-public struct AutoFunctionCallingResult: Sendable {
+/// Output of `AutoFunctionCalling.execute(...)`.
+public struct AutoFunctionCallingResult: @unchecked Sendable {
     public let text: String
     public let modelId: String?
     public let iterationCount: Int
-    /// Aggregated token counts across all iterations; nil when not reported by the connector.
+    /// Aggregated token counts across all iterations; nil when not reported.
     public let usage: TokenUsage?
-    /// Chain-of-thought content from the final answer turn; nil when absent.
+    /// Chain-of-thought content from `InferenceResult.metadata["thinking"]`; nil when absent.
     public let thinkingContent: String?
 }
 
-/// Drives the automatic tool-call dispatch loop for ``ChatCompletionAgent``.
+/// Drives the automatic tool-call dispatch loop for `ChatCompletionAgent`.
 public final class AutoFunctionCalling: @unchecked Sendable {
     public static let defaultMaxIterations = 10
     public let maxIterations: Int
@@ -24,7 +25,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         history: ChatHistory,
         connector: any ChatCompletionConnector,
         plugins: PluginRegistry,
-        settings: ExecutionSettings = ExecutionSettings(),
+        settings: ExecutionSettings = defaultExecutionSettings(),
         outLog: inout [ToolCallRecord]
     ) throws -> AutoFunctionCallingResult {
         let toolDefs = buildToolDefinitions(plugins: plugins)
@@ -32,32 +33,38 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         settingsWithTools.tools = toolDefs
         outLog = []
         var accumulatedUsage: TokenUsage?
+        var modelId: String?
 
         for iteration in 0..<maxIterations {
             let result = try connector.runCompletion(messages: history.messages, settings: settingsWithTools)
-            accumulatedUsage = accumulatedUsage.map { $0 + (result.usage ?? TokenUsage()) } ?? result.usage
+            accumulatedUsage = accumulate(accumulatedUsage, result.usage)
+            if modelId == nil { modelId = connector.fetchModelInfo().modelId }
+
             if !result.hasToolCalls {
                 return AutoFunctionCallingResult(
-                    text: result.text ?? "",
-                    modelId: result.modelId,
+                    text: result.text,
+                    modelId: modelId,
                     iterationCount: iteration + 1,
                     usage: accumulatedUsage,
                     thinkingContent: result.thinkingContent
                 )
             }
+
             history.addAssistantWithToolCallsMessage(result.toolCalls)
             for call in result.toolCalls {
                 let resultText = invoke(call: call, plugins: plugins)
-                history.addToolResultMessage(toolCallId: call.id, result: resultText)
+                history.addToolResultMessage(toolCallId: call.id, toolName: call.name, result: resultText, isError: resultText.hasPrefix("Error:"))
                 outLog.append(ToolCallRecord(call: call, result: resultText))
             }
         }
 
         let finalResult = try connector.runCompletion(messages: history.messages, settings: settings)
-        accumulatedUsage = accumulatedUsage.map { $0 + (finalResult.usage ?? TokenUsage()) } ?? finalResult.usage
+        accumulatedUsage = accumulate(accumulatedUsage, finalResult.usage)
         return AutoFunctionCallingResult(
-            text: finalResult.text ?? "Max iterations reached without a final text response.",
-            modelId: finalResult.modelId,
+            text: finalResult.text.isEmpty
+                ? "Max iterations reached without a final text response."
+                : finalResult.text,
+            modelId: modelId,
             iterationCount: maxIterations,
             usage: accumulatedUsage,
             thinkingContent: finalResult.thinkingContent
@@ -68,22 +75,16 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         history: ChatHistory,
         connector: any ChatCompletionConnector,
         plugins: PluginRegistry,
-        settings: ExecutionSettings = ExecutionSettings(),
+        settings: ExecutionSettings = defaultExecutionSettings(),
         logAccumulator: ToolCallLogAccumulator? = nil
-    ) -> AsyncThrowingStream<StreamingChunk, Error> {
-        let history = history
-        let connector = connector
-        let plugins = plugins
-        let settings = settings
-        let logAccumulator = logAccumulator
-        let maxIterations = maxIterations
-
-        return AsyncThrowingStream { continuation in
+    ) -> AsyncThrowingStream<StreamChunk, Error> {
+        AsyncThrowingStream { continuation in
             Task {
                 do {
                     var settingsWithTools = settings
-                    settingsWithTools.tools = self.buildToolDefinitions(plugins: plugins)
+                    settingsWithTools.tools = buildToolDefinitions(plugins: plugins)
                     logAccumulator?.reset()
+                    var index: Int32 = 0
 
                     for _ in 0..<maxIterations {
                         try Task.checkCancellation()
@@ -92,31 +93,30 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                             settings: settingsWithTools
                         )
                         if !result.hasToolCalls {
-                            // Emit the already-obtained result as a synthetic stream.
-                            // This avoids a second connector round-trip for text-only turns.
-                            let text = result.text ?? ""
-                            if !text.isEmpty {
-                                continuation.yield(StreamingChunk(textDelta: text))
+                            if !result.text.isEmpty {
+                                continuation.yield(
+                                    StreamChunk(text: result.text, index: index, metadata: [:])
+                                )
+                                index += 1
                             }
-                            continuation.yield(StreamingChunk(textDelta: "", isFinal: true, modelId: result.modelId))
+                            continuation.yield(
+                                StreamChunk(text: "", index: index, finishReason: result.finishReason, metadata: [:])
+                            )
                             continuation.finish()
                             return
                         }
                         history.addAssistantWithToolCallsMessage(result.toolCalls)
                         for call in result.toolCalls {
                             try Task.checkCancellation()
-                            let resultText = self.invoke(call: call, plugins: plugins)
-                            history.addToolResultMessage(toolCallId: call.id, result: resultText)
+                            let resultText = invoke(call: call, plugins: plugins)
+                            history.addToolResultMessage(toolCallId: call.id, toolName: call.name, result: resultText, isError: resultText.hasPrefix("Error:"))
                             logAccumulator?.append(ToolCallRecord(call: call, result: resultText))
                         }
                     }
 
                     // Max iterations — strip tool schemas, stream the forced final turn.
                     try Task.checkCancellation()
-                    for try await chunk in connector.runCompletionStreaming(
-                        messages: history.messages,
-                        settings: settings
-                    ) {
+                    for try await chunk in connector.runCompletionStreaming(messages: history.messages, settings: settings) {
                         try Task.checkCancellation()
                         continuation.yield(chunk)
                     }
@@ -127,6 +127,8 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             }
         }
     }
+
+    // MARK: - Private helpers
 
     private func invoke(call: ToolCall, plugins: PluginRegistry) -> String {
         let parts = parseToolName(call.name)
@@ -149,8 +151,14 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             ToolDefinition(
                 name: meta.fullyQualifiedName,
                 description: meta.description,
-                parameters: meta.parameters.map {
-                    ToolParameterSchema(name: $0.name, description: $0.description, isRequired: $0.isRequired)
+                parameters: meta.parameters.map { p in
+                    ToolParameter(
+                        name: p.name,
+                        description: p.description,
+                        type: .string,
+                        required: p.isRequired,
+                        enumValues: []
+                    )
                 }
             )
         }
@@ -158,10 +166,16 @@ public final class AutoFunctionCalling: @unchecked Sendable {
 
     private func parseToolName(_ name: String) -> (plugin: String, function: String) {
         if let dot = name.firstIndex(of: ".") {
-            let plugin = String(name[..<dot])
-            let function = String(name[name.index(after: dot)...])
-            return (plugin, function)
+            return (String(name[..<dot]), String(name[name.index(after: dot)...]))
         }
         return (name, name)
+    }
+
+    private func accumulate(_ existing: TokenUsage?, _ new: TokenUsage?) -> TokenUsage? {
+        switch (existing, new) {
+        case (.none, let n): return n
+        case (let e?, .none): return e
+        case (let e?, let n?): return e + n
+        }
     }
 }

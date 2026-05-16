@@ -76,15 +76,22 @@ testing and the real `LiteRtLmConnector` for production:
 
 ```swift
 import CortexKernel
+// CortexKernelCore types (ChatMessage, ExecutionSettings, InferenceResult, ModelInfo, etc.)
+// are re-exported by CortexKernel via public typealiases in ChatCompletionConnector.swift.
 
-// @unchecked Sendable required under Swift 6 strict concurrency.
+// @unchecked Sendable required under Swift 6 because CortexKernelCore is compiled in
+// Swift 4 compatibility mode and its types lack Sendable annotations.
 final class StubConnector: ChatCompletionConnector, @unchecked Sendable {
     func runCompletion(
         messages: [ChatMessage],
         settings: ExecutionSettings
     ) throws -> InferenceResult {
-        let last = messages.last(where: { $0.role == .user })?.content ?? ""
-        return InferenceResult(text: "Echo: \(last)", modelId: "stub-v1")
+        let last = messages.last(where: { $0.role == .user })?.textContent ?? ""
+        return makeInferenceResult(text: "Echo: \(last)")  // SDK factory from CoreExtensions.swift
+    }
+
+    func fetchModelInfo() -> ModelInfo {
+        ModelInfo(modelId: "stub-v1", attributes: [:])
     }
 }
 ```

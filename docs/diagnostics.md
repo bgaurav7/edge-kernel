@@ -14,7 +14,7 @@ signal leave the corresponding field `null`, ensuring forward compatibility.
 | `toolCalls` | `List<ToolCallRecord>` / `[ToolCallRecord]` | Ordered record of every function invoked |
 | `thinking` | `String?` | Chain-of-thought / reasoning content produced before the final answer |
 | `timings` | `ExecutionTimings?` | Wall-clock measurements for the invocation |
-| `modelInfo` | `ModelMetadata?` | Connector and model descriptor |
+| `modelInfo` | `ModelInfo?` | Model identifier, display name, and connector attributes (from `CortexKernelCore`) |
 
 ---
 
@@ -40,12 +40,19 @@ across turns or tool iterations.
 
 ---
 
-## ModelMetadata
+## ModelInfo (CortexKernelCore)
+
+`ModelInfo` is the canonical model descriptor from `CortexKernelCore`, returned by
+`ChatCompletionConnector.fetchModelInfo()`.
 
 | Field | Type | Description |
 |---|---|---|
-| `connectorType` | `String?` | Identifier of the connector (e.g. `"LiteRtLm"`) |
-| `modelId` | `String?` | Model identifier reported by the connector |
+| `modelId` | `String` | Model identifier reported by the connector |
+| `displayName` | `String?` | Human-readable model name |
+| `attributes` | `Map<String, String>` / `[String: String]` | Connector-specific metadata (e.g. `connector`, `family`, `backend`, `context_length`) |
+
+> **Migration note:** `ModelMetadata` is deprecated and will be removed in a future release.
+> Use `ModelInfo` and `attributes["connector"]` instead of `ModelMetadata.connectorType`.
 
 ---
 
@@ -66,7 +73,7 @@ response.diagnostics?.let { d ->
 
     // Model info
     println("Model:             ${response.modelId}")
-    println("Connector:         ${d.modelInfo?.connectorType}")
+    println("Connector:         ${d.modelInfo?.attributes?.get("connector")}")
 
     // Tool calls (non-empty only when plugins triggered)
     d.toolCalls.forEachIndexed { i, record ->
@@ -97,7 +104,7 @@ if let d = response.diagnostics {
 
     // Model info
     print("Model:             \(response.modelId ?? "-")")
-    print("Connector:         \(d.modelInfo?.connectorType ?? "-")")
+    print("Connector:         \(d.modelInfo?.attributes["connector"] ?? "-")")
 
     // Tool calls
     for (i, record) in d.toolCalls.enumerated() {
@@ -191,7 +198,7 @@ Navigate to the **Diagnostics** tab after any chat response to inspect these val
 | Tool calls | Reported | Reported |
 | Thinking content | When model supports it | `null` |
 | Timings | Always | Always |
-| Model metadata | Reported | Partial |
+| Model info (`ModelInfo`) | Reported via `fetchModelInfo()` | Partial |
 
 If a connector does not report a signal, the corresponding field is `null` or `0`. Always
 guard against `null` when presenting diagnostics in UI.

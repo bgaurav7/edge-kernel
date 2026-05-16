@@ -1,38 +1,85 @@
-import Foundation
+@preconcurrency import CortexKernelCore
 
-/// Inference parameters forwarded to the backend on each completion request.
-public struct ExecutionSettings: Sendable {
-    public var maxTokens: Int?
-    public var temperature: Double?
-    public var topP: Double?
-    public var tools: [ToolDefinition]
+// Re-export Core types so SDK consumers only need `import CortexKernel`.
+public typealias ChatMessage = CortexKernelCore.ChatMessage
+public typealias ChatRole = CortexKernelCore.ChatRole
+public typealias ContentPart = CortexKernelCore.ContentPart
+public typealias ContentPartType = CortexKernelCore.ContentPartType
+public typealias ExecutionSettings = CortexKernelCore.ExecutionSettings
+public typealias FinishReason = CortexKernelCore.FinishReason
+public typealias InferenceResult = CortexKernelCore.InferenceResult
+public typealias ModelInfo = CortexKernelCore.ModelInfo
+public typealias StreamChunk = CortexKernelCore.StreamChunk
+public typealias TokenUsage = CortexKernelCore.TokenUsage
+public typealias ToolCall = CortexKernelCore.ToolCall
+public typealias ToolDefinition = CortexKernelCore.ToolDefinition
+public typealias ToolParameter = CortexKernelCore.ToolParameter
+public typealias ToolParameterType = CortexKernelCore.ToolParameterType
+public typealias ToolResult = CortexKernelCore.ToolResult
 
-    public init(
-        maxTokens: Int? = nil,
-        temperature: Double? = nil,
-        topP: Double? = nil,
-        tools: [ToolDefinition] = []
-    ) {
-        self.maxTokens = maxTokens
-        self.temperature = temperature
-        self.topP = topP
-        self.tools = tools
+/// CortexKernel-layer contract for chat-completion backends.
+///
+/// Implementors use Core types (`ChatMessage`, `ExecutionSettings`, `InferenceResult`,
+/// `StreamChunk`) directly. Streaming is surfaced as `AsyncThrowingStream<StreamChunk, Error>`
+/// rather than the Core `StreamingListener` callback to match Swift concurrency idioms.
+public protocol ChatCompletionConnector: AnyObject, Sendable {
+
+    /// Blocking (non-streaming) completion.
+    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult
+
+    /// Streaming completion emitting incremental `StreamChunk` values.
+    ///
+    /// A default implementation is provided: it calls `runCompletion` and wraps the
+    /// result in a two-chunk stream (text + final sentinel). Override this for native
+    /// streaming backends.
+    func runCompletionStreaming(
+        messages: [ChatMessage],
+        settings: ExecutionSettings
+    ) -> AsyncThrowingStream<StreamChunk, Error>
+
+    /// Returns a descriptor for the connected model.
+    func fetchModelInfo() -> ModelInfo
+}
+
+public extension ChatCompletionConnector {
+    func runCompletionStreaming(
+        messages: [ChatMessage],
+        settings: ExecutionSettings
+    ) -> AsyncThrowingStream<StreamChunk, Error> {
+        // Capture values before closure to avoid Sendable issues with Core types
+        let messages = messages
+        let settings = settings
+        let self_ = self
+        return AsyncThrowingStream { continuation in
+            do {
+                let result = try self_.runCompletion(messages: messages, settings: settings)
+                var index: Int32 = 0
+                if !result.text.isEmpty {
+                    continuation.yield(StreamChunk(text: result.text, index: index, metadata: [:]))
+                    index += 1
+                }
+                continuation.yield(
+                    StreamChunk(text: "", index: index, finishReason: result.finishReason, metadata: [:])
+                )
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
+            }
+        }
     }
 }
 
-/// A single content block returned by the model (legacy convenience).
-@available(*, deprecated, message: "Use InferenceResult instead. ChatMessageContent will be removed in v0.2.0.")
-public struct ChatMessageContent: Sendable {
-    public let content: String
-    public let modelId: String?
-
-    public init(content: String, modelId: String? = nil) {
-        self.content = content
-        self.modelId = modelId
-    }
+/// Connector for generating dense embedding vectors from text.
+public protocol EmbeddingConnector: AnyObject, Sendable {
+    func generateEmbedding(text: String) -> [Float]
+    func generateEmbeddings(texts: [String]) -> [[Float]]
+    func fetchModelInfo() -> ModelInfo
 }
 
-/// A single incremental token chunk emitted from streaming completion.
+// MARK: - Backward-compatible deprecated types
+
+/// Legacy streaming chunk type retained for migration.
+@available(*, deprecated, renamed: "StreamChunk", message: "Use CortexKernelCore.StreamChunk directly.")
 public struct StreamingChunk: Sendable {
     public let textDelta: String
     public let isFinal: Bool
@@ -42,36 +89,5 @@ public struct StreamingChunk: Sendable {
         self.textDelta = textDelta
         self.isFinal = isFinal
         self.modelId = modelId
-    }
-}
-
-/// Contract for on-device (or remote) chat-completion backends.
-public protocol ChatCompletionConnector: AnyObject, Sendable {
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult
-
-    func runCompletionStreaming(
-        messages: [ChatMessage],
-        settings: ExecutionSettings
-    ) -> AsyncThrowingStream<StreamingChunk, Error>
-}
-
-public extension ChatCompletionConnector {
-    func runCompletionStreaming(
-        messages: [ChatMessage],
-        settings: ExecutionSettings
-    ) -> AsyncThrowingStream<StreamingChunk, Error> {
-        AsyncThrowingStream { continuation in
-            do {
-                let result = try runCompletion(messages: messages, settings: settings)
-                let text = result.text ?? ""
-                if !text.isEmpty {
-                    continuation.yield(StreamingChunk(textDelta: text))
-                }
-                continuation.yield(StreamingChunk(textDelta: "", isFinal: true, modelId: result.modelId))
-                continuation.finish()
-            } catch {
-                continuation.finish(throwing: error)
-            }
-        }
     }
 }

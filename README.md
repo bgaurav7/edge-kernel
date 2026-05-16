@@ -296,11 +296,11 @@ Task {
 
 | Concept | Android | iOS |
 |---|---|---|
-| Streaming chunk emitted by connector | `StreamingChunk` | `StreamingChunk` |
-| Streaming chunk emitted by agent | `StreamingChunk` | `AgentStreamingChunk` |
-| Stream container | `Flow<StreamingChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` |
+| Chunk type (connector) | `StreamChunk` (CortexKernelCore) | `StreamChunk` (CortexKernelCore) |
+| Chunk type (agent) | `StreamChunk` (Core) | `AgentStreamingChunk` |
+| Stream container | `Flow<StreamChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` |
 
-Both chunk types expose the same fields: `textDelta`, `isFinal`, and `modelId`.
+Both agent chunk types expose `textDelta` and `isFinal` for UI consumption.
 
 > See [`docs/streaming.md`](docs/streaming.md) for UI integration patterns and stop-generation support.
 

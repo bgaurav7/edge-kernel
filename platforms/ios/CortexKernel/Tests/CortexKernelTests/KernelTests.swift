@@ -6,8 +6,9 @@ private final class FakeConnector: ChatCompletionConnector {
         messages: [ChatMessage],
         settings: ExecutionSettings
     ) throws -> InferenceResult {
-        InferenceResult(text: "pong")
+        makeInferenceResult(text: "pong")
     }
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fake", attributes: [:]) }
 }
 
 @Suite("ServiceRegistry")
@@ -94,15 +95,16 @@ struct KernelBuilderTests {
         #expect(retrieved === connector)
     }
 
-    @Test("connector completion flow returns response")
+    @Test("connector completion flow returns response with Core InferenceResult")
     func connectorCompletionFlow() throws {
         let kernel = CortexKernel.builder().addConnector(FakeConnector()).build()
         let history = ChatHistory()
         history.addUserMessage("Hello")
 
         let chat = try kernel.getRequiredService((any ChatCompletionConnector).self)
-        let result = try chat.runCompletion(messages: history.messages, settings: ExecutionSettings())
+        let result = try chat.runCompletion(messages: history.messages, settings: defaultExecutionSettings())
 
         #expect(result.text == "pong")
+        #expect(result.finishReason == .stop)
     }
 }
