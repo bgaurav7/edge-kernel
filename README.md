@@ -87,23 +87,32 @@ open platforms/ios/CortexKernelDemo.xcodeproj
 ### Android (Kotlin)
 
 ```kotlin
-// 1. Build the kernel
-val kernel = CortexKernel.builder()
-    .addConnector(connector)      // ChatCompletionConnector from cortexkernel-core
-    .addPlugin(WeatherPlugin())
+// 1. Define a plugin
+val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
+    .addFunction(kernelFunction(
+        name = "getForecast",
+        description = "Returns weather for a city",
+        parameters = listOf(KernelParameterMetadata("city", "City name")),
+    ) { args -> FunctionResult.Success("Sunny, 30°C in ${args["city"]}") })
     .build()
 
-// 2. Create the agent
+// 2. Build the kernel
+val kernel = CortexKernel.builder()
+    .addConnector(connector)      // ChatCompletionConnector from cortexkernel-core
+    .addPlugin(weatherPlugin)
+    .build()
+
+// 3. Create the agent
 val agent = ChatCompletionAgent(
     kernel = kernel,
     instructions = "You are a helpful assistant.",
 )
 
-// 3. Chat
+// 4. Chat
 val response = agent.invoke("What's the weather in Mumbai?")
 println(response.text)
 
-// 4. Inspect tool calls
+// 5. Inspect tool calls
 response.toolCallLog.forEach { record ->
     println("Called: ${record.call.name}(${record.call.arguments}) → ${record.result}")
 }
@@ -112,23 +121,35 @@ response.toolCallLog.forEach { record ->
 ### iOS (Swift)
 
 ```swift
-// 1. Build the kernel
+// 1. Define a plugin
+let weatherPlugin = Plugin(name: "Weather", description: "Provides weather data")
+    .addFunction(KernelFunctionDefinition(
+        metadata: KernelFunctionMetadata(
+            pluginName: "Weather",
+            name: "getForecast",
+            description: "Returns weather for a city",
+            parameters: [KernelParameterMetadata(name: "city", description: "City name")]
+        ),
+        handler: { args in .success("Sunny, 30°C in \(args["city"] ?? "?")") }
+    ))
+
+// 2. Build the kernel
 let kernel = CortexKernel.builder()
     .addConnector(connector)      // ChatCompletionConnector from cortexkernel-core
-    .addPlugin(WeatherPlugin())
+    .addPlugin(weatherPlugin)
     .build()
 
-// 2. Create the agent
+// 3. Create the agent
 let agent = ChatCompletionAgent(
     kernel: kernel,
     instructions: "You are a helpful assistant."
 )
 
-// 3. Chat
+// 4. Chat
 let response = try agent.invoke("What's the weather in Mumbai?")
 print(response.text)
 
-// 4. Inspect tool calls
+// 5. Inspect tool calls
 for record in response.toolCallLog {
     print("Called: \(record.call.name)(\(record.call.arguments)) → \(record.result)")
 }

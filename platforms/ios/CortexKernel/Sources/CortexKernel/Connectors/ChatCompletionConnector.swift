@@ -21,6 +21,7 @@ public struct ExecutionSettings: Sendable {
 }
 
 /// A single content block returned by the model (legacy convenience).
+@available(*, deprecated, message: "Use InferenceResult instead. ChatMessageContent will be removed in v0.2.0.")
 public struct ChatMessageContent: Sendable {
     public let content: String
     public let modelId: String?

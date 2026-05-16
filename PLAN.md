@@ -21,9 +21,15 @@ This aligns with the CortexKernel architecture, where the Kotlin/Swift kernel la
 By the end of MVP, developers can write:
 
 ```kotlin
+val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
+    .addFunction(kernelFunction(name = "getForecast") { args ->
+        FunctionResult.Success("Sunny, 30°C in ${args["city"]}")
+    })
+    .build()
+
 val kernel = CortexKernel.builder()
     .addConnector(connector)
-    .addPlugin(WeatherPlugin())
+    .addPlugin(weatherPlugin)
     .build()
 
 val agent = ChatCompletionAgent(
@@ -36,6 +42,8 @@ println(response.text)
 ```
 
 And the same conceptual API exists in Swift.
+
+> **Note:** `TemplateEngine` is intentionally inlined into `KernelPromptTemplate` — there is no separate `TemplateEngine` class. This keeps the template API minimal and self-contained. A standalone `TemplateEngine` interface may be introduced in a future release if template compilation or caching is required.
 
 ---
 

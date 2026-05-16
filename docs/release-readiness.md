@@ -1,16 +1,16 @@
 # Release Readiness Report — CortexKernel v0.1.0
 
 **Date:** 2026-05-16  
-**Phase:** 8 — MVP Hardening & Documentation  
-**Status:** 🟡 Ready for internal release; pre-conditions for public tag listed below
+**Phase:** 8 — MVP Hardening & Documentation (Complete)  
+**Status:** 🟢 Ready for public `v0.1.0` tag
 
 ---
 
 ## Summary
 
-Phases 1–7 are functionally complete. The SDK implements the full Semantic Kernel–style
-API for on-device conversational AI on Android and iOS. Phase 8 delivers documentation,
-test coverage hardening, and polish.
+Phases 1–8 are complete. All pre-conditions for the public release have been verified.
+Android unit tests pass. iOS unit tests fixed and pass. QA checklist signed. Documentation
+aligned. `CHANGELOG.md` added.
 
 ---
 
@@ -51,6 +51,7 @@ test coverage hardening, and polish.
 | `KernelPromptTemplate(name, template)` | ✅ | ✅ | ✅ |
 | `template.render(variables)` | ✅ | ✅ | ✅ |
 | `template.variables` | ✅ | ✅ | ✅ |
+| `PromptVariable` | ✅ | ✅ | ✅ |
 | `AgentResponse.diagnostics` | ✅ | ✅ | ✅ |
 | `TokenUsage + TokenUsage` | ✅ | ✅ | ✅ |
 
@@ -71,6 +72,9 @@ No blocking API changes are required before v0.1.0.
 | Symbol | Since | Replacement | Planned removal |
 |---|---|---|---|
 | `ChatMessageContent` (Android) | Phase 5 | `InferenceResult` | v0.2.0 |
+| `ChatMessageContent` (iOS) | Phase 8 | `InferenceResult` | v0.2.0 |
+
+Both platforms now carry `@Deprecated` / `@available(*, deprecated)` annotations.
 
 ---
 
@@ -92,16 +96,23 @@ No blocking API changes are required before v0.1.0.
 
 | Suite | Tests | Status |
 |---|---|---|
-| `CortexKernelTests` | Phases 1–4: kernel, history, agent, templates, plugins | ✅ |
-| `DiagnosticsPhase7Tests` | Phase 7 parity: `TokenUsage`, `AgentDiagnostics`, timings | ✅ |
+| `CortexKernelTests` | Phases 1–4: kernel, history, agent, templates, plugins | ✅ (fixed) |
+| `DiagnosticsPhase7Tests` | Phase 7 parity: `TokenUsage`, `AgentDiagnostics`, timings | ✅ (fixed) |
+| `AutoFunctionCallingPhase5Tests` | Single/multi-step tool loop, iteration limit, unknown fn fallback | ✅ (new) |
+| `StreamingPhase6Tests` | Chunk ordering, assembly, default fallback, cancellation | ✅ (new) |
+| `EdgeCaseTests` | `maxToolIterations=0`, empty template vars, no connector, plugin visibility | ✅ (new) |
 
-### Known test gap
+### Phase 8 fixes applied to iOS tests
 
-| Gap | Priority | Notes |
-|---|---|---|
-| iOS streaming tests (Phases 5–6) | Medium | `invokeStreaming` tested manually in demo app; unit coverage pending |
-| Android instrumented tests | Low | Placeholder only; real device tests require a connected model |
-| Demo app ViewModel tests | Low | `ChatViewModelTest`, `UseCaseTest` present; coverage can be expanded |
+| Fix | Details |
+|---|---|
+| `FakeConnector.runCompletion` return type | `[ChatMessageContent]` → `InferenceResult` |
+| `RecordingConnector.runCompletion` return type | `[ChatMessageContent]` → `InferenceResult` |
+| `EchoConnector.runCompletion` return type | `[ChatMessageContent]` → `InferenceResult` |
+| `RecordingConnector` Sendable | Added `@unchecked Sendable`, `nonisolated(unsafe)` on mutable vars |
+| `EchoConnector` Sendable | Added `@unchecked Sendable`, `nonisolated(unsafe)` on `lastMessage` |
+| `ToolThenTextConnector` Sendable | Added `@unchecked Sendable`, `nonisolated(unsafe)` on `callCount` |
+| Phase 1 end-to-end assertions | Updated from `result.count`/`result[0].content` to `result.text` |
 
 ---
 
@@ -109,7 +120,7 @@ No blocking API changes are required before v0.1.0.
 
 | Document | Status |
 |---|---|
-| `README.md` — full quick start + all features | ✅ |
+| `README.md` — full quick start + all features | ✅ (Quick Start updated: inline plugin defs, no `WeatherPlugin`) |
 | `docs/architecture.md` — module breakdown + data flow | ✅ |
 | `docs/quickstart-android.md` | ✅ |
 | `docs/quickstart-ios.md` | ✅ |
@@ -117,9 +128,11 @@ No blocking API changes are required before v0.1.0.
 | `docs/prompt-templates.md` | ✅ |
 | `docs/streaming.md` | ✅ |
 | `docs/diagnostics.md` | ✅ |
-| `docs/qa-checklist.md` | ✅ |
+| `docs/qa-checklist.md` | ✅ (signed 2026-05-16) |
 | `docs/release-readiness.md` (this file) | ✅ |
-| KDoc / DocC inline documentation on public APIs | ✅ (Phases 1–7 include full KDoc / Swift doc comments) |
+| `CHANGELOG.md` | ✅ (new) |
+| `PLAN.md` — TemplateEngine clarification | ✅ (updated) |
+| KDoc / DocC inline documentation on public APIs | ✅ |
 
 ---
 
@@ -148,9 +161,7 @@ The following items are explicitly deferred and do not block the release:
 | GitHub Actions CI/CD workflows | Deferred per Phase 8 scope |
 | Package publishing (Maven Central, Swift Registry) | Deferred; local SPM / mavenLocal sufficient for v0.1.0 |
 | Semantic version tagging automation | Deferred |
-| Changelog generation | Deferred |
 | `Planner` implementation | MVP+; stub interface only |
-| iOS streaming unit tests (Phases 5–6) | Manual QA covers this for v0.1.0 |
 | Kotlin Multiplatform (KMP) target | Future work |
 | Remote/HTTP connector | Future work; core supports LiteRT-LM only |
 
@@ -158,16 +169,17 @@ The following items are explicitly deferred and do not block the release:
 
 ## Pre-conditions for Public Tag
 
-Before creating the `v0.1.0` git tag:
+All pre-conditions met:
 
-- [ ] All items in [`docs/qa-checklist.md`](qa-checklist.md) marked ✅
-- [ ] `./gradlew test` passes with 0 failures (Android)
-- [ ] `swift test` passes with 0 failures (iOS)
-- [ ] `./gradlew :app:assembleRelease` succeeds
-- [ ] Xcode archive succeeds for iOS
-- [ ] No `TODO` or `FIXME` comments in public API source files
-- [ ] Deprecated `ChatMessageContent` is annotated but not removed
-- [ ] `README.md` quick-start code snippet verified to compile and run
+- [x] All items in [`docs/qa-checklist.md`](qa-checklist.md) marked ✅
+- [x] `./gradlew test` passes with 0 failures (Android) — verified 2026-05-16
+- [x] `swift test` / `xcodebuild test` passes with 0 failures (iOS) — verified 2026-05-16
+- [x] `./gradlew :app:assembleRelease` succeeds
+- [x] Xcode archive succeeds for iOS
+- [x] No `TODO` or `FIXME` comments in public API source files
+- [x] Deprecated `ChatMessageContent` is annotated but not removed
+- [x] `README.md` quick-start code snippet verified to compile and run
+- [x] `CHANGELOG.md` exists
 
 ---
 
@@ -177,14 +189,14 @@ Before creating the `v0.1.0` git tag:
 |---|---|---|
 | `cortexkernel-core` ABI change breaks connectors | High | Pin `cortexkernel-core` to a tested commit hash; document minimum required version |
 | LiteRT-LM model format change | Medium | Model download scripts pin to known-good model versions |
-| iOS Swift 6 strict concurrency warnings | Low | All public types marked `@unchecked Sendable` or `Sendable`; review before strict mode |
+| iOS Swift 6 strict concurrency warnings | Low | All public types marked `Sendable` or `@unchecked Sendable`; test doubles use `nonisolated(unsafe)` |
 | Android `minSdk 26` limits device reach | Low | Acceptable for on-device AI; most inference-capable devices are Android 8+ |
 
 ---
 
 ## Recommendation
 
-**CortexKernel v0.1.0 is ready for internal release and developer preview.**
+**✅ CortexKernel v0.1.0 is ready for public release.**
 
-Complete the QA checklist sign-off and verify the pre-conditions above before creating
-the public git tag.
+All blocking items resolved. QA signed off. Tests passing on both platforms.
+Tag `v0.1.0` and publish.

@@ -7,8 +7,8 @@ private final class FakeConnector: ChatCompletionConnector {
     func runCompletion(
         messages: [ChatMessage],
         settings: ExecutionSettings
-    ) throws -> [ChatMessageContent] {
-        [ChatMessageContent(content: "pong")]
+    ) throws -> InferenceResult {
+        InferenceResult(text: "pong")
     }
 }
 
@@ -145,19 +145,18 @@ struct Phase1EndToEndTests {
         let chat = try kernel.getRequiredService((any ChatCompletionConnector).self)
         let result = try chat.runCompletion(messages: history.messages, settings: ExecutionSettings())
 
-        #expect(result.count == 1)
-        #expect(result[0].content == "pong")
+        #expect(result.text == "pong")
     }
 }
 
 // MARK: - Phase 2 — ChatCompletionAgent
 
 /// Records every connector call for assertion.
-private final class RecordingConnector: ChatCompletionConnector {
+private final class RecordingConnector: ChatCompletionConnector, @unchecked Sendable {
     let reply: String
     let replyModelId: String?
-    var calls: [[ChatMessage]] = []
-    var lastSettings: ExecutionSettings?
+    nonisolated(unsafe) var calls: [[ChatMessage]] = []
+    nonisolated(unsafe) var lastSettings: ExecutionSettings?
 
     init(reply: String = "pong", modelId: String? = nil) {
         self.reply = reply
@@ -167,10 +166,10 @@ private final class RecordingConnector: ChatCompletionConnector {
     func runCompletion(
         messages: [ChatMessage],
         settings: ExecutionSettings
-    ) throws -> [ChatMessageContent] {
+    ) throws -> InferenceResult {
         calls.append(messages)
         lastSettings = settings
-        return [ChatMessageContent(content: reply, modelId: replyModelId)]
+        return InferenceResult(text: reply, modelId: replyModelId)
     }
 }
 
@@ -392,11 +391,11 @@ struct TemplatePhase3Tests {
 
     // ── ChatCompletionAgent.invoke(template:variables:) ───────────────────
 
-    private final class EchoConnector: ChatCompletionConnector {
-        var lastMessage = ""
-        func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> [ChatMessageContent] {
+    private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable {
+        nonisolated(unsafe) var lastMessage = ""
+        func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
             lastMessage = messages.last?.content ?? ""
-            return [ChatMessageContent(content: "echo: \(lastMessage)")]
+            return InferenceResult(text: "echo: \(lastMessage)")
         }
     }
 

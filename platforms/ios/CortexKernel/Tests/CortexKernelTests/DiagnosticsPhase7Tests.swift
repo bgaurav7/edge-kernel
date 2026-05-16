@@ -27,10 +27,10 @@ private final class FixedConnector: ChatCompletionConnector {
 }
 
 /// First call returns a tool call; second returns text.
-private final class ToolThenTextConnector: ChatCompletionConnector {
+private final class ToolThenTextConnector: ChatCompletionConnector, @unchecked Sendable {
     let toolText: String
     let perTurnUsage: TokenUsage
-    private var callCount = 0
+    nonisolated(unsafe) private var callCount = 0
 
     init(toolText: String = "done after tool", perTurnUsage: TokenUsage = TokenUsage(promptTokens: 10, completionTokens: 5)) {
         self.toolText = toolText
