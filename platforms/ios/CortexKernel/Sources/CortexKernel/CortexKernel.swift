@@ -1,2 +1,3 @@
-// The Swift Programming Language
-// https://docs.swift.org/swift-book
+// This file intentionally left empty.
+// Public surface is exposed via the sub-folder modules:
+//   Kernel/, Agents/, Plugins/, History/, Templates/, Connectors/, Planning/

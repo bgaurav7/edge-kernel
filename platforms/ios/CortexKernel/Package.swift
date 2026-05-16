@@ -1,23 +1,41 @@
-// swift-tools-version: 6.2
-// The swift-tools-version declares the minimum version of Swift required to build this package.
-
+// swift-tools-version: 6.0
 import PackageDescription
 
 let package = Package(
     name: "CortexKernel",
+    platforms: [.iOS(.v17)],
     products: [
-        // Products define the executables and libraries a package produces, making them visible to other packages.
         .library(
             name: "CortexKernel",
             targets: ["CortexKernel"]
         ),
     ],
+    dependencies: [
+        // cortexkernel-core binary xcframeworks — resolve via local path during
+        // development. Switch to a tagged remote URL before publishing to SPM index.
+        //
+        // Prerequisites: xcframeworks must be built first.
+        //   cd <repo-root>/cortexkernel-core && make ios
+        //
+        // Uncomment when the xcframework build output is available:
+        // .package(path: "../../../../cortexkernel-core/platforms/ios"),
+    ],
     targets: [
-        // Targets are the basic building blocks of a package, defining a module or a test suite.
-        // Targets can depend on other targets in this package and products from dependencies.
         .target(
-            name: "CortexKernel"
+            name: "CortexKernel",
+            dependencies: [
+                // "CortexKernelCoreKit",    // uncomment after enabling the dependency above
+                // "CortexKernelMemoryKit",
+            ],
+            path: "Sources/CortexKernel",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
         ),
-
+        .testTarget(
+            name: "CortexKernelTests",
+            dependencies: ["CortexKernel"],
+            path: "Tests/CortexKernelTests"
+        ),
     ]
 )

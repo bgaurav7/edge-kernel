@@ -10,7 +10,7 @@ android {
     defaultConfig {
         minSdk = 28
 
-        testInstrumentationRunner = "android.support.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -33,9 +33,15 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
 
-    implementation(libs.appcompat.v7)
+    // cortexkernel-core — resolved via composite build (settings.gradle.kts includeBuild)
+    // or from the local Maven repository after running: make android-publish-local
+    api(libs.cortexkernel.core)
+    api(libs.cortexkernel.memory)
+
     testImplementation(libs.junit)
-    androidTestImplementation(libs.runner)
-    androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
 }
