@@ -25,6 +25,11 @@ final class ChatViewModel {
     var isLoading: Bool { repository.isLoading }
     var error: String? { repository.error }
     var canSend: Bool { !repository.isLoading }
+    var isStreamingEnabled: Bool { repository.isStreamingEnabled }
+    var canStop: Bool {
+        repository.isLoading && repository.isStreamingEnabled &&
+        repository.messages.contains { $0.isStreaming }
+    }
 
     func onIntent(_ intent: ChatIntent) {
         switch intent {
@@ -32,6 +37,8 @@ final class ChatViewModel {
             Task { await sendMessage(text) }
         case .clear:
             clearChat()
+        case .stopGeneration:
+            repository.stopGeneration()
         case .dismissError:
             repository.dismissError()
         }

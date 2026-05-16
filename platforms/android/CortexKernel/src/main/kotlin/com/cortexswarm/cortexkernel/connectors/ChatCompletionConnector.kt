@@ -1,6 +1,8 @@
 package com.cortexswarm.cortexkernel.connectors
 
 import com.cortexswarm.cortexkernel.history.ChatMessage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Inference parameters forwarded to the backend on each completion request.
@@ -74,4 +76,28 @@ interface ChatCompletionConnector {
         messages: List<ChatMessage>,
         settings: ExecutionSettings = ExecutionSettings(),
     ): InferenceResult
+
+    /**
+     * Stream a completion turn as a sequence of [StreamingChunk]s.
+     *
+     * Each chunk carries a [StreamingChunk.textDelta] fragment. The final chunk has
+     * [StreamingChunk.isFinal] set to `true` and carries the [StreamingChunk.modelId].
+     *
+     * The default implementation converts a blocking [runCompletion] call into a
+     * single-chunk flow, giving non-streaming connectors automatic compatibility.
+     * Override for true token-by-token streaming.
+     *
+     * Callers must collect this flow on an IO-capable dispatcher.
+     */
+    fun runCompletionStreaming(
+        messages: List<ChatMessage>,
+        settings: ExecutionSettings = ExecutionSettings(),
+    ): Flow<StreamingChunk> = flow {
+        val result = runCompletion(messages, settings)
+        val text = result.text ?: ""
+        if (text.isNotEmpty()) {
+            emit(StreamingChunk(textDelta = text))
+        }
+        emit(StreamingChunk(textDelta = "", isFinal = true, modelId = result.modelId))
+    }
 }

@@ -40,11 +40,14 @@ class SettingsViewModel(
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
-        repositoryState,
-        showConfirmation,
-        showTemplateApplied,
-        templateError,
-    ) { repo, confirmed, applied, error ->
+        combine(repositoryState, showConfirmation, showTemplateApplied, templateError) { a, b, c, d -> listOf(a, b, c, d) },
+        repository.isStreamingEnabled,
+    ) { parts, streamingEnabled ->
+        @Suppress("UNCHECKED_CAST")
+        val repo = parts[0] as RepositoryTemplateState
+        val confirmed = parts[1] as Boolean
+        val applied = parts[2] as Boolean
+        val error = parts[3] as String?
         val preview = repository.renderSelectedTemplatePreview()
         SettingsUiState(
             instructions = repo.instructions,
@@ -57,6 +60,7 @@ class SettingsViewModel(
             previewHasUnresolvedPlaceholders = preview.hasUnresolvedPlaceholders,
             showTemplateAppliedConfirmation = applied,
             templateError = error,
+            isStreamingEnabled = streamingEnabled,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -120,6 +124,10 @@ class SettingsViewModel(
 
     fun dismissTemplateError() {
         templateError.value = null
+    }
+
+    fun setStreamingEnabled(enabled: Boolean) {
+        repository.setStreamingEnabled(enabled)
     }
 
     private data class RepositoryTemplateState(

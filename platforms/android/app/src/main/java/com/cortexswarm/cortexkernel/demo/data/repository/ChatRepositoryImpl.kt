@@ -18,10 +18,13 @@ import com.cortexswarm.cortexkernel.plugins.FunctionNotFoundException
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.PluginNotFoundException
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
@@ -51,9 +54,13 @@ class ChatRepositoryImpl(
     private val _activeTemplate = MutableStateFlow<PromptTemplateSummary?>(null)
     override val activeTemplate: StateFlow<PromptTemplateSummary?> = _activeTemplate.asStateFlow()
 
+    private val _isStreamingEnabled = MutableStateFlow(true)
+    override val isStreamingEnabled: StateFlow<Boolean> = _isStreamingEnabled.asStateFlow()
+
     private val disabledPlugins = mutableSetOf<String>()
     private var agent: ChatCompletionAgent = buildAgent()
     private var lastModelId: String? = StubConnector.MODEL_ID
+    private var streamingJob: Job? = null
 
     override suspend fun sendMessage(text: String) {
         val trimmed = text.trim()
@@ -66,20 +73,76 @@ class ChatRepositoryImpl(
         _error.value = null
         appendMessage(ChatMessage(role = MessageRole.User, text = prompt))
 
+        if (_isStreamingEnabled.value) {
+            sendMessageStreaming(prompt)
+        } else {
+            sendMessageBlocking(prompt)
+        }
+    }
+
+    override fun stopGeneration() {
+        streamingJob?.cancel()
+        streamingJob = null
+    }
+
+    override fun setStreamingEnabled(enabled: Boolean) {
+        _isStreamingEnabled.value = enabled
+    }
+
+    private suspend fun sendMessageBlocking(prompt: String) {
         try {
-            val response = withContext(Dispatchers.IO) {
-                agent.invoke(prompt)
-            }
+            val response = withContext(Dispatchers.IO) { agent.invoke(prompt) }
             lastModelId = response.modelId
             appendMessage(ChatMessage(role = MessageRole.Assistant, text = response.text))
         } catch (e: Exception) {
             val message = e.message ?: "Unknown error"
-            appendMessage(
-                ChatMessage(role = MessageRole.Assistant, text = "Error: $message", isError = true),
-            )
+            appendMessage(ChatMessage(role = MessageRole.Assistant, text = "Error: $message", isError = true))
             _error.value = message
         } finally {
             _isLoading.value = false
+        }
+    }
+
+    private suspend fun sendMessageStreaming(prompt: String) {
+        val streamingId = UUID.randomUUID().toString()
+        appendMessage(ChatMessage(id = streamingId, role = MessageRole.Assistant, text = "", isStreaming = true))
+
+        try {
+            agent.invokeStreaming(prompt)
+                .flowOn(Dispatchers.IO)
+                .collect { chunk ->
+                    if (!chunk.isFinal) {
+                        _messages.update { list ->
+                            list.map { msg ->
+                                if (msg.id == streamingId) msg.copy(text = msg.text + chunk.textDelta) else msg
+                            }
+                        }
+                    } else {
+                        lastModelId = chunk.modelId
+                        _messages.update { list ->
+                            list.map { msg ->
+                                if (msg.id == streamingId) msg.copy(isStreaming = false) else msg
+                            }
+                        }
+                    }
+                }
+        } catch (e: Exception) {
+            val message = e.message ?: "Unknown error"
+            _messages.update { list ->
+                list.map { msg ->
+                    if (msg.id == streamingId) {
+                        msg.copy(text = if (msg.text.isNotEmpty()) msg.text else "Error: $message", isError = msg.text.isEmpty(), isStreaming = false)
+                    } else {
+                        msg
+                    }
+                }
+            }
+            if (_messages.value.find { it.id == streamingId }?.text?.startsWith("Error:") == true) {
+                _error.value = message
+            }
+        } finally {
+            _isLoading.value = false
+            streamingJob = null
         }
     }
 

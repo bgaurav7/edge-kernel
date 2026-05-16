@@ -9,8 +9,11 @@ protocol ChatRepository: AnyObject {
     var selectedTemplate: PromptTemplateSummary? { get }
     var templateVariables: [String: String] { get }
     var activeTemplate: PromptTemplateSummary? { get }
+    var isStreamingEnabled: Bool { get }
 
     func sendMessage(_ text: String) async
+    func stopGeneration()
+    func setStreamingEnabled(_ enabled: Bool)
     func clear()
     func updateInstructions(_ text: String)
     func getModelInfo() -> ModelInfo

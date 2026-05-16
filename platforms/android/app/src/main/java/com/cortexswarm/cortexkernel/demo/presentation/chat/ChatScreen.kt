@@ -64,6 +64,8 @@ fun ChatScreen(
                 canSend = uiState.canSend,
                 onSend = { viewModel.onIntent(ChatIntent.Send(it)) },
                 onClear = { viewModel.onIntent(ChatIntent.Clear) },
+                canStop = uiState.canStop,
+                onStop = { viewModel.onIntent(ChatIntent.StopGeneration) },
             )
         },
     ) { padding ->

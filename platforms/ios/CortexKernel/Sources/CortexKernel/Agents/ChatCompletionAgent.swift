@@ -75,4 +75,71 @@ public final class ChatCompletionAgent {
     ) throws -> AgentResponse {
         try invoke(template.render(variables), options: options)
     }
+
+    /// Send `userMessage` to the model and stream the assistant reply token by token.
+    ///
+    /// The returned stream emits ``AgentStreamingChunk`` values as tokens arrive.
+    /// The last chunk has ``AgentStreamingChunk/isFinal`` == `true`.
+    /// The assembled response is committed to internal history when the stream finishes
+    /// (or is cancelled), preserving multi-turn coherence.
+    ///
+    /// ```swift
+    /// for try await chunk in agent.invokeStreaming("Write a haiku") {
+    ///     print(chunk.textDelta, terminator: "")
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - userMessage: Text from the user.
+    ///   - options: Per-call inference settings.
+    /// - Returns: `AsyncThrowingStream` of ``AgentStreamingChunk``s.
+    /// - Throws: ``ServiceNotFoundError`` if no connector is registered.
+    public func invokeStreaming(
+        _ userMessage: String,
+        options: AgentInvokeOptions = AgentInvokeOptions()
+    ) throws -> AsyncThrowingStream<AgentStreamingChunk, Error> {
+        if history.messages.isEmpty && !instructions.isEmpty {
+            history.addSystemMessage(instructions)
+        }
+        history.addUserMessage(userMessage)
+
+        let connector = try kernel.getRequiredService((any ChatCompletionConnector).self)
+        let messages = history.messages
+        let settings = options.executionSettings
+
+        return AsyncThrowingStream { continuation in
+            Task {
+                var assembled = ""
+                do {
+                    for try await chunk in connector.runCompletionStreaming(messages: messages, settings: settings) {
+                        if !chunk.textDelta.isEmpty { assembled += chunk.textDelta }
+                        continuation.yield(
+                            AgentStreamingChunk(
+                                textDelta: chunk.textDelta,
+                                isFinal: chunk.isFinal,
+                                modelId: chunk.modelId
+                            )
+                        )
+                        if chunk.isFinal { break }
+                    }
+                    self.history.addAssistantMessage(assembled)
+                    continuation.finish()
+                } catch {
+                    self.history.addAssistantMessage(assembled)
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// Render `template` with `variables` and stream the result.
+    ///
+    /// Convenience overload — equivalent to `invokeStreaming(template.render(variables), options: options)`.
+    public func invokeStreaming(
+        template: KernelPromptTemplate,
+        variables: [String: Any] = [:],
+        options: AgentInvokeOptions = AgentInvokeOptions()
+    ) throws -> AsyncThrowingStream<AgentStreamingChunk, Error> {
+        try invokeStreaming(template.render(variables), options: options)
+    }
 }

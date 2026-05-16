@@ -21,6 +21,8 @@ final class SettingsViewModel {
     var activeTemplate: PromptTemplateSummary? { repository.activeTemplate }
     var templateVariables: [String: String] { repository.templateVariables }
 
+    var isStreamingEnabled: Bool { repository.isStreamingEnabled }
+
     var renderedPreview: String {
         repository.renderSelectedTemplatePreview().text
     }
@@ -93,5 +95,9 @@ final class SettingsViewModel {
 
     func dismissTemplateApplied() {
         showTemplateAppliedConfirmation = false
+    }
+
+    func setStreamingEnabled(_ enabled: Bool) {
+        repository.setStreamingEnabled(enabled)
     }
 }

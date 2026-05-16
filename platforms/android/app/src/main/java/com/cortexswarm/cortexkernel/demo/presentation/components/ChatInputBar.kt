@@ -23,6 +23,8 @@ fun ChatInputBar(
     onSend: (String) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    canStop: Boolean = false,
+    onStop: (() -> Unit)? = null,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
 
@@ -41,15 +43,24 @@ fun ChatInputBar(
             maxLines = 4,
             enabled = canSend,
         )
-        Button(
-            onClick = {
-                onSend(text)
-                text = ""
-            },
-            enabled = canSend && text.isNotBlank(),
-            modifier = Modifier.padding(start = 8.dp),
-        ) {
-            Text("Send")
+        if (canStop && onStop != null) {
+            Button(
+                onClick = onStop,
+                modifier = Modifier.padding(start = 8.dp),
+            ) {
+                Text("Stop")
+            }
+        } else {
+            Button(
+                onClick = {
+                    onSend(text)
+                    text = ""
+                },
+                enabled = canSend && text.isNotBlank(),
+                modifier = Modifier.padding(start = 8.dp),
+            ) {
+                Text("Send")
+            }
         }
         TextButton(onClick = onClear) {
             Text("Clear")

@@ -44,7 +44,7 @@ fun MessageBubble(
             contentColor = contentColor,
         ) {
             Text(
-                text = message.text,
+                text = if (message.isStreaming && message.text.isEmpty()) "▋" else message.text + if (message.isStreaming) "▋" else "",
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )

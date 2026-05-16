@@ -4,6 +4,8 @@ struct ChatInputBar: View {
     let canSend: Bool
     let onSend: (String) -> Void
     let onClear: () -> Void
+    var canStop: Bool = false
+    var onStop: (() -> Void)? = nil
 
     @State private var text = ""
 
@@ -15,15 +17,24 @@ struct ChatInputBar: View {
                 .background(Color(.systemGray6))
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .lineLimit(1...5)
+                .disabled(!canSend)
 
-            Button(action: send) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 32))
-                    .foregroundStyle(canSend && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? Color.accentColor
-                        : Color.secondary)
+            if canStop, let onStop {
+                Button(action: onStop) {
+                    Image(systemName: "stop.circle.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(Color.red)
+                }
+            } else {
+                Button(action: send) {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(canSend && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? Color.accentColor
+                            : Color.secondary)
+                }
+                .disabled(!canSend || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .disabled(!canSend || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
             Button("Clear", action: onClear)
                 .font(.caption)

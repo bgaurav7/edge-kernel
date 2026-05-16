@@ -22,12 +22,16 @@ class ChatViewModel(
         repository.messages,
         repository.isLoading,
         repository.error,
-    ) { messages, isLoading, error ->
+        repository.isStreamingEnabled,
+    ) { messages, isLoading, error, streamingEnabled ->
+        val isStreaming = messages.any { it.isStreaming }
         ChatUiState(
             messages = messages.map { it.toUiModel() },
             isLoading = isLoading,
             error = error,
             canSend = !isLoading,
+            isStreamingEnabled = streamingEnabled,
+            canStop = isLoading && streamingEnabled && isStreaming,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -37,10 +41,9 @@ class ChatViewModel(
 
     fun onIntent(intent: ChatIntent) {
         when (intent) {
-            is ChatIntent.Send -> viewModelScope.launch {
-                sendMessage(intent.text)
-            }
+            is ChatIntent.Send -> viewModelScope.launch { sendMessage(intent.text) }
             ChatIntent.Clear -> clearChat()
+            ChatIntent.StopGeneration -> repository.stopGeneration()
             ChatIntent.DismissError -> repository.dismissError()
         }
     }

@@ -6,7 +6,7 @@ struct MessageBubble: View {
     var body: some View {
         HStack {
             if message.role == .user { Spacer(minLength: 60) }
-            Text(message.text)
+            Text(displayText)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(bubbleColor)
@@ -15,6 +15,11 @@ struct MessageBubble: View {
                 .textSelection(.enabled)
             if message.role != .user { Spacer(minLength: 60) }
         }
+    }
+
+    private var displayText: String {
+        guard message.isStreaming else { return message.text }
+        return message.text.isEmpty ? "▋" : message.text + "▋"
     }
 
     private var bubbleColor: Color {

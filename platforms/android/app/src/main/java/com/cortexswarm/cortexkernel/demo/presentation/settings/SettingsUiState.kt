@@ -13,4 +13,5 @@ data class SettingsUiState(
     val previewHasUnresolvedPlaceholders: Boolean = false,
     val showTemplateAppliedConfirmation: Boolean = false,
     val templateError: String? = null,
+    val isStreamingEnabled: Boolean = true,
 )

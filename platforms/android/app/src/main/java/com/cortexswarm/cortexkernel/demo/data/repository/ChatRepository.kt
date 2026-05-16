@@ -16,8 +16,11 @@ interface ChatRepository {
     val selectedTemplate: StateFlow<PromptTemplateSummary?>
     val templateVariables: StateFlow<Map<String, String>>
     val activeTemplate: StateFlow<PromptTemplateSummary?>
+    val isStreamingEnabled: StateFlow<Boolean>
 
     suspend fun sendMessage(text: String)
+    fun stopGeneration()
+    fun setStreamingEnabled(enabled: Boolean)
     fun clear()
     fun updateInstructions(text: String)
     fun getModelInfo(): ModelInfo

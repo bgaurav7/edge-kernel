@@ -11,7 +11,9 @@ struct ChatView: View {
                 ChatInputBar(
                     canSend: viewModel.canSend,
                     onSend: { viewModel.onIntent(.send($0)) },
-                    onClear: { viewModel.onIntent(.clear) }
+                    onClear: { viewModel.onIntent(.clear) },
+                    canStop: viewModel.canStop,
+                    onStop: { viewModel.onIntent(.stopGeneration) }
                 )
             }
             .navigationTitle("Chat")
@@ -44,7 +46,8 @@ struct ChatView: View {
                         MessageBubble(message: message)
                             .id(message.id)
                     }
-                    if viewModel.isLoading {
+                    // Show typing indicator only during non-streaming loading
+                    if viewModel.isLoading && !viewModel.messages.contains(where: { $0.isStreaming }) {
                         TypingIndicator()
                             .id("typing")
                     }
@@ -53,6 +56,7 @@ struct ChatView: View {
             }
             .onChange(of: viewModel.messages.count) { _, _ in scrollToBottom(proxy: proxy) }
             .onChange(of: viewModel.isLoading) { _, _ in scrollToBottom(proxy: proxy) }
+            .onChange(of: viewModel.messages.last?.text) { _, _ in scrollToBottom(proxy: proxy) }
         }
     }
 

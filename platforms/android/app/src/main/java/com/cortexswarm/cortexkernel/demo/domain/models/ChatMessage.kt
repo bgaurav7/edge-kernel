@@ -7,4 +7,5 @@ data class ChatMessage(
     val role: MessageRole,
     val text: String,
     val isError: Boolean = false,
+    val isStreaming: Boolean = false,
 )

@@ -1,10 +1,14 @@
 package com.cortexswarm.cortexkernel.agents
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.StreamingChunk
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.planning.AutoFunctionCalling
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
 
 /**
  * Conversational agent backed by an on-device chat-completion connector.
@@ -84,6 +88,60 @@ class ChatCompletionAgent(
     }
 
     /**
+     * Send [userMessage] to the model and stream the assistant reply token by token.
+     *
+     * The flow emits [StreamingChunk]s as they arrive. The last chunk has
+     * [StreamingChunk.isFinal] == `true`; its [StreamingChunk.modelId] is populated.
+     * The full response text is assembled from deltas and appended to internal history
+     * when the flow completes.
+     *
+     * Cancelling the returned flow cancels the in-flight generation; partial text
+     * is still committed to history so the conversation remains coherent.
+     *
+     * @param userMessage Text from the user.
+     * @param options     Per-call inference and tool-calling settings.
+     * @return [Flow] of [StreamingChunk]s.
+     */
+    fun invokeStreaming(
+        userMessage: String,
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+    ): Flow<StreamingChunk> {
+        if (history.messages.isEmpty() && instructions.isNotBlank()) {
+            history.addSystemMessage(instructions)
+        }
+        history.addUserMessage(userMessage)
+
+        val connector = kernel.getRequiredService<ChatCompletionConnector>()
+        val assembled = StringBuilder()
+
+        val source = if (kernel.plugins.isEmpty) {
+            connector.runCompletionStreaming(history.messages, options.executionSettings)
+        } else {
+            val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
+            afc.executeStreaming(
+                history = history,
+                connector = connector,
+                plugins = kernel.plugins,
+                settings = options.executionSettings,
+            )
+        }
+
+        return buildTrackingFlow(source, assembled)
+            .onCompletion { history.addAssistantMessage(assembled.toString()) }
+    }
+
+    /**
+     * Render [template] with [variables] and stream the result.
+     *
+     * Convenience overload — equivalent to `invokeStreaming(template.render(variables), options)`.
+     */
+    fun invokeStreaming(
+        template: KernelPromptTemplate,
+        variables: Map<String, Any> = emptyMap(),
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+    ): Flow<StreamingChunk> = invokeStreaming(template.render(variables), options)
+
+    /**
      * Render [template] with [variables] and send the result as a user message.
      *
      * Convenience overload — equivalent to `invoke(template.render(variables), options)`.
@@ -97,4 +155,16 @@ class ChatCompletionAgent(
         variables: Map<String, Any> = emptyMap(),
         options: AgentInvokeOptions = AgentInvokeOptions(),
     ): AgentResponse = invoke(template.render(variables), options)
+
+    // ── Private helpers ───────────────────────────────────────────────────
+
+    private fun buildTrackingFlow(
+        source: Flow<StreamingChunk>,
+        assembled: StringBuilder,
+    ): Flow<StreamingChunk> = flow {
+        source.collect { chunk ->
+            if (chunk.textDelta.isNotEmpty()) assembled.append(chunk.textDelta)
+            emit(chunk)
+        }
+    }
 }

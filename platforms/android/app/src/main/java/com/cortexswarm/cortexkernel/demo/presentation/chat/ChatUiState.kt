@@ -5,4 +5,6 @@ data class ChatUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val canSend: Boolean = true,
+    val isStreamingEnabled: Boolean = true,
+    val canStop: Boolean = false,
 )

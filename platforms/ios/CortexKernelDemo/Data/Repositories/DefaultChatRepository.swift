@@ -15,11 +15,14 @@ final class DefaultChatRepository: ChatRepository {
     private(set) var templateVariables: [String: String] = [:]
     private(set) var activeTemplate: PromptTemplateSummary?
 
+    private(set) var isStreamingEnabled: Bool = true
+
     private let kernel: CortexKernel
     private let connector: StubConnector
     private var agent: ChatCompletionAgent
     private var lastModelId: String? = StubConnector.modelId
     private var disabledPlugins = Set<String>()
+    private var streamingTask: Task<Void, Never>?
 
     init(kernel: CortexKernel, connector: StubConnector) {
         self.kernel = kernel
@@ -38,6 +41,23 @@ final class DefaultChatRepository: ChatRepository {
         error = nil
         messages.append(ConversationMessage(role: .user, text: prompt))
 
+        if isStreamingEnabled {
+            await sendMessageStreaming(prompt)
+        } else {
+            await sendMessageBlocking(prompt)
+        }
+    }
+
+    func stopGeneration() {
+        streamingTask?.cancel()
+        streamingTask = nil
+    }
+
+    func setStreamingEnabled(_ enabled: Bool) {
+        isStreamingEnabled = enabled
+    }
+
+    private func sendMessageBlocking(_ prompt: String) async {
         do {
             try await Task.sleep(nanoseconds: 700_000_000)
             let response = try agent.invoke(prompt)
@@ -48,8 +68,55 @@ final class DefaultChatRepository: ChatRepository {
             messages.append(ConversationMessage(role: .assistant, text: "Error: \(message)", isError: true))
             self.error = message
         }
-
         isLoading = false
+    }
+
+    private func sendMessageStreaming(_ prompt: String) async {
+        let streamingId = UUID()
+        messages.append(ConversationMessage(id: streamingId, role: .assistant, text: "", isStreaming: true))
+
+        let task = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let stream = try self.agent.invokeStreaming(prompt)
+                for try await chunk in stream {
+                    guard !Task.isCancelled else { break }
+                    guard let idx = self.messages.firstIndex(where: { $0.id == streamingId }) else { continue }
+                    if !chunk.isFinal {
+                        self.messages[idx] = ConversationMessage(
+                            id: streamingId,
+                            role: .assistant,
+                            text: self.messages[idx].text + chunk.textDelta,
+                            isStreaming: true
+                        )
+                    } else {
+                        self.lastModelId = chunk.modelId
+                        self.messages[idx] = ConversationMessage(
+                            id: streamingId,
+                            role: .assistant,
+                            text: self.messages[idx].text,
+                            isStreaming: false
+                        )
+                    }
+                }
+            } catch {
+                if let idx = self.messages.firstIndex(where: { $0.id == streamingId }) {
+                    let existing = self.messages[idx].text
+                    self.messages[idx] = ConversationMessage(
+                        id: streamingId,
+                        role: .assistant,
+                        text: existing.isEmpty ? "Error: \(error.localizedDescription)" : existing,
+                        isError: existing.isEmpty,
+                        isStreaming: false
+                    )
+                    if existing.isEmpty { self.error = error.localizedDescription }
+                }
+            }
+            self.isLoading = false
+            self.streamingTask = nil
+        }
+        streamingTask = task
+        await task.value
     }
 
     func clear() {

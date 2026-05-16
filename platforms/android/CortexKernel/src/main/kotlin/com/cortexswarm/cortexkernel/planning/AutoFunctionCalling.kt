@@ -2,11 +2,14 @@ package com.cortexswarm.cortexkernel.planning
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.StreamingChunk
 import com.cortexswarm.cortexkernel.connectors.ToolDefinition
 import com.cortexswarm.cortexkernel.connectors.ToolParameterSchema
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Drives the automatic tool-call dispatch loop for [com.cortexswarm.cortexkernel.agents.ChatCompletionAgent].
@@ -89,6 +92,69 @@ class AutoFunctionCalling(
             toolCallLog = toolCallLog,
             iterationCount = maxIterations,
         )
+    }
+
+    /**
+     * Executes the tool-call loop with streaming on the final text turn.
+     *
+     * Tool-call iterations run non-streaming (responses are structural JSON).
+     * Once the model is ready to emit a final text response, that turn is
+     * streamed via [ChatCompletionConnector.runCompletionStreaming].
+     *
+     * @return [Flow] of [StreamingChunk]s for the final assistant response.
+     *         [StreamingChunk.isFinal] signals end of stream.
+     *         [AutoFunctionCallingResult] is assembled in the final sentinel chunk
+     *         but callers receive it via the [onComplete] callback if needed;
+     *         the flow itself carries deltas + the final chunk.
+     */
+    fun executeStreaming(
+        history: ChatHistory,
+        connector: ChatCompletionConnector,
+        plugins: PluginRegistry,
+        settings: ExecutionSettings = ExecutionSettings(),
+    ): Flow<StreamingChunk> = flow {
+        val toolDefs = buildToolDefinitions(plugins)
+        val settingsWithTools = settings.copy(tools = toolDefs)
+        val toolCallLog = mutableListOf<ToolCallRecord>()
+
+        // Run tool-call loop non-streaming until no more tool calls remain.
+        for (iteration in 0 until maxIterations) {
+            val result = connector.runCompletion(history.messages, settingsWithTools)
+
+            if (!result.hasToolCalls) {
+                // No tool calls — stream the final text turn.
+                connector.runCompletionStreaming(history.messages, settingsWithTools)
+                    .collect { chunk ->
+                        emit(
+                            if (chunk.isFinal) {
+                                chunk.copy(modelId = chunk.modelId ?: result.modelId)
+                            } else {
+                                chunk
+                            },
+                        )
+                    }
+                return@flow
+            }
+
+            history.addAssistantWithToolCallsMessage(result.toolCalls)
+
+            for (call in result.toolCalls) {
+                val (pluginName, functionName) = parseToolName(call.name)
+                val fnResult = try {
+                    plugins.getFunction(pluginName, functionName)
+                        ?.invoke(call.arguments)
+                        ?: FunctionResult.Error("Function '${call.name}' not found in registry.")
+                } catch (e: Exception) {
+                    FunctionResult.Error("Invocation of '${call.name}' failed: ${e.message}", e)
+                }
+                val resultText = fnResult.toString()
+                history.addToolResultMessage(call.id, resultText)
+                toolCallLog += ToolCallRecord(call, resultText)
+            }
+        }
+
+        // Max iterations — strip tool schemas, stream the forced final turn.
+        connector.runCompletionStreaming(history.messages, settings).collect { emit(it) }
     }
 
     // ── Private helpers ───────────────────────────────────────────────────

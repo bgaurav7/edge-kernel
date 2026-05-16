@@ -9,6 +9,17 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    Toggle("Token-by-token streaming", isOn: Binding(
+                        get: { viewModel.isStreamingEnabled },
+                        set: { viewModel.setStreamingEnabled($0) }
+                    ))
+                } header: {
+                    Text("Streaming")
+                } footer: {
+                    Text("When enabled, responses stream word-by-word. Disable for single-shot delivery.")
+                }
+
+                Section {
                     TextEditor(text: $draft)
                         .frame(minHeight: 120)
                 } header: {

@@ -3,4 +3,6 @@ struct ChatViewState: Sendable {
     var isLoading = false
     var error: String?
     var canSend = true
+    var isStreamingEnabled = true
+    var canStop = false
 }

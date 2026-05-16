@@ -8,6 +8,7 @@ data class ChatMessageUiModel(
     val role: MessageRole,
     val text: String,
     val isError: Boolean,
+    val isStreaming: Boolean,
 )
 
 fun ChatMessage.toUiModel() = ChatMessageUiModel(
@@ -15,4 +16,5 @@ fun ChatMessage.toUiModel() = ChatMessageUiModel(
     role = role,
     text = text,
     isError = isError,
+    isStreaming = isStreaming,
 )
