@@ -1,5 +1,16 @@
 import Foundation
 
+/// Output of ``AutoFunctionCalling/execute(history:connector:plugins:settings:outLog:)``.
+public struct AutoFunctionCallingResult: Sendable {
+    public let text: String
+    public let modelId: String?
+    public let iterationCount: Int
+    /// Aggregated token counts across all iterations; nil when not reported by the connector.
+    public let usage: TokenUsage?
+    /// Chain-of-thought content from the final answer turn; nil when absent.
+    public let thinkingContent: String?
+}
+
 /// Drives the automatic tool-call dispatch loop for ``ChatCompletionAgent``.
 public final class AutoFunctionCalling: @unchecked Sendable {
     public static let defaultMaxIterations = 10
@@ -15,16 +26,24 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         plugins: PluginRegistry,
         settings: ExecutionSettings = ExecutionSettings(),
         outLog: inout [ToolCallRecord]
-    ) throws -> (text: String, modelId: String?) {
+    ) throws -> AutoFunctionCallingResult {
         let toolDefs = buildToolDefinitions(plugins: plugins)
         var settingsWithTools = settings
         settingsWithTools.tools = toolDefs
         outLog = []
+        var accumulatedUsage: TokenUsage?
 
-        for _ in 0..<maxIterations {
+        for iteration in 0..<maxIterations {
             let result = try connector.runCompletion(messages: history.messages, settings: settingsWithTools)
+            accumulatedUsage = accumulatedUsage.map { $0 + (result.usage ?? TokenUsage()) } ?? result.usage
             if !result.hasToolCalls {
-                return (result.text ?? "", result.modelId)
+                return AutoFunctionCallingResult(
+                    text: result.text ?? "",
+                    modelId: result.modelId,
+                    iterationCount: iteration + 1,
+                    usage: accumulatedUsage,
+                    thinkingContent: result.thinkingContent
+                )
             }
             history.addAssistantWithToolCallsMessage(result.toolCalls)
             for call in result.toolCalls {
@@ -34,8 +53,15 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             }
         }
 
-        let final = try connector.runCompletion(messages: history.messages, settings: settings)
-        return (final.text ?? "Max iterations reached without a final text response.", final.modelId)
+        let finalResult = try connector.runCompletion(messages: history.messages, settings: settings)
+        accumulatedUsage = accumulatedUsage.map { $0 + (finalResult.usage ?? TokenUsage()) } ?? finalResult.usage
+        return AutoFunctionCallingResult(
+            text: finalResult.text ?? "Max iterations reached without a final text response.",
+            modelId: finalResult.modelId,
+            iterationCount: maxIterations,
+            usage: accumulatedUsage,
+            thinkingContent: finalResult.thinkingContent
+        )
     }
 
     public func executeStreaming(

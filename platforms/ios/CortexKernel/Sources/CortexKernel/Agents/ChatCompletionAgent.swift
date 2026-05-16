@@ -33,13 +33,23 @@ public final class ChatCompletionAgent: @unchecked Sendable {
 
         let connector = try kernel.getRequiredService((any ChatCompletionConnector).self)
         let registry = plugins ?? kernel.plugins
+        let startMs = Int64(Date().timeIntervalSince1970 * 1000)
 
         if registry.isEmpty {
             lastToolCallLog = []
             let result = try connector.runCompletion(messages: history.messages, settings: options.executionSettings)
             let text = result.text ?? ""
             history.addAssistantMessage(text)
-            return AgentResponse(text: text, modelId: result.modelId)
+            let elapsed = Int64(Date().timeIntervalSince1970 * 1000) - startMs
+            return AgentResponse(
+                text: text,
+                modelId: result.modelId,
+                diagnostics: AgentDiagnostics(
+                    usage: result.usage,
+                    thinking: result.thinkingContent,
+                    timings: ExecutionTimings(totalMs: elapsed, iterationCount: 1)
+                )
+            )
         }
 
         let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
@@ -53,7 +63,18 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         )
         history.addAssistantMessage(outcome.text)
         lastToolCallLog = log
-        return AgentResponse(text: outcome.text, modelId: outcome.modelId, toolCallLog: log)
+        let elapsed = Int64(Date().timeIntervalSince1970 * 1000) - startMs
+        return AgentResponse(
+            text: outcome.text,
+            modelId: outcome.modelId,
+            toolCallLog: log,
+            diagnostics: AgentDiagnostics(
+                usage: outcome.usage,
+                toolCalls: log,
+                thinking: outcome.thinkingContent,
+                timings: ExecutionTimings(totalMs: elapsed, iterationCount: outcome.iterationCount)
+            )
+        )
     }
 
     public func invoke(

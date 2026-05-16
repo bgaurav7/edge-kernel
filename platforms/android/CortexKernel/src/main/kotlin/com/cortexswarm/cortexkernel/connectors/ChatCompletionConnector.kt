@@ -1,5 +1,6 @@
 package com.cortexswarm.cortexkernel.connectors
 
+import com.cortexswarm.cortexkernel.diagnostics.TokenUsage
 import com.cortexswarm.cortexkernel.history.ChatMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -26,14 +27,19 @@ data class ExecutionSettings(
  * A turn produces either a final text response or one or more tool-call requests.
  * Both fields are never populated simultaneously.
  *
- * @param text      Final assistant text, present when the model is done reasoning.
- * @param toolCalls Non-empty when the model requests function invocations.
- * @param modelId   Identifier of the model that produced this result.
+ * @param text            Final assistant text, present when the model is done reasoning.
+ * @param toolCalls       Non-empty when the model requests function invocations.
+ * @param modelId         Identifier of the model that produced this result.
+ * @param usage           Token counts for this turn; null when the connector does not report usage.
+ * @param thinkingContent Chain-of-thought / reasoning content produced before the final answer;
+ *                        null when the connector does not expose thinking output.
  */
 data class InferenceResult(
     val text: String? = null,
     val toolCalls: List<ToolCall> = emptyList(),
     val modelId: String? = null,
+    val usage: TokenUsage? = null,
+    val thinkingContent: String? = null,
 ) {
     val hasToolCalls: Boolean get() = toolCalls.isNotEmpty()
     val isTextResponse: Boolean get() = !hasToolCalls

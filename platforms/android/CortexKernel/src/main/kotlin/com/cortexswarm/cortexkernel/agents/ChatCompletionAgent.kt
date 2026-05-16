@@ -2,6 +2,9 @@ package com.cortexswarm.cortexkernel.agents
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.StreamingChunk
+import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
+import com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings
+import com.cortexswarm.cortexkernel.diagnostics.TokenUsage
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.planning.AutoFunctionCalling
@@ -72,13 +75,25 @@ class ChatCompletionAgent(
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
         val registry = plugins ?: kernel.plugins
+        val startMs = System.currentTimeMillis()
 
         return if (registry.isEmpty) {
             lastToolCallLog = emptyList()
             val result = connector.runCompletion(history.messages, options.executionSettings)
             val text = result.text ?: ""
             history.addAssistantMessage(text)
-            AgentResponse(text = text, modelId = result.modelId)
+            AgentResponse(
+                text = text,
+                modelId = result.modelId,
+                diagnostics = AgentDiagnostics(
+                    usage = result.usage,
+                    thinking = result.thinkingContent,
+                    timings = ExecutionTimings(
+                        totalMs = System.currentTimeMillis() - startMs,
+                        iterationCount = 1,
+                    ),
+                ),
+            )
         } else {
             val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
             val afcResult = afc.execute(
@@ -93,6 +108,15 @@ class ChatCompletionAgent(
                 text = afcResult.text,
                 modelId = afcResult.modelId,
                 toolCallLog = afcResult.toolCallLog,
+                diagnostics = AgentDiagnostics(
+                    usage = afcResult.usage,
+                    toolCalls = afcResult.toolCallLog,
+                    thinking = afcResult.thinkingContent,
+                    timings = ExecutionTimings(
+                        totalMs = System.currentTimeMillis() - startMs,
+                        iterationCount = afcResult.iterationCount,
+                    ),
+                ),
             )
         }
     }

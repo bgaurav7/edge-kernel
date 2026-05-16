@@ -45,11 +45,26 @@ public struct InferenceResult: Sendable {
     public let toolCalls: [ToolCall]
     public let modelId: String?
 
+    /// Token counts for this turn; nil when the connector does not report usage.
+    public let usage: TokenUsage?
+
+    /// Chain-of-thought / reasoning content produced before the final answer;
+    /// nil when the connector does not expose thinking output.
+    public let thinkingContent: String?
+
     public var hasToolCalls: Bool { !toolCalls.isEmpty }
 
-    public init(text: String? = nil, toolCalls: [ToolCall] = [], modelId: String? = nil) {
+    public init(
+        text: String? = nil,
+        toolCalls: [ToolCall] = [],
+        modelId: String? = nil,
+        usage: TokenUsage? = nil,
+        thinkingContent: String? = nil
+    ) {
         self.text = text
         self.toolCalls = toolCalls
         self.modelId = modelId
+        self.usage = usage
+        self.thinkingContent = thinkingContent
     }
 }

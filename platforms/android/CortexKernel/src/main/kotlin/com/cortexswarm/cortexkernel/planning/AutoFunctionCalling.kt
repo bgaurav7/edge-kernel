@@ -5,6 +5,7 @@ import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.StreamingChunk
 import com.cortexswarm.cortexkernel.connectors.ToolDefinition
 import com.cortexswarm.cortexkernel.connectors.ToolParameterSchema
+import com.cortexswarm.cortexkernel.diagnostics.TokenUsage
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
@@ -53,9 +54,12 @@ class AutoFunctionCalling(
         val toolDefs = buildToolDefinitions(plugins)
         val settingsWithTools = settings.copy(tools = toolDefs)
         val toolCallLog = mutableListOf<ToolCallRecord>()
+        var accumulatedUsage: TokenUsage? = null
 
         repeat(maxIterations) { iteration ->
             val result = connector.runCompletion(history.messages, settingsWithTools)
+            accumulatedUsage = accumulatedUsage?.let { it + (result.usage ?: TokenUsage()) }
+                ?: result.usage
 
             if (!result.hasToolCalls) {
                 return AutoFunctionCallingResult(
@@ -63,6 +67,8 @@ class AutoFunctionCalling(
                     modelId = result.modelId,
                     toolCallLog = toolCallLog,
                     iterationCount = iteration + 1,
+                    usage = accumulatedUsage,
+                    thinkingContent = result.thinkingContent,
                 )
             }
 
@@ -86,11 +92,15 @@ class AutoFunctionCalling(
 
         // Max iterations reached — strip tool schemas so the model must produce text.
         val finalResult = connector.runCompletion(history.messages, settings)
+        accumulatedUsage = accumulatedUsage?.let { it + (finalResult.usage ?: TokenUsage()) }
+            ?: finalResult.usage
         return AutoFunctionCallingResult(
             text = finalResult.text ?: "Max iterations reached without a final text response.",
             modelId = finalResult.modelId,
             toolCallLog = toolCallLog,
             iterationCount = maxIterations,
+            usage = accumulatedUsage,
+            thinkingContent = finalResult.thinkingContent,
         )
     }
 
