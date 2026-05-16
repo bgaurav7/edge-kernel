@@ -1,0 +1,239 @@
+# Quick Start — iOS
+
+This guide takes you from zero to a working on-device chat conversation on iOS using
+`CortexKernel`.
+
+---
+
+## Prerequisites
+
+| Requirement | Version |
+|---|---|
+| Xcode | 15 or later |
+| Swift | 6 |
+| iOS Deployment Target | 17.0+ |
+| `cortexkernel-core` | Sibling directory, xcframeworks built |
+
+Clone both repos side by side:
+
+```bash
+git clone https://github.com/cortexswarm/cortexkernel-core
+git clone https://github.com/cortexswarm/cortexkernel
+```
+
+---
+
+## Step 1 — Build the native layer
+
+```bash
+cd cortexkernel-core
+
+# Build xcframeworks (one-time, or when core changes)
+make platform i
+
+# Download a model (one-time)
+make download-model gemma-4-e2b
+```
+
+---
+
+## Step 2 — Add the SDK via Swift Package Manager
+
+### Option A — Xcode project (recommended)
+
+Open the demo project to see how it's wired:
+
+```bash
+open cortexkernel/platforms/ios/CortexKernelDemo.xcodeproj
+```
+
+For your own project, add the local package in **File → Add Package Dependencies…** →
+**Add Local…** and point to `cortexkernel/platforms/ios/CortexKernel/`.
+
+### Option B — Package.swift
+
+```swift
+// Package.swift
+dependencies: [
+    .package(path: "../cortexkernel/platforms/ios/CortexKernel"),
+],
+targets: [
+    .target(
+        name: "MyApp",
+        dependencies: [
+            .product(name: "CortexKernel", package: "CortexKernel"),
+        ]
+    ),
+]
+```
+
+---
+
+## Step 3 — Create a connector
+
+`ChatCompletionConnector` is implemented in `cortexkernel-core`. Use `StubConnector` for
+testing and the real `LiteRtLmConnector` for production:
+
+```swift
+import CortexKernel
+
+final class StubConnector: ChatCompletionConnector {
+    func runCompletion(
+        messages: [ChatMessage],
+        settings: ExecutionSettings
+    ) throws -> InferenceResult {
+        let last = messages.last(where: { $0.role == .user })?.content ?? ""
+        return InferenceResult(text: "Echo: \(last)", modelId: "stub-v1")
+    }
+}
+```
+
+---
+
+## Step 4 — Build the kernel
+
+```swift
+let connector: any ChatCompletionConnector = StubConnector()
+
+let kernel = CortexKernel.builder()
+    .addConnector(connector)
+    .build()
+```
+
+Or use the DSL shorthand:
+
+```swift
+let kernel = Kernel { builder in
+    builder.addConnector(connector)
+}
+```
+
+---
+
+## Step 5 — Create an agent and chat
+
+```swift
+let agent = ChatCompletionAgent(
+    kernel: kernel,
+    instructions: "You are a helpful assistant."
+)
+
+// Single-turn
+let response = try agent.invoke("What is the capital of France?")
+print(response.text)   // → "Echo: What is the capital of France?"
+
+// Multi-turn — history is maintained automatically
+let r2 = try agent.invoke("And what language do they speak there?")
+print(r2.text)
+```
+
+---
+
+## Step 6 — Add plugins for automatic tool calling
+
+```swift
+let weatherPlugin = Plugin(name: "Weather", description: "Provides weather data")
+    .addFunction(KernelFunctionDefinition(
+        metadata: KernelFunctionMetadata(
+            pluginName: "Weather",
+            name: "getForecast",
+            description: "Returns the current weather for a city",
+            parameters: [
+                KernelParameterMetadata(name: "city", description: "Name of the city")
+            ]
+        ),
+        handler: { args in
+            .success("Sunny, 28°C in \(args["city"] ?? "?")")
+        }
+    ))
+
+let kernelWithPlugins = CortexKernel.builder()
+    .addConnector(connector)
+    .addPlugin(weatherPlugin)
+    .build()
+
+let agentWithPlugins = ChatCompletionAgent(
+    kernel: kernelWithPlugins,
+    instructions: "You are a weather assistant."
+)
+
+let response = try agentWithPlugins.invoke("What's the weather in Mumbai?")
+print(response.text)
+for record in response.toolCallLog {
+    print("  Tool: \(record.call.name)(\(record.call.arguments)) → \(record.result)")
+}
+```
+
+---
+
+## Step 7 — Enable streaming
+
+```swift
+Task {
+    let stream = try agent.invokeStreaming("Tell me a short story.")
+    for try await chunk in stream {
+        if !chunk.isFinal {
+            await MainActor.run {
+                uiText += chunk.textDelta   // update your @State / @Published
+            }
+        }
+    }
+}
+```
+
+In SwiftUI with `@State`:
+
+```swift
+@State private var response: String = ""
+
+Button("Send") {
+    Task {
+        let stream = try agent.invokeStreaming(inputText)
+        for try await chunk in stream where !chunk.isFinal {
+            response += chunk.textDelta
+        }
+    }
+}
+```
+
+---
+
+## Step 8 — Inspect diagnostics
+
+```swift
+let response = try agent.invoke("Explain quantum computing in one sentence.")
+
+if let d = response.diagnostics {
+    print("Tokens total: \(d.usage?.totalTokens ?? 0)")
+    print("Time: \(d.timings?.totalMs ?? 0) ms")
+    print("Iterations: \(d.timings?.iterationCount ?? 0)")
+    print("Model: \(response.modelId ?? "-")")
+}
+```
+
+---
+
+## Run the demo app
+
+```bash
+# From cortexkernel/ root
+make dev i
+```
+
+Or open in Xcode:
+
+```bash
+open platforms/ios/CortexKernelDemo.xcodeproj
+```
+
+Select your simulator or device, then press **Run** (⌘R).
+
+---
+
+## Next Steps
+
+- [Prompt Templates](prompt-templates.md) — parameterised prompts
+- [Plugins](plugins.md) — full plugin tutorial
+- [Streaming](streaming.md) — UI integration and stop generation
+- [Diagnostics](diagnostics.md) — full diagnostics reference
+- [Architecture](architecture.md) — module breakdown

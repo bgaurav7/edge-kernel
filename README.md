@@ -1,40 +1,359 @@
 # CortexKernel
 
-> Thin orchestration SDK for on-device AI — Kotlin (Android) and Swift (iOS).
+> Thin Semantic Kernel–style orchestration SDK for on-device AI — Kotlin (Android) and Swift (iOS).
 
-`cortexkernel` exposes a **Semantic Kernel–style API** on top of
-[`cortexkernel-core`](../cortexkernel-core/README.md), which provides the C++
-inference engine, LiteRT-LM connector, and Gluecodium-generated mobile bindings.
+`CortexKernel` provides a developer-friendly API for building conversational AI features on top of [`cortexkernel-core`](../cortexkernel-core/README.md) — the C++ inference engine, LiteRT-LM connector, and Gluecodium-generated mobile bindings.
 
 ---
 
-## Architecture
+## Key Features
 
-```
-Your App
-  └── CortexKernel  (this repo)
-        └── cortexkernel-core  (C++ engine + mobile bindings)
-```
-
-See [`docs/architecture.md`](docs/architecture.md) for a detailed breakdown of
-every module and its responsibilities.
+| Feature | Description |
+|---|---|
+| **Kernel + Builder** | Fluent builder / DSL to wire connectors and plugins |
+| **ChatCompletionAgent** | Stateful multi-turn chat with automatic history management |
+| **Prompt Templates** | `{{variable}}` interpolation for reusable, parameterised prompts |
+| **Plugin System** | Register native functions the model can call |
+| **Automatic Tool Calling** | Full model ↔ tool dispatch loop with configurable iteration cap |
+| **Streaming Responses** | Token-by-token updates via `Flow` (Kotlin) / `AsyncThrowingStream` (Swift) |
+| **Diagnostics & Model Info** | Token usage, timings, tool-call log, thinking content, model metadata |
+| **Platform Parity** | Kotlin and Swift APIs mirror each other; docs and samples are consistent |
 
 ---
 
-## MVP Components
+## Installation
 
-| Component | Android Package | Swift Folder |
-|---|---|---|
-| `CortexKernel` | `kernel/` | `Kernel/` |
-| `KernelBuilder` | `kernel/` | `Kernel/` |
-| `ServiceRegistry` | `kernel/` | `Kernel/` |
-| `ChatCompletionAgent` | `agents/` | `Agents/` |
-| `Plugin` / `KernelFunction` | `plugins/` | `Plugins/` |
-| `PluginRegistry` | `plugins/` | `Plugins/` |
-| `AutoFunctionCalling` | `plugins/` | `Plugins/` |
-| `ChatHistory` | `history/` | `History/` |
-| `KernelPromptTemplate` | `templates/` | `Templates/` |
-| `ChatCompletionConnector` | `connectors/` | `Connectors/` |
+### Android — Gradle
+
+`CortexKernel` is distributed as a module inside this repository. Add the `:CortexKernel`
+module to your project (or publish to Maven Local from `cortexkernel-core` first).
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal()   // cortexkernel-core AARs
+        google()
+        mavenCentral()
+    }
+}
+```
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation(project(":CortexKernel"))
+}
+```
+
+One-time native setup (after cloning `cortexkernel-core` as a sibling directory):
+
+```bash
+cd ../cortexkernel-core
+make platform a          # build AARs → publish to mavenLocal
+make download-model gemma-4-e2b
+```
+
+### iOS — Swift Package Manager
+
+`CortexKernel` is a local Swift package under `platforms/ios/CortexKernel/`. Open the
+Xcode project or add the package path in your `Package.swift`:
+
+```swift
+// Package.swift
+.package(path: "path/to/cortexkernel/platforms/ios/CortexKernel")
+```
+
+One-time native setup:
+
+```bash
+cd ../cortexkernel-core
+make platform i          # build xcframeworks
+make download-model gemma-4-e2b
+```
+
+Then open the Xcode project:
+
+```bash
+open platforms/ios/CortexKernelDemo.xcodeproj
+```
+
+> Requires **iOS 17+** and **Swift 6**.
+
+---
+
+## Quick Start
+
+### Android (Kotlin)
+
+```kotlin
+// 1. Build the kernel
+val kernel = CortexKernel.builder()
+    .addConnector(connector)      // ChatCompletionConnector from cortexkernel-core
+    .addPlugin(WeatherPlugin())
+    .build()
+
+// 2. Create the agent
+val agent = ChatCompletionAgent(
+    kernel = kernel,
+    instructions = "You are a helpful assistant.",
+)
+
+// 3. Chat
+val response = agent.invoke("What's the weather in Mumbai?")
+println(response.text)
+
+// 4. Inspect tool calls
+response.toolCallLog.forEach { record ->
+    println("Called: ${record.call.name}(${record.call.arguments}) → ${record.result}")
+}
+```
+
+### iOS (Swift)
+
+```swift
+// 1. Build the kernel
+let kernel = CortexKernel.builder()
+    .addConnector(connector)      // ChatCompletionConnector from cortexkernel-core
+    .addPlugin(WeatherPlugin())
+    .build()
+
+// 2. Create the agent
+let agent = ChatCompletionAgent(
+    kernel: kernel,
+    instructions: "You are a helpful assistant."
+)
+
+// 3. Chat
+let response = try agent.invoke("What's the weather in Mumbai?")
+print(response.text)
+
+// 4. Inspect tool calls
+for record in response.toolCallLog {
+    print("Called: \(record.call.name)(\(record.call.arguments)) → \(record.result)")
+}
+```
+
+> See [`docs/quickstart-android.md`](docs/quickstart-android.md) and [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for full end-to-end guides.
+
+---
+
+## Prompt Templates
+
+`KernelPromptTemplate` supports `{{variable}}` interpolation:
+
+```kotlin
+// Android
+val template = KernelPromptTemplate(
+    name = "Translate",
+    template = "Translate the following text to {{language}}:\n\n{{input}}",
+)
+
+val response = agent.invoke(
+    template = template,
+    variables = mapOf("language" to "French", "input" to "Hello, world!"),
+)
+println(response.text)
+```
+
+```swift
+// iOS
+let template = KernelPromptTemplate(
+    name: "Translate",
+    template: "Translate the following text to {{language}}:\n\n{{input}}"
+)
+
+let response = try agent.invoke(
+    template: template,
+    variables: ["language": "French", "input": "Hello, world!"]
+)
+print(response.text)
+```
+
+> See [`docs/prompt-templates.md`](docs/prompt-templates.md) for the full tutorial.
+
+---
+
+## Plugins
+
+Define a plugin with one or more callable functions:
+
+```kotlin
+// Android
+val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
+    .addFunction(kernelFunction(
+        name = "getForecast",
+        description = "Returns the weather forecast for a city",
+        parameters = listOf(KernelParameterMetadata("city", "Name of the city")),
+    ) { args ->
+        FunctionResult.Success("Sunny, 28°C in ${args["city"]}")
+    })
+    .build()
+
+val kernel = CortexKernel.builder()
+    .addConnector(connector)
+    .addPlugin(weatherPlugin)
+    .build()
+```
+
+```swift
+// iOS
+let weatherPlugin = Plugin(name: "Weather", description: "Provides weather data")
+    .addFunction(KernelFunctionDefinition(
+        metadata: KernelFunctionMetadata(
+            pluginName: "Weather",
+            name: "getForecast",
+            description: "Returns the weather forecast for a city",
+            parameters: [KernelParameterMetadata(name: "city", description: "Name of the city")]
+        ),
+        handler: { args in .success("Sunny, 28°C in \(args["city"] ?? "?")") }
+    ))
+
+let kernel = CortexKernel.builder()
+    .addConnector(connector)
+    .addPlugin(weatherPlugin)
+    .build()
+```
+
+> See [`docs/plugins.md`](docs/plugins.md) for the full plugin tutorial.
+
+---
+
+## Automatic Tool Calling
+
+When plugins are registered, `ChatCompletionAgent` automatically drives the model ↔ tool
+loop — no extra code required:
+
+```kotlin
+// Android
+val response = agent.invoke(
+    userMessage = "What's the weather in Mumbai?",
+    options = AgentInvokeOptions(maxToolIterations = 5),
+)
+
+// Tool call log is populated automatically
+response.toolCallLog.forEach { println("${it.call.name} → ${it.result}") }
+```
+
+The loop runs until the model returns a final text response or `maxToolIterations` is reached.
+
+---
+
+## Streaming Responses
+
+### Android (Kotlin / Coroutines)
+
+```kotlin
+lifecycleScope.launch {
+    agent.invokeStreaming("Tell me a story about robots.")
+        .collect { chunk ->
+            if (!chunk.isFinal) print(chunk.textDelta)
+        }
+}
+```
+
+### iOS (Swift Concurrency)
+
+```swift
+Task {
+    let stream = try agent.invokeStreaming("Tell me a story about robots.")
+    for try await chunk in stream {
+        if !chunk.isFinal { print(chunk.textDelta, terminator: "") }
+    }
+}
+```
+
+> See [`docs/streaming.md`](docs/streaming.md) for UI integration patterns and stop-generation support.
+
+---
+
+## Diagnostics & Model Info
+
+Every `AgentResponse` carries an `AgentDiagnostics` payload:
+
+```kotlin
+// Android
+val response = agent.invoke("What's the capital of France?")
+
+response.diagnostics?.let { d ->
+    println("Tokens: ${d.usage?.totalTokens}")
+    println("Time:   ${d.timings?.totalMs} ms")
+    println("Model:  ${response.modelId}")
+    d.toolCalls.forEach { println("Tool: ${it.call.name}") }
+    d.thinking?.let { println("Thinking: $it") }
+}
+```
+
+```swift
+// iOS
+let response = try agent.invoke("What's the capital of France?")
+
+if let d = response.diagnostics {
+    print("Tokens: \(d.usage?.totalTokens ?? 0)")
+    print("Time:   \(d.timings?.totalMs ?? 0) ms")
+    print("Model:  \(response.modelId ?? "-")")
+    d.toolCalls.forEach { print("Tool: \($0.call.name)") }
+    if let thinking = d.thinking { print("Thinking: \(thinking)") }
+}
+```
+
+> See [`docs/diagnostics.md`](docs/diagnostics.md) for the full diagnostics reference.
+
+---
+
+## Demo App
+
+Both platforms ship a unified chat app under `platforms/android/app/` and
+`platforms/ios/CortexKernelDemo/`. The app demonstrates all SDK features:
+
+| Tab | Feature |
+|---|---|
+| **Chat** | Multi-turn conversation, streaming, stop generation |
+| **Settings** | System instructions, prompt templates, plugin toggles, temperature |
+| **Diagnostics** | Token usage, tool-call log, timings, thinking content, model info |
+
+Run with:
+
+```bash
+make dev a    # Android — build, install, logcat
+make dev i    # iOS — Simulator, logs
+```
+
+---
+
+## Architecture Overview
+
+```
+┌──────────────────────────────────────────────────────────┐
+│                     Your Application                     │
+└────────────────────────┬─────────────────────────────────┘
+                         │ imports
+┌────────────────────────▼─────────────────────────────────┐
+│                    CortexKernel SDK                       │
+│                                                           │
+│  KernelBuilder → CortexKernel                            │
+│       ├── PluginRegistry  ←→ KernelFunction              │
+│       ├── ServiceRegistry ←→ ChatCompletionConnector     │
+│       └── ChatHistory                                     │
+│                                                           │
+│  ChatCompletionAgent                                      │
+│       └── AutoFunctionCalling (tool loop)                │
+│                                                           │
+│  KernelPromptTemplate                                     │
+└────────────────────────┬─────────────────────────────────┘
+                         │ api(cortexkernel-core)
+┌────────────────────────▼─────────────────────────────────┐
+│                  cortexkernel-core                        │
+│                                                           │
+│  LimeIDL → Gluecodium → Kotlin/Swift bindings            │
+│  C++ engine: LiteRT-LM inference, memory, tokenizer      │
+│                                                           │
+│  Android: AAR (CortexKernelCore, Memory, AiLiteRtLm)    │
+│  iOS:     XCFrameworks (same modules)                    │
+└──────────────────────────────────────────────────────────┘
+```
+
+See [`docs/architecture.md`](docs/architecture.md) for the full module-by-module breakdown.
 
 ---
 
@@ -43,95 +362,32 @@ every module and its responsibilities.
 ```
 cortexkernel/
 ├── docs/
-│   └── architecture.md
-├── samples/
-│   ├── android/README.md   ← planned sample apps
-│   └── ios/README.md
-└── platforms/
-    ├── android/
-    │   ├── CortexKernel/   ← Android library module
-    │   │   └── src/main/kotlin/com/cortexswarm/cortexkernel/
-    │   │       ├── kernel/
-    │   │       ├── agents/
-    │   │       ├── plugins/
-    │   │       ├── history/
-    │   │       ├── templates/
-    │   │       ├── connectors/
-    │   │       └── planning/
-    │   └── app/            ← Android demo app
-    └── ios/
-        ├── CortexKernel/   ← Swift Package
-        │   └── Sources/CortexKernel/
-        │       ├── Kernel/
-        │       ├── Agents/
-        │       ├── Plugins/
-        │       ├── History/
-        │       ├── Templates/
-        │       ├── Connectors/
-        │       └── Planning/
-        └── CortexKernelDemo/  ← iOS demo app (Xcode project)
+│   ├── architecture.md
+│   ├── quickstart-android.md
+│   ├── quickstart-ios.md
+│   ├── plugins.md
+│   ├── prompt-templates.md
+│   ├── streaming.md
+│   ├── diagnostics.md
+│   ├── qa-checklist.md
+│   └── release-readiness.md
+├── platforms/
+│   ├── android/
+│   │   ├── CortexKernel/   ← Android library module
+│   │   └── app/            ← Android demo app
+│   └── ios/
+│       ├── CortexKernel/   ← Swift Package
+│       └── CortexKernelDemo/ ← iOS demo app (Xcode project)
+└── Makefile
 ```
 
 ---
 
-## Getting Started
+## Thanks
 
-### Prerequisites
-
-1. Clone **`cortexkernel-core`** as a sibling of this repo (or set `CORE_ROOT` to
-   its path). Native AARs, xcframeworks, and models live there.
-2. One-time setup in core (deps, platform, model). See
-   [`cortexkernel-core/README.md`](../cortexkernel-core/README.md).
-
-```bash
-# One-time (or when core/native bits change) — in cortexkernel-core/
-cd ../cortexkernel-core
-make platform a|i              # or: make platform  (both)
-make download-model gemma-4-e2b
-```
-
-From the **`cortexkernel`** repo root, **`make dev`** only builds and runs the demo
-(assumes core `platform` + model are already done):
-
-```bash
-make dev a              # Android demo: build, install, logcat
-make dev i              # iOS demo: Simulator/device, logs
-make dev a m=gemma-3-1b # model must already exist under core third_party/models/
-make                    # help
-```
-
-### Android (manual)
-
-`cortexkernel` consumes `cortexkernel-core` as published **AARs** from Maven
-Local (after `make platform a` in cortexkernel-core):
-
-```bash
-cd platforms/android
-./gradlew :app:assembleDebug
-./gradlew :app:installDebug
-```
-
-### iOS (manual)
-
-`cortexkernel` consumes `cortexkernel-core` xcframeworks via local SPM packages
-(after `make platform i` in cortexkernel-core):
-
-```bash
-open platforms/ios/CortexKernelDemo.xcodeproj
-```
-
----
-
-## Status
-
-| Feature | Status |
-|---|---|
-| Repository scaffolding | ✅ Done |
-| Package / folder structure | ✅ Done |
-| Build configuration | ✅ Done |
-| Placeholder source stubs | ✅ Done |
-| Demo app dependency wiring | ✅ Done |
-| MVP implementation | 🔜 Next |
+`CortexKernel` is inspired by [Microsoft Semantic Kernel](https://github.com/microsoft/semantic-kernel).
+The orchestration model — `Kernel`, `ChatCompletionAgent`, `Plugin`, `KernelFunction`, `KernelPromptTemplate` —
+follows Semantic Kernel's design, adapted for on-device inference on Android and iOS.
 
 ---
 

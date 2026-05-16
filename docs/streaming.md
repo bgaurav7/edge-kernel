@@ -1,0 +1,292 @@
+# Streaming Responses
+
+`ChatCompletionAgent.invokeStreaming` emits tokens as they are generated so your UI can
+update in real time. On Android the result is a Kotlin `Flow<StreamingChunk>`; on iOS it
+is an `AsyncThrowingStream<AgentStreamingChunk, Error>`.
+
+---
+
+## StreamingChunk
+
+| Field | Type | Description |
+|---|---|---|
+| `textDelta` | `String` | Partial text fragment for this chunk. Empty on the final sentinel. |
+| `isFinal` | `Boolean` / `Bool` | `true` on the last chunk — signals end-of-stream. |
+| `modelId` | `String?` | Model identifier populated on the final chunk. |
+
+---
+
+## Basic streaming — Android
+
+```kotlin
+// Collect in a coroutine scope (e.g. viewModelScope, lifecycleScope)
+viewModelScope.launch(Dispatchers.IO) {
+    agent.invokeStreaming("Write a haiku about mountains.")
+        .collect { chunk ->
+            if (!chunk.isFinal) {
+                withContext(Dispatchers.Main) {
+                    responseText += chunk.textDelta
+                }
+            }
+        }
+}
+```
+
+---
+
+## Basic streaming — iOS
+
+```swift
+Task {
+    let stream = try agent.invokeStreaming("Write a haiku about mountains.")
+    for try await chunk in stream {
+        if !chunk.isFinal {
+            await MainActor.run {
+                responseText += chunk.textDelta
+            }
+        }
+    }
+}
+```
+
+---
+
+## Streaming with a prompt template
+
+### Android
+
+```kotlin
+val template = KernelPromptTemplate(
+    name = "Story",
+    template = "Write a short story about {{topic}} in {{genre}} style.",
+)
+
+viewModelScope.launch(Dispatchers.IO) {
+    agent.invokeStreaming(
+        template = template,
+        variables = mapOf("topic" to "robots", "genre" to "noir"),
+    ).collect { chunk ->
+        if (!chunk.isFinal) {
+            withContext(Dispatchers.Main) { uiText += chunk.textDelta }
+        }
+    }
+}
+```
+
+### iOS
+
+```swift
+let template = KernelPromptTemplate(
+    name: "Story",
+    template: "Write a short story about {{topic}} in {{genre}} style."
+)
+
+let stream = try agent.invokeStreaming(
+    template: template,
+    variables: ["topic": "robots", "genre": "noir"]
+)
+for try await chunk in stream where !chunk.isFinal {
+    await MainActor.run { uiText += chunk.textDelta }
+}
+```
+
+---
+
+## Stop generation
+
+Cancel the in-flight generation by cancelling the coroutine (Android) or the Task (iOS).
+The partial text assembled so far is committed to the agent's history so the conversation
+remains coherent.
+
+### Android — cancel via Job
+
+```kotlin
+var streamJob: Job? = null
+
+fun startStreaming(message: String) {
+    streamJob = viewModelScope.launch(Dispatchers.IO) {
+        agent.invokeStreaming(message).collect { chunk ->
+            if (!chunk.isFinal) withContext(Dispatchers.Main) { uiText += chunk.textDelta }
+        }
+    }
+}
+
+fun stopStreaming() {
+    streamJob?.cancel()
+    streamJob = null
+}
+```
+
+### iOS — cancel via Task
+
+```swift
+var streamTask: Task<Void, Error>?
+
+func startStreaming(_ message: String) {
+    streamTask = Task {
+        let stream = try agent.invokeStreaming(message)
+        for try await chunk in stream where !chunk.isFinal {
+            await MainActor.run { responseText += chunk.textDelta }
+        }
+    }
+}
+
+func stopStreaming() {
+    streamTask?.cancel()
+    streamTask = nil
+}
+```
+
+---
+
+## ViewModel integration — Android (Jetpack Compose)
+
+```kotlin
+class ChatViewModel(private val agent: ChatCompletionAgent) : ViewModel() {
+
+    private val _messages = MutableStateFlow<List<ChatUiMessage>>(emptyList())
+    val messages: StateFlow<List<ChatUiMessage>> = _messages.asStateFlow()
+
+    private val _isStreaming = MutableStateFlow(false)
+    val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
+
+    private var streamJob: Job? = null
+
+    fun send(userMessage: String) {
+        if (_isStreaming.value) return
+        _messages.update { it + ChatUiMessage(role = "user", text = userMessage) }
+
+        streamJob = viewModelScope.launch(Dispatchers.IO) {
+            _isStreaming.value = true
+            val buffer = StringBuilder()
+            val assistantIndex = _messages.value.size
+
+            _messages.update { it + ChatUiMessage(role = "assistant", text = "") }
+
+            try {
+                agent.invokeStreaming(userMessage).collect { chunk ->
+                    if (!chunk.isFinal) {
+                        buffer.append(chunk.textDelta)
+                        withContext(Dispatchers.Main) {
+                            _messages.update { msgs ->
+                                msgs.toMutableList().also { it[assistantIndex] =
+                                    ChatUiMessage("assistant", buffer.toString()) }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                _isStreaming.value = false
+            }
+        }
+    }
+
+    fun stop() {
+        streamJob?.cancel()
+        streamJob = null
+        _isStreaming.value = false
+    }
+}
+```
+
+---
+
+## ViewModel integration — iOS (SwiftUI + @Observable)
+
+```swift
+@Observable
+final class ChatViewModel {
+    var messages: [ChatUiMessage] = []
+    var isStreaming = false
+
+    private var streamTask: Task<Void, Error>?
+    private let agent: ChatCompletionAgent
+
+    init(agent: ChatCompletionAgent) { self.agent = agent }
+
+    func send(_ userMessage: String) {
+        guard !isStreaming else { return }
+        messages.append(ChatUiMessage(role: "user", text: userMessage))
+        messages.append(ChatUiMessage(role: "assistant", text: ""))
+        let assistantIndex = messages.count - 1
+
+        isStreaming = true
+        streamTask = Task {
+            defer { isStreaming = false }
+            let stream = try agent.invokeStreaming(userMessage)
+            for try await chunk in stream where !chunk.isFinal {
+                await MainActor.run {
+                    messages[assistantIndex].text += chunk.textDelta
+                }
+            }
+        }
+    }
+
+    func stop() {
+        streamTask?.cancel()
+        streamTask = nil
+        isStreaming = false
+    }
+}
+```
+
+---
+
+## Non-streaming connectors
+
+`ChatCompletionConnector` provides a default `runCompletionStreaming` implementation that
+wraps `runCompletion` in a single-chunk flow. Non-streaming connectors get automatic
+compatibility — no code change required. Override `runCompletionStreaming` for true
+token-by-token streaming.
+
+---
+
+## Error handling
+
+### Android
+
+```kotlin
+viewModelScope.launch(Dispatchers.IO) {
+    try {
+        agent.invokeStreaming(message).collect { chunk ->
+            if (!chunk.isFinal) withContext(Dispatchers.Main) { uiText += chunk.textDelta }
+        }
+    } catch (e: CancellationException) {
+        // User cancelled — normal, do not show error
+        throw e
+    } catch (e: Exception) {
+        withContext(Dispatchers.Main) { errorMessage = e.message ?: "Streaming failed" }
+    }
+}
+```
+
+### iOS
+
+```swift
+streamTask = Task {
+    do {
+        let stream = try agent.invokeStreaming(message)
+        for try await chunk in stream where !chunk.isFinal {
+            await MainActor.run { uiText += chunk.textDelta }
+        }
+    } catch is CancellationError {
+        // User cancelled — normal
+    } catch {
+        await MainActor.run { errorMessage = error.localizedDescription }
+    }
+}
+```
+
+---
+
+## Best practices
+
+- **Always dispatch UI updates to the main thread.** `invokeStreaming` collects on the
+  caller's dispatcher; use `withContext(Dispatchers.Main)` (Kotlin) or `MainActor.run`
+  (Swift) for state mutations.
+- **Re-throw `CancellationException` on Android** — cancellation is not an error; swallowing
+  it breaks structured concurrency.
+- **Commit partial text to history.** `ChatCompletionAgent` does this automatically on flow
+  completion (or cancellation), so multi-turn conversations stay coherent even after stop.
+- **Use a single `Job` / `Task` reference** per active generation and cancel it on stop.
+  Launching multiple overlapping streams against the same agent corrupts history.
