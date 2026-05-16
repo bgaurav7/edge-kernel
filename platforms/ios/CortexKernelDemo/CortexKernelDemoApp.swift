@@ -1,17 +1,12 @@
-//
-//  CortexKernelDemoApp.swift
-//  CortexKernelDemo
-//
-//  Created by Gaurav Bansal on 13/05/26.
-//
-
 import SwiftUI
 
 @main
 struct CortexKernelDemoApp: App {
+    private let container = AppContainer()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MainTabView(container: container)
         }
     }
 }

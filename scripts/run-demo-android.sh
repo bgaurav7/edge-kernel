@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 CORE_ROOT="${CORE_ROOT:-$(cd "${ROOT}/../cortexkernel-core" 2>/dev/null && pwd || true)}"
 APP_ID="com.cortexswarm.cortexkernel.demo"
-MAIN_ACTIVITY="${APP_ID}/.MainActivity"
+MAIN_ACTIVITY="${APP_ID}/.presentation.MainActivity"
 DEMO_ANDROID="${ROOT}/platforms/android"
 LIBS_VERSIONS="${DEMO_ANDROID}/gradle/libs.versions.toml"
 

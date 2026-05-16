@@ -1,0 +1,40 @@
+import SwiftUI
+
+struct ChatInputBar: View {
+    let canSend: Bool
+    let onSend: (String) -> Void
+    let onClear: () -> Void
+
+    @State private var text = ""
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField("Message…", text: $text, axis: .vertical)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color(.systemGray6))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .lineLimit(1...5)
+
+            Button(action: send) {
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.system(size: 32))
+                    .foregroundStyle(canSend && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? Color.accentColor
+                        : Color.secondary)
+            }
+            .disabled(!canSend || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            Button("Clear", action: onClear)
+                .font(.caption)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func send() {
+        let value = text
+        text = ""
+        onSend(value)
+    }
+}
