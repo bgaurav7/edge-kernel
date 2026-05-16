@@ -59,14 +59,14 @@ struct CoreTypeAliasFoundationalTests {
 
     @Test("ToolCall alias constructs")
     func toolCallAlias() {
-        let call = ToolCall(id: "tc-alias-1", name: "testFn", arguments: "{}")
+        let call = ToolCall(id: "tc-alias-1", name: "testFn", arguments: [:])
         #expect(call.id == "tc-alias-1")
         #expect(call.name == "testFn")
     }
 
     @Test("ToolResult alias constructs")
     func toolResultAlias() {
-        let result = ToolResult(callId: "tc-alias-1", result: "done")
+        let result = ToolResult(callId: "tc-alias-1", name: "testFn", result: "done", isError: false)
         #expect(result.callId == "tc-alias-1")
     }
 
