@@ -68,24 +68,55 @@ C++ library accessed through Gluecodium-generated Kotlin and Swift bindings.
 
 ## Dependency Wiring
 
-### Android
-The Gradle composite build in `settings.gradle.kts` substitutes Maven coordinates
-for `cortexkernel-core` with local project dependencies during development:
+### Android — AAR via `mavenLocal()`
+
+`cortexkernel-core` publishes three AARs under the Maven group
+`com.cortexswarm.cortexkernel`. Publish them to the local Maven cache once, then
+Gradle resolves them like any remote dependency:
+
+```bash
+cd cortexkernel-core/platforms/android
+./gradlew publishToMavenLocal
+```
+
+`settings.gradle.kts` lists `mavenLocal()` first in `dependencyResolutionManagement`
+so the locally published AARs take precedence over any remote coordinates:
 
 ```kotlin
-includeBuild("../../../cortexkernel-core/platforms/android") {
-    dependencySubstitution {
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelCore"))
-            .using(project(":CortexKernelCore"))
-        // ...
-    }
+repositories {
+    mavenLocal()   // resolves cortexkernel-core AARs
+    google()
+    mavenCentral()
 }
 ```
 
-### iOS
-`Package.swift` references the local `cortexkernel-core/platforms/ios` package
-(which wraps pre-built xcframeworks as binary targets). Uncomment the `.package(path:)`
-entry after running `make ios` in `cortexkernel-core`.
+The `:CortexKernel` module exposes all three artifacts to consumers via `api`:
+
+- `CortexKernelCore`
+- `CortexKernelMemory`
+- `CortexKernelAiLiteRtLm` (LiteRT-LM connector)
+
+### iOS — SPM binary package
+
+`Package.swift` references the `cortexkernel-core/platforms/ios` Swift package,
+which wraps pre-built xcframeworks as SPM binary targets:
+
+```swift
+.package(path: "../../../../cortexkernel-core/platforms/ios")
+```
+
+The `CortexKernel` target links all three Kit products:
+
+- `CortexKernelCoreKit`
+- `CortexKernelMemoryKit`
+- `CortexKernelAiLiteRtLmKit` (LiteRT-LM connector)
+
+Build the xcframeworks first, then SPM resolves them automatically on `swift build`
+or when Xcode resolves packages:
+
+```bash
+cd cortexkernel-core && make ios
+```
 
 ## Key Design Principles
 

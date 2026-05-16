@@ -83,27 +83,32 @@ cortexkernel/
 
 ### Android
 
+`cortexkernel` consumes `cortexkernel-core` as published **AARs** from the local
+Maven cache. Publish them once before opening the project:
+
 ```bash
-cd platforms/android
+# 1. Publish cortexkernel-core AARs to ~/.m2
+cd ../cortexkernel-core/platforms/android
+./gradlew publishToMavenLocal
+
+# 2. Build / run the demo app
+cd ../../cortexkernel/platforms/android
 ./gradlew :CortexKernel:assembleDebug
 ./gradlew :app:installDebug
 ```
 
-The Gradle composite build in `settings.gradle.kts` resolves
-`cortexkernel-core` modules from source automatically.
-
 ### iOS
 
+`cortexkernel` consumes `cortexkernel-core` as a local **SPM binary package**
+(xcframeworks). Build them once, then Xcode / SPM resolves them automatically:
+
 ```bash
-# 1. Build xcframeworks in cortexkernel-core (if not already done)
+# 1. Build xcframeworks
 cd ../cortexkernel-core && make ios
 
-# 2. Open the demo in Xcode
+# 2. Open the demo in Xcode — SPM resolves the local package automatically
 open platforms/ios/CortexKernelDemo.xcodeproj
 ```
-
-Uncomment the `.package(path:)` dependency in
-`platforms/ios/CortexKernel/Package.swift` to wire in the core xcframeworks.
 
 ---
 

@@ -14,6 +14,10 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // cortexkernel-core AARs are resolved from the local Maven cache.
+        // Publish them once before opening this project:
+        //   cd cortexkernel-core/platforms/android && ./gradlew publishToMavenLocal
+        mavenLocal()
         google()
         mavenCentral()
     }
@@ -22,19 +26,3 @@ dependencyResolutionManagement {
 rootProject.name = "CortexKernel"
 include(":app")
 include(":CortexKernel")
-
-// Wire cortexkernel-core AAR modules as composite builds so Gradle resolves
-// com.cortexswarm.cortexkernel:CortexKernel* coordinates from source instead
-// of a remote Maven repo during local development.
-// Prerequisites: cortexkernel-core native build must be complete (see
-// cortexkernel-core/README.md for the full NDK + LiteRT-LM + Gluecodium setup).
-includeBuild("../../../cortexkernel-core/platforms/android") {
-    dependencySubstitution {
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelCore"))
-            .using(project(":CortexKernelCore"))
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelMemory"))
-            .using(project(":CortexKernelMemory"))
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelAiLiteRtLm"))
-            .using(project(":CortexKernelAiLiteRtLm"))
-    }
-}
