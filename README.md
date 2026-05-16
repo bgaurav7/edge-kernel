@@ -78,35 +78,45 @@ cortexkernel/
 
 ### Prerequisites
 
-1. Complete the `cortexkernel-core` native build (NDK, LiteRT-LM, Gluecodium).
-   See [`cortexkernel-core/README.md`](../cortexkernel-core/README.md).
-
-### Android
-
-`cortexkernel` consumes `cortexkernel-core` as published **AARs** from the local
-Maven cache. Publish them once before opening the project:
+1. Clone **`cortexkernel-core`** as a sibling of this repo (or set `CORE_ROOT` to
+   its path). Native AARs, xcframeworks, and models live there.
+2. One-time setup in core (deps, platform, model). See
+   [`cortexkernel-core/README.md`](../cortexkernel-core/README.md).
 
 ```bash
-# 1. Publish cortexkernel-core AARs to ~/.m2
-cd ../cortexkernel-core/platforms/android
-./gradlew publishToMavenLocal
+# One-time (or when core/native bits change) — in cortexkernel-core/
+cd ../cortexkernel-core
+make platform a|i              # or: make platform  (both)
+make download-model gemma-4-e2b
+```
 
-# 2. Build / run the demo app
-cd ../../cortexkernel/platforms/android
-./gradlew :CortexKernel:assembleDebug
+From the **`cortexkernel`** repo root, **`make dev`** only builds and runs the demo
+(assumes core `platform` + model are already done):
+
+```bash
+make dev a              # Android demo: build, install, logcat
+make dev i              # iOS demo: Simulator/device, logs
+make dev a m=gemma-3-1b # model must already exist under core third_party/models/
+make                    # help
+```
+
+### Android (manual)
+
+`cortexkernel` consumes `cortexkernel-core` as published **AARs** from Maven
+Local (after `make platform a` in cortexkernel-core):
+
+```bash
+cd platforms/android
+./gradlew :app:assembleDebug
 ./gradlew :app:installDebug
 ```
 
-### iOS
+### iOS (manual)
 
-`cortexkernel` consumes `cortexkernel-core` as a local **SPM binary package**
-(xcframeworks). Build them once, then Xcode / SPM resolves them automatically:
+`cortexkernel` consumes `cortexkernel-core` xcframeworks via local SPM packages
+(after `make platform i` in cortexkernel-core):
 
 ```bash
-# 1. Build xcframeworks
-cd ../cortexkernel-core && make ios
-
-# 2. Open the demo in Xcode — SPM resolves the local package automatically
 open platforms/ios/CortexKernelDemo.xcodeproj
 ```
 

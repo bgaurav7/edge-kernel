@@ -1,0 +1,32 @@
+# Build
+build/
+
+# IDE / editors
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (tools / docs)
+__pycache__/
+*.py[cod]
+.Python
+.venv/
+venv/
+
+# Docs output (local Doxygen)
+html/
+latex/
+
+# External
+external/
+
+# Third party dependencies
+third_party/
+
+# Environment
+.env

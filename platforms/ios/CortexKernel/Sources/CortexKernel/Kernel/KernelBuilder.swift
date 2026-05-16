@@ -1,15 +1,27 @@
-import Foundation
-
 /// Fluent builder for ``CortexKernel``.
 ///
-/// Register plugins, services, and connectors here before calling ``build()``.
+/// Register connectors and services here before calling ``build()``.
 public final class KernelBuilder {
     private let pluginRegistry = PluginRegistry()
     private let serviceRegistry = ServiceRegistry()
 
     public init() {}
 
-    // TODO(MVP): addPlugin(_:), withService(_:), withChatCompletion(_:) DSL methods
+    @discardableResult
+    public func addConnector(_ connector: any ChatCompletionConnector, id: String = "") -> KernelBuilder {
+        serviceRegistry.register(
+            (any ChatCompletionConnector).self,
+            instance: connector,
+            id: id
+        )
+        return self
+    }
+
+    @discardableResult
+    public func addService<T>(_ type: T.Type = T.self, instance: T, id: String = "") -> KernelBuilder {
+        serviceRegistry.register(type, instance: instance, id: id)
+        return self
+    }
 
     public func build() -> CortexKernel {
         CortexKernel(plugins: pluginRegistry, services: serviceRegistry)

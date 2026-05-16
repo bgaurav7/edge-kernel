@@ -1,0 +1,89 @@
+# CortexKernel orchestration SDK — run from repo root.
+# Native AARs / xcframeworks / models: build in sibling cortexkernel-core (CORE_ROOT).
+SHELL := /bin/bash
+
+CORE_ROOT ?= $(abspath $(CURDIR)/../cortexkernel-core)
+ANDROID_DIR := platforms/android
+IOS_DEMO_PROJECT := platforms/ios/CortexKernelDemo.xcodeproj
+
+# Model selection — keep in sync with cortexkernel-core/Makefile
+MODEL_ID   ?= gemma-4-e2b
+m          ?=
+MODELS_ROOT ?= $(CORE_ROOT)/third_party/models
+
+_mf_gemma-4-e2b      := gemma-4-E2B-it.litertlm
+_mf_gemma-4-e4b      := gemma-4-E4B-it.litertlm
+_mf_gemma-3n-e2b     := gemma-3n-E2B-it.litertlm
+_mf_gemma-3n-e4b     := gemma-3n-E4B-it.litertlm
+_mf_gemma-3-1b       := Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm
+_mf_gemma-3-270m     := gemma3-270m-it-q8.litertlm
+_mf_functiongemma    := mobile-actions_q8_ekv1024.litertlm
+_mf_phi-4-mini       := Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm
+_mf_qwen3-0.6b       := Qwen3-0.6B.litertlm
+_mf_qwen2.5-1.5b     := Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm
+_mf_deepseek-r1-1.5b := DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm
+_mf_fastvlm-0.5b     := FastVLM-0.5B.litertlm
+MODEL_FILES ?= $(_mf_$(MODEL_ID))
+
+_EFF_MODEL_ID    := $(or $(m),$(MODEL_ID))
+_EFF_MODEL_FILES := $(_mf_$(_EFF_MODEL_ID))
+
+.PHONY: help
+help:
+	@echo "CortexKernel — run from repo root"
+	@echo ""
+	@echo "  make dev a            Android demo: build/install/logcat"
+	@echo "  make dev i            iOS demo: build Simulator/device + logs"
+	@echo ""
+	@echo "  Prereqs (in cortexkernel-core): make platform a|i, make download-model <id>"
+	@echo "  Default model: $(MODEL_ID); override: make dev a m=gemma-3-1b"
+	@echo "  CORE_ROOT=$(CORE_ROOT)"
+	@echo ""
+
+.PHONY: _check-core-root
+_check-core-root:
+	@test -d "$(CORE_ROOT)" || { \
+	  echo "cortexkernel-core not found at $(CORE_ROOT)."; \
+	  echo "Clone it as a sibling of this repo or set CORE_ROOT=/path/to/cortexkernel-core"; \
+	  exit 1; \
+	}
+
+.PHONY: dev a i
+a:
+	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
+	  printf '%s\n' "Use: make dev a" >&2; exit 1; fi
+
+i:
+	@if [ "$(MAKECMDGOALS)" = "i" ]; then \
+	  printf '%s\n' "Use: make dev i" >&2; exit 1; fi
+
+dev: _check-core-root
+	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
+	if [ -n "$$_a" ]; then \
+	  $(MAKE) _check-model-present; \
+	  CORE_ROOT="$(CORE_ROOT)" MODEL_ID=$(_EFF_MODEL_ID) MODEL_FILES=$(_EFF_MODEL_FILES) \
+	    MODELS_ROOT="$(MODELS_ROOT)" bash "$(CURDIR)/scripts/run-demo-android.sh"; \
+	elif [ -n "$$_i" ]; then \
+	  $(MAKE) _check-model-present; \
+	  CORE_ROOT="$(CORE_ROOT)" MODEL_ID=$(_EFF_MODEL_ID) MODEL_FILES=$(_EFF_MODEL_FILES) \
+	    MODELS_ROOT="$(MODELS_ROOT)" bash "$(CURDIR)/scripts/run-demo-ios.sh"; \
+	else \
+	  $(MAKE) help; \
+	  printf '%s\n' "Specify: make dev a  or  make dev i" >&2; \
+	  exit 1; \
+	fi
+
+.PHONY: _check-model-present
+_check-model-present:
+	@set -e; \
+	for model_file in $(_EFF_MODEL_FILES); do \
+	  model_path="$(MODELS_ROOT)/$(_EFF_MODEL_ID)/$$model_file"; \
+	  if [ ! -f "$$model_path" ]; then \
+	    echo "Model not found: $$model_path"; \
+	    echo "In cortexkernel-core: make download-model $(_EFF_MODEL_ID)"; \
+	    exit 1; \
+	  fi; \
+	done
+
+.DEFAULT_GOAL := help
