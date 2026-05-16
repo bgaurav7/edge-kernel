@@ -4,35 +4,36 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.ViewModelProvider
+import androidx.fragment.app.activityViewModels
+import com.cortexswarm.cortexkernel.demo.ChatViewModel
+import com.cortexswarm.cortexkernel.demo.R
 import com.cortexswarm.cortexkernel.demo.databinding.FragmentNotificationsBinding
+import com.cortexswarm.cortexkernel.history.AuthorRole
 
 class NotificationsFragment : Fragment() {
 
     private var _binding: FragmentNotificationsBinding? = null
-
-    // This property is only valid between onCreateView and
-    // onDestroyView.
     private val binding get() = _binding!!
+
+    private val chatViewModel: ChatViewModel by activityViewModels()
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View {
-        val notificationsViewModel =
-            ViewModelProvider(this).get(NotificationsViewModel::class.java)
-
         _binding = FragmentNotificationsBinding.inflate(inflater, container, false)
-        val root: View = binding.root
+        return binding.root
+    }
 
-        val textView: TextView = binding.textNotifications
-        notificationsViewModel.text.observe(viewLifecycleOwner) {
-            textView.text = it
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        binding.textModelId.text = getString(R.string.info_model_id, chatViewModel.modelId)
+        chatViewModel.messages.observe(viewLifecycleOwner) { messages ->
+            val turns = messages.count { it.role == AuthorRole.Assistant }
+            binding.textTurnCount.text = getString(R.string.info_turns, turns)
         }
-        return root
     }
 
     override fun onDestroyView() {

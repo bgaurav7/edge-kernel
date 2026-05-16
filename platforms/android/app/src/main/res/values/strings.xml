@@ -1,6 +1,29 @@
 <resources>
     <string name="app_name">CortexKernel</string>
-    <string name="title_home">Home</string>
-    <string name="title_dashboard">Dashboard</string>
-    <string name="title_notifications">Notifications</string>
+
+    <!-- Navigation tabs -->
+    <string name="title_home">Chat</string>
+    <string name="title_dashboard">Settings</string>
+    <string name="title_notifications">Info</string>
+
+    <!-- Chat -->
+    <string name="hint_message">Message…</string>
+    <string name="send">Send</string>
+    <string name="clear">Clear</string>
+
+    <!-- Settings -->
+    <string name="label_system_instructions">System Instructions</string>
+    <string name="desc_system_instructions">Define the assistant persona. Applied on the next new conversation.</string>
+    <string name="hint_system_instructions">e.g. You are a helpful assistant.</string>
+    <string name="apply_instructions">Apply &amp; Reset Chat</string>
+    <string name="instructions_applied">Applied. Chat history cleared.</string>
+
+    <!-- Info -->
+    <string name="label_model_info">Connector</string>
+    <string name="label_sdk_info">SDK</string>
+    <string name="info_connector_stub">Connector: StubConnector (demo)</string>
+    <string name="info_model_id">Model ID: %s</string>
+    <string name="info_turns">Turns: %d</string>
+    <string name="info_sdk_phase">Phase 2 — ChatCompletionAgent</string>
+    <string name="info_sdk_features">Kernel · ServiceRegistry · ChatHistory · Agent</string>
 </resources>

@@ -1,18 +1,19 @@
-import Foundation
-
 /// Conversational agent backed by an on-device chat-completion connector.
 ///
-/// Wraps ``CortexKernel`` to provide a stateful, turn-based conversation loop with
-/// optional automatic function calling via registered plugins.
+/// Maintains an internal ``ChatHistory`` across turns. System ``instructions`` are
+/// injected as the first message on the first invocation.
 ///
-/// - Parameters:
-///   - kernel: The kernel that supplies connector and plugin resolution.
-///   - name: Human-readable agent name (surfaced in multi-agent scenarios).
-///   - instructions: System prompt / persona instructions for this agent.
+/// ```swift
+/// let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
+/// let response = try agent.invoke("Hello")
+/// print(response.text)
+/// ```
 public final class ChatCompletionAgent {
     public let kernel: CortexKernel
     public let name: String
     public let instructions: String
+
+    private let history = ChatHistory()
 
     public init(
         kernel: CortexKernel,
@@ -24,6 +25,36 @@ public final class ChatCompletionAgent {
         self.instructions = instructions
     }
 
-    // TODO(MVP): invoke(history:settings:) -> AsyncThrowingStream<StreamingChatMessageContent, Error>
-    // TODO(MVP): auto function-calling loop with AutoFunctionCalling
+    /// Send `userMessage` to the model and return the assistant reply.
+    ///
+    /// On the first call, ``instructions`` (if non-empty) are inserted as a system
+    /// message before the user turn. All turns accumulate in the internal history,
+    /// enabling multi-turn conversations.
+    ///
+    /// - Parameters:
+    ///   - userMessage: Text from the user.
+    ///   - options: Per-call inference settings.
+    /// - Returns: ``AgentResponse`` containing the assistant's reply text.
+    /// - Throws: ``ServiceNotFoundError`` if no connector is registered,
+    ///           or any error thrown by the connector.
+    public func invoke(
+        _ userMessage: String,
+        options: AgentInvokeOptions = AgentInvokeOptions()
+    ) throws -> AgentResponse {
+        if history.messages.isEmpty && !instructions.isEmpty {
+            history.addSystemMessage(instructions)
+        }
+        history.addUserMessage(userMessage)
+
+        let connector = try kernel.getRequiredService((any ChatCompletionConnector).self)
+        let contents = try connector.runCompletion(
+            messages: history.messages,
+            settings: options.executionSettings
+        )
+
+        let text = contents.map(\.content).joined()
+        history.addAssistantMessage(text)
+
+        return AgentResponse(text: text, modelId: contents.first?.modelId)
+    }
 }
