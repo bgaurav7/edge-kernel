@@ -130,9 +130,8 @@ adding `textDelta` and `modelId` for UI convenience.
 |------|--------|----------------|
 | `AgentDiagnostics` | `CortexKernel` | Runtime diagnostics attached to `AgentResponse`. Aggregates `TokenUsage` (Core), `ModelInfo` (Core), `ExecutionTimings`, thinking content, and tool-call log. |
 | `TokenUsage` | `CortexKernelCore` | Prompt / completion / total tokens. Supports accumulation via `+` (defined in `CoreExtensions`). |
-| `ModelInfo` | `CortexKernelCore` | Model identifier, display name, and connector attributes. Replaces the deprecated `ModelMetadata`. |
+| `ModelInfo` | `CortexKernelCore` | Model identifier, display name, and connector attributes. |
 | `ExecutionTimings` | `CortexKernel` | Total wall-clock ms and iteration count for an invocation. |
-| `ModelMetadata` (deprecated) | `CortexKernel` | Legacy model descriptor. Use `ModelInfo` instead. |
 
 ---
 
@@ -163,11 +162,11 @@ agent.invoke("What's the weather in Mumbai?")
 ```
 agent.invokeStreaming("Tell me a story.")
   │
-  ├── [returns Flow<StreamingChunk> (Kotlin) or AsyncThrowingStream (Swift)]
+  ├── [returns Flow<StreamChunk> (Kotlin) or AsyncThrowingStream<AgentStreamingChunk, Error> (Swift)]
   │
   ├── connector.runCompletionStreaming(messages, settings)
-  │       emits StreamingChunk(textDelta=…, isFinal=false) × N
-  │       emits StreamingChunk(textDelta="", isFinal=true, modelId=…)
+  │       emits StreamChunk(text=…, isFinal=false) × N
+  │       emits StreamChunk(text="", isFinal=true, finishReason=…)
   │
   └── onCompletion: assembled text → history.addAssistantMessage(...)
 ```
@@ -236,5 +235,6 @@ cd cortexkernel-core && make ios
    (Kotlin) and `AsyncThrowingStream<AgentStreamingChunk, Error>` (Swift).
 5. **Plugin isolation** — plugins are invoked through a narrow
    `KernelFunction → FunctionResult` boundary; they never hold kernel references.
-6. **Backward compatibility** — deprecated aliases (e.g. `ModelMetadata`, `StreamingChunk`,
-   `AuthorRole`) are kept until a major version bump to avoid breaking connector implementations.
+6. **Clean canonical types** — deprecated compatibility stubs (`ModelMetadata`, `StreamingChunk`)
+   have been removed. All code uses Core-generated types directly. `AuthorRole` remains as a
+   convenience alias for `ChatRole` in `ChatHistory`.

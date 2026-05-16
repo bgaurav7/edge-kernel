@@ -20,3 +20,12 @@ typealias ToolDefinition = com.cortexswarm.com.cortexswarm.cortexkernel.core.Too
 typealias ToolParameter = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
 typealias ToolParameterType = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
 typealias ToolResult = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolResult
+
+// Advanced Core types — surfaced for future connector and constraint use.
+typealias ToolCallChunk = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCallChunk
+typealias ToolChoice = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoice
+typealias ToolChoiceMode = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode
+typealias ConstrainedDecoding = com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstrainedDecoding
+typealias ConstraintType = com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstraintType
+typealias ImageDetail = com.cortexswarm.com.cortexswarm.cortexkernel.core.ImageDetail
+typealias StreamingCapability = com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingCapability

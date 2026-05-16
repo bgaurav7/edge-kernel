@@ -16,6 +16,13 @@ public typealias ToolDefinition = CortexKernelCore.ToolDefinition
 public typealias ToolParameter = CortexKernelCore.ToolParameter
 public typealias ToolParameterType = CortexKernelCore.ToolParameterType
 public typealias ToolResult = CortexKernelCore.ToolResult
+public typealias ToolCallChunk = CortexKernelCore.ToolCallChunk
+public typealias ToolChoice = CortexKernelCore.ToolChoice
+public typealias ToolChoiceMode = CortexKernelCore.ToolChoiceMode
+public typealias ConstrainedDecoding = CortexKernelCore.ConstrainedDecoding
+public typealias ConstraintType = CortexKernelCore.ConstraintType
+public typealias ImageDetail = CortexKernelCore.ImageDetail
+public typealias StreamingCapability = CortexKernelCore.StreamingCapability
 
 /// CortexKernel-layer contract for chat-completion backends.
 ///
@@ -74,20 +81,4 @@ public protocol EmbeddingConnector: AnyObject, Sendable {
     func generateEmbedding(text: String) -> [Float]
     func generateEmbeddings(texts: [String]) -> [[Float]]
     func fetchModelInfo() -> ModelInfo
-}
-
-// MARK: - Backward-compatible deprecated types
-
-/// Legacy streaming chunk type retained for migration.
-@available(*, deprecated, renamed: "StreamChunk", message: "Use CortexKernelCore.StreamChunk directly.")
-public struct StreamingChunk: Sendable {
-    public let textDelta: String
-    public let isFinal: Bool
-    public let modelId: String?
-
-    public init(textDelta: String, isFinal: Bool = false, modelId: String? = nil) {
-        self.textDelta = textDelta
-        self.isFinal = isFinal
-        self.modelId = modelId
-    }
 }

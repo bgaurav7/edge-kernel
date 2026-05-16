@@ -2,6 +2,7 @@ package com.cortexswarm.cortexkernel.demo.data.repository
 
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
+import com.cortexswarm.cortexkernel.connectors.isFinal
 import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
 import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
 import com.cortexswarm.cortexkernel.demo.domain.models.ExecutionPreferences
@@ -166,14 +167,14 @@ class ChatRepositoryImpl(
                             if (streamingIdx in list.indices) {
                                 val updated = list.toMutableList()
                                 updated[streamingIdx] = updated[streamingIdx]
-                                    .copy(text = updated[streamingIdx].text + chunk.textDelta)
+                                    .copy(text = updated[streamingIdx].text + chunk.text)
                                 updated
                             } else {
                                 list
                             }
                         }
                     } else {
-                        finalModelId = chunk.modelId
+                        finalModelId = chunk.metadata["model_id"]
                     }
                 }
             }

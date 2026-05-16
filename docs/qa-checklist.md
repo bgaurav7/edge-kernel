@@ -91,7 +91,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 | Scenario | Android | iOS |
 |---|---|---|
-| `invokeStreaming` emits multiple `StreamingChunk`s with non-empty `textDelta` | ✅ | ✅ |
+| `invokeStreaming` emits multiple `StreamChunk`s with non-empty `textDelta` | ✅ | ✅ |
 | Final chunk has `isFinal == true` | ✅ | ✅ |
 | Partial text is assembled correctly (no dropped characters) | ✅ | ✅ |
 | Cancelling mid-stream does not crash the app | ✅ | ✅ |

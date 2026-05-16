@@ -81,8 +81,8 @@ class StubConnector : ChatCompletionConnector {
 
     override fun fetchModelInfo(): ModelInfo = ModelInfo(
         modelId = MODEL_ID,
-        displayName = MODEL_NAME,
         attributes = mapOf(
+            "display_name" to MODEL_NAME,
             "connector" to CONNECTOR_NAME,
             "family" to MODEL_FAMILY,
             "backend" to BACKEND,

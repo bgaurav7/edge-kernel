@@ -7,6 +7,33 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased] — Phase 1 Core Alignment Cleanup
+
+### Removed
+
+- **iOS `ModelMetadata.swift`** — empty stub file deleted; `ModelInfo` (Core) is the sole model descriptor.
+- **iOS `TokenUsage.swift`** — stub file deleted; `TokenUsage` is re-exported via `ChatCompletionConnector.swift` typealias.
+- **`StreamingChunk`** — deprecated type alias removed from Android `ChatRepositoryImplTest`; all code uses canonical `StreamChunk` (CortexKernelCore).
+
+### Added
+
+- **`CoreTypeAliases.kt` (Android)** — seven new Core type re-exports: `ToolCallChunk`, `ToolChoice`, `ToolChoiceMode`, `ConstrainedDecoding`, `ConstraintType`, `ImageDetail`, `StreamingCapability`.
+- **`ChatCompletionConnector.swift` (iOS)** — same seven Core type re-exports already present (confirmed in audit).
+- **`CoreTypeAliasParityTest.kt` (Android)** — compile-time alias parity verification tests.
+- **`CoreTypeAliasParityTests.swift` (iOS)** — compile-time alias parity verification tests.
+- **`EmbeddingConnectorTest.kt` (Android)** — smoke tests for `generateEmbedding`, `generateEmbeddings`, `fetchModelInfo`.
+- **`EmbeddingConnectorTests.swift` (iOS)** — smoke tests for `generateEmbedding`, `generateEmbeddings`, `fetchModelInfo`.
+
+### Fixed
+
+- **`ChatRepositoryImplTest.kt`** — replaced stale `StreamingChunk` import and usage with `StreamChunk`; removed the now-unnecessary `Flow<StreamingChunk>` override (default `runCompletionStreaming` bridges correctly).
+- **`docs/architecture.md`** — removed `ModelMetadata (deprecated)` diagnostics table row; fixed streaming data-flow diagram (`StreamChunk` not `StreamingChunk`); updated design principle 6.
+- **`docs/qa-checklist.md`** — Phase 6 streaming row now references `StreamChunk`.
+- **`docs/release-readiness.md`** — API surface table and asymmetries table updated (`StreamChunk`).
+- **`CHANGELOG.md`** — Phase 6 entry corrected from `StreamingChunk` to `StreamChunk`.
+
+---
+
 ## [0.1.0-api-review] — 2026-05-16
 
 > Public API Design Review remediation pass. All blocking and high-priority findings resolved.
@@ -123,7 +150,7 @@ demo application.
 
 #### Phase 6 — Streaming Responses
 - `agent.invokeStreaming(userMessage)` → `Flow<StreamingChunk>` (Android) / `AsyncThrowingStream<AgentStreamingChunk, Error>` (Swift)
-- `StreamingChunk` / `AgentStreamingChunk` — `textDelta`, `isFinal`, `modelId`
+- `StreamChunk` (connector-level) / `AgentStreamingChunk` (agent-level, iOS) — `textDelta`, `isFinal`, `modelId`
 - Default `runCompletionStreaming` bridge: any non-streaming connector works out of the box
 - Partial response committed to history on cancellation (no history corruption)
 - `ToolCallLogAccumulator` — thread-safe accumulator for tool-call records during streaming loops

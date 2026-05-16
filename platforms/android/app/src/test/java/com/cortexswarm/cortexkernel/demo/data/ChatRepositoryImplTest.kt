@@ -1,23 +1,21 @@
 package com.cortexswarm.cortexkernel.demo.data
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.ChatMessage
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.StreamingChunk
+import com.cortexswarm.cortexkernel.connectors.StreamChunk
 import com.cortexswarm.cortexkernel.connectors.ToolCall
 import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepositoryImpl
 import com.cortexswarm.cortexkernel.demo.domain.models.MessageRole
-import com.cortexswarm.cortexkernel.history.AuthorRole
-import com.cortexswarm.cortexkernel.history.ChatMessage
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.KernelParameterMetadata
 import com.cortexswarm.cortexkernel.plugins.Plugin
 import com.cortexswarm.cortexkernel.plugins.kernelFunction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,16 +44,9 @@ class ChatRepositoryImplTest {
             settings: ExecutionSettings,
         ): InferenceResult {
             callCount++
-            val last = messages.lastOrNull { it.role == com.cortexswarm.cortexkernel.history.AuthorRole.User }?.content ?: ""
-            return InferenceResult(text = "Echo: $last", modelId = "fast-v1")
+            return InferenceResult(text = "Echo response")
         }
-        override fun runCompletionStreaming(
-            messages: List<ChatMessage>,
-            settings: ExecutionSettings,
-        ): Flow<StreamingChunk> = flow {
-            emit(StreamingChunk(textDelta = "streaming"))
-            emit(StreamingChunk(textDelta = "", isFinal = true, modelId = "fast-v1"))
-        }
+        override fun fetchModelInfo(): ModelInfo = ModelInfo("fast-v1", attributes = emptyMap())
     }
 
     /**
@@ -218,6 +209,7 @@ class ChatRepositoryImplTest {
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
             ): InferenceResult = throw RuntimeException("Connector exploded")
+            override fun fetchModelInfo(): ModelInfo = ModelInfo("throwing-v1", attributes = emptyMap())
         }
         val repo = buildRepo(connectorOverride = throwingConnector)
 
@@ -236,6 +228,7 @@ class ChatRepositoryImplTest {
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
             ): InferenceResult = throw RuntimeException("boom")
+            override fun fetchModelInfo(): ModelInfo = ModelInfo("throwing-v1", attributes = emptyMap())
         }
         val repo = buildRepo(connectorOverride = throwingConnector)
 

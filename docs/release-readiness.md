@@ -43,7 +43,7 @@ aligned. `CHANGELOG.md` added.
 | `ChatCompletionAgent(kernel, name, instructions)` | ✅ | ✅ | ✅ |
 | `agent.invoke(userMessage, options, plugins)` | ✅ | ✅ | ✅ |
 | `agent.invoke(template, variables, options)` | ✅ | ✅ | ✅ |
-| `agent.invokeStreaming(userMessage, options, plugins)` | `Flow<StreamingChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` | ✅ (idiomatic per platform) |
+| `agent.invokeStreaming(userMessage, options, plugins)` | `Flow<StreamChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` | ✅ (idiomatic per platform) |
 | `agent.invokeStreaming(template, variables, options)` | ✅ | ✅ | ✅ |
 | `agent.lastToolCallLog` | ✅ | ✅ | ✅ |
 | `Plugin.builder` / `Plugin(name:)` | ✅ | ✅ | ✅ |
@@ -59,7 +59,7 @@ aligned. `CHANGELOG.md` added.
 
 | Item | Android | iOS | Notes |
 |---|---|---|---|
-| Streaming return type | `Flow<StreamingChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` | Idiomatic per platform; semantically identical |
+| Streaming return type | `Flow<StreamChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` | Idiomatic per platform; semantically identical |
 | Kotlin DSL `kernelFunction { }` builder | ✅ | Uses `KernelFunctionDefinition` directly | Swift idiom is more explicit; parity is conceptual |
 | `throws` on `invoke` | No (returns directly) | Yes (`throws`) | Swift error handling requires `throws` |
 
