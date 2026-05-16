@@ -1,14 +1,30 @@
 package com.cortexswarm.cortexkernel.demo.presentation.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,6 +43,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var draft by rememberSaveable(uiState.instructions) { mutableStateOf(uiState.instructions) }
+    var templateMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -36,43 +53,153 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
+            // ── System Instructions ──────────────────────────────────────
+            Text("System Instructions", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "System Instructions",
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = "Defines the assistant persona. Applying clears chat history.",
+                "Defines the assistant persona. Applying clears chat history.",
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false),
+                modifier = Modifier.fillMaxWidth(),
                 minLines = 5,
             )
             Button(
-                onClick = {
-                    viewModel.applyInstructions(draft)
-                },
+                onClick = { viewModel.applyInstructions(draft) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp),
-            ) {
-                Text("Apply & Reset Chat")
-            }
+            ) { Text("Apply & Reset Chat") }
             if (uiState.showAppliedConfirmation) {
                 Text(
-                    text = "Applied. Chat history cleared.",
+                    "Applied. Chat history cleared.",
                     modifier = Modifier.padding(top = 8.dp),
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
+
+            // ── Prompt Templates ─────────────────────────────────────────
+            Spacer(Modifier.height(24.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(16.dp))
+
+            Text("Prompt Templates", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Pick a template, fill in variables, and send a rendered prompt to chat.",
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+
+            // Template picker
+            ExposedDropdownMenuBox(
+                expanded = templateMenuExpanded,
+                onExpandedChange = { templateMenuExpanded = it },
+            ) {
+                OutlinedTextField(
+                    value = uiState.selectedTemplate?.name ?: "None",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Template") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(templateMenuExpanded) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                )
+                ExposedDropdownMenu(
+                    expanded = templateMenuExpanded,
+                    onDismissRequest = { templateMenuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("None") },
+                        onClick = {
+                            viewModel.selectTemplate(null)
+                            templateMenuExpanded = false
+                        },
+                    )
+                    uiState.templates.forEach { tmpl ->
+                        DropdownMenuItem(
+                            text = { Text(tmpl.name) },
+                            onClick = {
+                                viewModel.selectTemplate(tmpl)
+                                templateMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+
+            // Variable editor — shown when a template is selected
+            uiState.selectedTemplate?.let { template ->
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Variables",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+                template.variables.forEach { key ->
+                    OutlinedTextField(
+                        value = uiState.templateVariables[key] ?: "",
+                        onValueChange = { viewModel.setVariable(key, it) },
+                        label = { Text(key) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        singleLine = key != "text" && key != "code",
+                        minLines = if (key == "text" || key == "code") 3 else 1,
+                    )
+                }
+
+                // Rendered preview
+                if (uiState.renderedPreview.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Preview", style = MaterialTheme.typography.labelMedium)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                    ) {
+                        Text(
+                            uiState.renderedPreview,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(onClick = { viewModel.selectTemplate(null) }) {
+                        Text("Clear")
+                    }
+                    Button(
+                        onClick = { viewModel.sendTemplatePrompt() },
+                        modifier = Modifier.weight(1f),
+                        enabled = uiState.renderedPreview.isNotBlank(),
+                    ) { Text("Send as Prompt →") }
+                }
+                if (uiState.showTemplateSentConfirmation) {
+                    Text(
+                        "Prompt sent to chat.",
+                        modifier = Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

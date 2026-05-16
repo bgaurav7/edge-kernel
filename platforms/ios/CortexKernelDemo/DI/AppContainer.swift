@@ -29,6 +29,7 @@ final class AppContainer {
         )
         settingsViewModel = SettingsViewModel(
             updateInstructions: updateInstructions,
+            sendMessage: sendMessage,
             repository: repository
         )
         infoViewModel = InfoViewModel(

@@ -3,19 +3,34 @@ package com.cortexswarm.cortexkernel.templates
 /**
  * Lightweight prompt template supporting `{{variable}}` interpolation.
  *
- * Variables are supplied as a plain [Map] at render time; no sandboxed scripting
- * or external template engine is required for the MVP scope.
+ * Variables are supplied as a plain [Map] at render time. Missing keys are left
+ * as-is (`{{key}}`), so callers can chain partial renders or detect unfilled vars.
  *
+ * @param name     Human-readable label shown in template pickers.
  * @param template Raw template string, e.g. `"Translate {{input}} to {{language}}."`.
  */
-class KernelPromptTemplate(val template: String) {
+class KernelPromptTemplate(
+    val name: String = "Template",
+    val template: String,
+) {
+    private val variableRegex = Regex("""\{\{(\w+)\}\}""")
+
+    /** Distinct variable names declared in [template], in order of first appearance. */
+    val variables: List<String>
+        get() = variableRegex.findAll(template)
+            .map { it.groupValues[1] }
+            .distinct()
+            .toList()
 
     /**
      * Substitutes all `{{key}}` placeholders with values from [variables].
      * Missing keys are left as-is so callers can chain partial renders.
      */
     fun render(variables: Map<String, Any> = emptyMap()): String {
-        // TODO(MVP): implement {{variable}} substitution + function call syntax
-        return template
+        var result = template
+        variables.forEach { (key, value) ->
+            result = result.replace("{{$key}}", value.toString())
+        }
+        return result
     }
 }

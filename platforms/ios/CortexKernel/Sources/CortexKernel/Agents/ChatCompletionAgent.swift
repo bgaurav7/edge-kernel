@@ -57,4 +57,22 @@ public final class ChatCompletionAgent {
 
         return AgentResponse(text: text, modelId: contents.first?.modelId)
     }
+
+    /// Render `template` with `variables` and send the result as a user message.
+    ///
+    /// Convenience overload — equivalent to `invoke(template.render(variables), options: options)`.
+    ///
+    /// - Parameters:
+    ///   - template:  Prompt template to render.
+    ///   - variables: Values substituted into `{{key}}` placeholders.
+    ///   - options:   Per-call inference settings.
+    /// - Returns: ``AgentResponse`` containing the assistant's reply text.
+    /// - Throws: Any error thrown by the underlying `invoke(_:options:)`.
+    public func invoke(
+        template: KernelPromptTemplate,
+        variables: [String: Any] = [:],
+        options: AgentInvokeOptions = AgentInvokeOptions()
+    ) throws -> AgentResponse {
+        try invoke(template.render(variables), options: options)
+    }
 }

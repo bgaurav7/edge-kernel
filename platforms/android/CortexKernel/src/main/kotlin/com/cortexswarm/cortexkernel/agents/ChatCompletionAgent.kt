@@ -3,6 +3,7 @@ package com.cortexswarm.cortexkernel.agents
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
+import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 
 /**
  * Conversational agent backed by an on-device chat-completion connector.
@@ -56,4 +57,19 @@ class ChatCompletionAgent(
 
         return AgentResponse(text = text, modelId = contents.firstOrNull()?.modelId)
     }
+
+    /**
+     * Render [template] with [variables] and send the result as a user message.
+     *
+     * Convenience overload — equivalent to `invoke(template.render(variables), options)`.
+     *
+     * @param template  Prompt template to render.
+     * @param variables Values substituted into `{{key}}` placeholders.
+     * @param options   Per-call inference settings.
+     */
+    fun invoke(
+        template: KernelPromptTemplate,
+        variables: Map<String, Any> = emptyMap(),
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+    ): AgentResponse = invoke(template.render(variables), options)
 }

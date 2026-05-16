@@ -304,3 +304,147 @@ struct AgentPhase2Tests {
         #expect(response.text == "World")
     }
 }
+
+// MARK: - Phase 3 — KernelPromptTemplate
+
+@Suite("Phase 3 — KernelPromptTemplate")
+struct TemplatePhase3Tests {
+
+    // ── Construction ──────────────────────────────────────────────────────
+
+    @Test("template stores name and template string")
+    func storesNameAndTemplate() {
+        let t = KernelPromptTemplate(name: "My Template", template: "Hello {{name}}")
+        #expect(t.name == "My Template")
+        #expect(t.template == "Hello {{name}}")
+    }
+
+    @Test("default name is Template")
+    func defaultName() {
+        let t = KernelPromptTemplate(template: "Hello")
+        #expect(t.name == "Template")
+    }
+
+    // ── variables ─────────────────────────────────────────────────────────
+
+    @Test("variables extracts single placeholder")
+    func singleVariable() {
+        let t = KernelPromptTemplate(template: "Summarize: {{text}}")
+        #expect(t.variables == ["text"])
+    }
+
+    @Test("variables extracts multiple distinct placeholders in order")
+    func multipleVariables() {
+        let t = KernelPromptTemplate(template: "Translate {{text}} to {{language}}")
+        #expect(t.variables == ["text", "language"])
+    }
+
+    @Test("variables deduplicates repeated placeholder")
+    func deduplicates() {
+        let t = KernelPromptTemplate(template: "{{x}} and {{x}} again")
+        #expect(t.variables == ["x"])
+    }
+
+    @Test("variables returns empty array when no placeholders")
+    func noVariables() {
+        let t = KernelPromptTemplate(template: "No variables here.")
+        #expect(t.variables.isEmpty)
+    }
+
+    // ── render ────────────────────────────────────────────────────────────
+
+    @Test("render substitutes single variable")
+    func renderSingle() {
+        let t = KernelPromptTemplate(template: "Hello, {{name}}!")
+        #expect(t.render(["name": "Alice"]) == "Hello, Alice!")
+    }
+
+    @Test("render substitutes multiple variables")
+    func renderMultiple() {
+        let t = KernelPromptTemplate(template: "{{greeting}}, {{name}}!")
+        #expect(t.render(["greeting": "Hi", "name": "Bob"]) == "Hi, Bob!")
+    }
+
+    @Test("render leaves missing keys as-is")
+    func renderMissingKeys() {
+        let t = KernelPromptTemplate(template: "Hello, {{name}}! You are {{age}} years old.")
+        let result = t.render(["name": "Alice"])
+        #expect(result == "Hello, Alice! You are {{age}} years old.")
+    }
+
+    @Test("render with empty variables returns template unchanged")
+    func renderEmpty() {
+        let t = KernelPromptTemplate(template: "Value: {{x}}")
+        #expect(t.render() == "Value: {{x}}")
+    }
+
+    @Test("render with no placeholders returns template unchanged")
+    func renderNoPlaceholders() {
+        let t = KernelPromptTemplate(template: "Static prompt.")
+        #expect(t.render(["unused": "value"]) == "Static prompt.")
+    }
+
+    @Test("render converts non-string values to string")
+    func renderIntValue() {
+        let t = KernelPromptTemplate(template: "Count: {{n}}")
+        #expect(t.render(["n": 42]) == "Count: 42")
+    }
+
+    // ── ChatCompletionAgent.invoke(template:variables:) ───────────────────
+
+    private final class EchoConnector: ChatCompletionConnector {
+        var lastMessage = ""
+        func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> [ChatMessageContent] {
+            lastMessage = messages.last?.content ?? ""
+            return [ChatMessageContent(content: "echo: \(lastMessage)")]
+        }
+    }
+
+    @Test("agent invoke with template sends rendered prompt")
+    func agentInvokeRendered() throws {
+        let connector = EchoConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        let template = KernelPromptTemplate(name: "Summarize", template: "Summarize: {{text}}")
+        _ = try agent.invoke(template: template, variables: ["text": "hello world"])
+        #expect(connector.lastMessage == "Summarize: hello world")
+    }
+
+    @Test("agent invoke with template returns response from connector")
+    func agentInvokeResponse() throws {
+        let connector = EchoConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        let template = KernelPromptTemplate(template: "Ping {{x}}")
+        let response = try agent.invoke(template: template, variables: ["x": "!"])
+        #expect(response.text == "echo: Ping !")
+    }
+
+    @Test("agent invoke with template uses default empty variables")
+    func agentInvokeDefaultVars() throws {
+        let connector = EchoConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        let template = KernelPromptTemplate(template: "Hello {{name}}")
+        _ = try agent.invoke(template: template)
+        #expect(connector.lastMessage == "Hello {{name}}")
+    }
+
+    // ── Full Phase 3 flow ─────────────────────────────────────────────────
+
+    @Test("full Phase 3 flow — template to agent response")
+    func fullFlow() throws {
+        let connector = EchoConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
+        let template = KernelPromptTemplate(
+            name: "Summarize",
+            template: "Summarize the following text:\n\n{{text}}"
+        )
+        let response = try agent.invoke(
+            template: template,
+            variables: ["text": "CortexKernel is an on-device AI SDK."]
+        )
+        #expect(response.text.contains("CortexKernel"))
+    }
+}

@@ -35,6 +35,7 @@ class AppContainer {
     val settingsViewModel: SettingsViewModel by lazy {
         SettingsViewModel(
             updateInstructions = updateInstructions,
+            sendMessage = sendMessage,
             repository = chatRepository,
         )
     }
