@@ -1,5 +1,9 @@
 package com.cortexswarm.cortexkernel.kernel
 
+import com.cortexswarm.cortexkernel.plugins.FunctionResult
+import com.cortexswarm.cortexkernel.plugins.FunctionInvocationException
+import com.cortexswarm.cortexkernel.plugins.FunctionNotFoundException
+import com.cortexswarm.cortexkernel.plugins.PluginNotFoundException
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 
 /**
@@ -20,6 +24,35 @@ class CortexKernel internal constructor(
 
     inline fun <reified T : Any> getService(id: String = ""): T? =
         services.getOrNull(id)
+
+    /**
+     * Looks up and invokes `pluginName.functionName` with [arguments].
+     *
+     * @throws [PluginNotFoundException]  if no plugin with [pluginName] is registered.
+     * @throws [FunctionNotFoundException] if [functionName] is not found in the plugin.
+     * @throws [FunctionInvocationException] if the handler throws unexpectedly.
+     * @return [FunctionResult] from the handler (may be [FunctionResult.Error] for logical errors).
+     */
+    fun invokeFunction(
+        pluginName: String,
+        functionName: String,
+        arguments: Map<String, String> = emptyMap(),
+    ): FunctionResult {
+        val plugin = plugins.getPlugin(pluginName)
+            ?: throw PluginNotFoundException(pluginName)
+        val fn = plugin.functions[functionName]
+            ?: throw FunctionNotFoundException(pluginName, functionName)
+        return try {
+            fn.invoke(arguments)
+        } catch (e: FunctionInvocationException) {
+            throw e
+        } catch (e: Exception) {
+            throw FunctionInvocationException(
+                "Invocation of '$pluginName.$functionName' failed: ${e.message}",
+                cause = e,
+            )
+        }
+    }
 
     companion object {
         fun builder(): KernelBuilder = KernelBuilder()

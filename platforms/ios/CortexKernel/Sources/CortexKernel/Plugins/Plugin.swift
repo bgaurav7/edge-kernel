@@ -1,15 +1,39 @@
-import Foundation
-
-/// Marker protocol for CortexKernel plugin types.
+/// A named, self-contained collection of ``KernelFunctionDefinition``s.
 ///
-/// Conforming types expose ``KernelFunction``-tagged methods that are
-/// auto-discovered by ``PluginRegistry`` at registration time.
-public protocol KernelPlugin: AnyObject {
-    /// Short name used to identify this plugin and namespace its functions.
-    var pluginName: String { get }
-}
+/// Plugins are registered with ``KernelBuilder/addPlugin(_:)`` and invoked
+/// through ``CortexKernel/invokeFunction(_:_:arguments:)``.
+///
+/// ```swift
+/// let plugin = Plugin(name: "Weather", description: "Provides weather data")
+///     .addFunction(KernelFunctionDefinition(
+///         metadata: KernelFunctionMetadata(pluginName: "Weather", name: "getForecast",
+///                                          description: "Returns the weather forecast"),
+///         handler: { args in .success("Sunny in \(args["city"] ?? "?")") }
+///     ))
+/// ```
+public final class Plugin {
+    public let name: String
+    public let description: String
+    private(set) var functions: [String: KernelFunctionDefinition] = [:]
 
-public extension KernelPlugin {
-    /// Defaults to the bare class name, mirroring Semantic Kernel behaviour.
-    var pluginName: String { String(describing: type(of: self)) }
+    public init(name: String, description: String = "") {
+        self.name = name
+        self.description = description
+    }
+
+    /// Adds [fn] to this plugin, re-stamping its metadata with the plugin name.
+    @discardableResult
+    public func addFunction(_ fn: KernelFunctionDefinition) -> Plugin {
+        let stamped = KernelFunctionDefinition(
+            metadata: KernelFunctionMetadata(
+                pluginName: name,
+                name: fn.metadata.name,
+                description: fn.metadata.description,
+                parameters: fn.metadata.parameters
+            ),
+            handler: fn.invoke
+        )
+        functions[stamped.metadata.name] = stamped
+        return self
+    }
 }

@@ -22,6 +22,35 @@ public final class CortexKernel {
         services.getOrNil(type, id: id)
     }
 
+    /// Looks up and invokes `pluginName.functionName` with `arguments`.
+    ///
+    /// - Throws: ``PluginNotFoundError`` if no plugin with `pluginName` is registered.
+    /// - Throws: ``FunctionNotFoundError`` if `functionName` is absent in the plugin.
+    /// - Throws: ``FunctionInvocationError`` if the handler throws unexpectedly.
+    /// - Returns: ``FunctionResult`` from the handler (may be `.failure` for logical errors).
+    public func invokeFunction(
+        _ pluginName: String,
+        _ functionName: String,
+        arguments: [String: String] = [:]
+    ) throws -> FunctionResult {
+        guard let plugin = plugins.getPlugin(named: pluginName) else {
+            throw PluginNotFoundError(pluginName: pluginName)
+        }
+        guard let fn = plugin.functions[functionName] else {
+            throw FunctionNotFoundError(pluginName: pluginName, functionName: functionName)
+        }
+        do {
+            return try fn.invoke(arguments: arguments)
+        } catch let e as FunctionInvocationError {
+            throw e
+        } catch {
+            throw FunctionInvocationError(
+                message: "Invocation of '\(pluginName).\(functionName)' failed: \(error.localizedDescription)",
+                underlyingError: error
+            )
+        }
+    }
+
     public static func builder() -> KernelBuilder { KernelBuilder() }
 }
 

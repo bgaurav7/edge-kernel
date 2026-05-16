@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.kernel
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.plugins.Plugin
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 
 /**
@@ -24,6 +25,12 @@ class KernelBuilder {
 
     inline fun <reified T : Any> addService(instance: T, id: String = ""): KernelBuilder =
         addService(T::class.java, instance, id)
+
+    /** Registers [plugin] so its functions are callable via [CortexKernel.invokeFunction]. */
+    fun addPlugin(plugin: Plugin): KernelBuilder {
+        pluginRegistry.add(plugin)
+        return this
+    }
 
     fun build(): CortexKernel = CortexKernel(
         plugins = pluginRegistry,

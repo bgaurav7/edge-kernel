@@ -23,6 +23,13 @@ public final class KernelBuilder {
         return self
     }
 
+    /// Registers [plugin] so its functions are callable via ``CortexKernel/invokeFunction(_:_:arguments:)``.
+    @discardableResult
+    public func addPlugin(_ plugin: Plugin) -> KernelBuilder {
+        pluginRegistry.add(plugin)
+        return self
+    }
+
     public func build() -> CortexKernel {
         CortexKernel(plugins: pluginRegistry, services: serviceRegistry)
     }

@@ -1,15 +1,49 @@
 package com.cortexswarm.cortexkernel.plugins
 
 /**
- * Marks a class as a CortexKernel plugin.
+ * A named, self-contained collection of [KernelFunctionDefinition]s.
  *
- * The plugin name defaults to the simple class name when left blank.
- * All public methods annotated with [KernelFunction] are auto-registered
- * when the plugin is added to a [PluginRegistry].
+ * Plugins are registered with [com.cortexswarm.cortexkernel.kernel.KernelBuilder.addPlugin]
+ * and can be looked up or invoked through
+ * [com.cortexswarm.cortexkernel.kernel.CortexKernel.invokeFunction].
+ *
+ * Use [Plugin.builder] for ergonomic construction:
+ *
+ * ```kotlin
+ * val plugin = Plugin.builder("Weather", "Provides weather data")
+ *     .addFunction(kernelFunction("getForecast", "Returns weather forecast") { args ->
+ *         FunctionResult.Success("Sunny in ${args["city"]}")
+ *     })
+ *     .build()
+ * ```
  */
-@Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class KernelPlugin(
-    val name: String = "",
-    val description: String = "",
-)
+class Plugin private constructor(
+    val name: String,
+    val description: String,
+    val functions: Map<String, KernelFunctionDefinition>,
+) {
+    companion object {
+        fun builder(name: String, description: String = ""): Builder = Builder(name, description)
+    }
+
+    class Builder internal constructor(
+        private val name: String,
+        private val description: String,
+    ) {
+        private val functions = mutableMapOf<String, KernelFunctionDefinition>()
+
+        /**
+         * Adds [fn] to this plugin, attaching the plugin name to its metadata.
+         */
+        fun addFunction(fn: KernelFunctionDefinition): Builder {
+            val stamped = KernelFunctionDefinition(
+                metadata = fn.metadata.copy(pluginName = name),
+                handler = fn::invoke,
+            )
+            functions[stamped.metadata.name] = stamped
+            return this
+        }
+
+        fun build(): Plugin = Plugin(name, description, functions.toMap())
+    }
+}

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.cortexswarm.cortexkernel.demo.di.AppContainer
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.info.InfoViewModel
+import com.cortexswarm.cortexkernel.demo.presentation.plugins.PluginsViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.settings.SettingsViewModel
 
 class ChatViewModelFactory(
@@ -38,6 +39,18 @@ class InfoViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(InfoViewModel::class.java)) {
             return container.infoViewModel as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
+    }
+}
+
+class PluginsViewModelFactory(
+    private val container: AppContainer,
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(PluginsViewModel::class.java)) {
+            return container.pluginsViewModel as T
         }
         throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
     }

@@ -1,24 +1,52 @@
 package com.cortexswarm.cortexkernel.plugins
 
 /**
- * Marks a method as an invokable kernel function exposed to the LLM for tool calling.
+ * A named, invokable function registered inside a [Plugin].
  *
- * The function name defaults to the method name when left blank.
- * Parameter descriptions should be provided via [KernelFunctionParameter].
+ * Handlers receive a `Map<String, String>` of arguments (keyed by parameter name)
+ * and return a [FunctionResult]. Throwing inside a handler is caught by
+ * [com.cortexswarm.cortexkernel.kernel.CortexKernel.invokeFunction] and wrapped
+ * in a [FunctionInvocationException].
+ *
+ * Use the [kernelFunction] top-level builder for ergonomic construction:
+ *
+ * ```kotlin
+ * val fn = kernelFunction(
+ *     name = "echo",
+ *     description = "Returns input unchanged",
+ *     parameters = listOf(KernelParameterMetadata("text", "Text to echo")),
+ * ) { args ->
+ *     FunctionResult.Success(args["text"] ?: "")
+ * }
+ * ```
  */
-@Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class KernelFunction(
-    val name: String = "",
-    val description: String = "",
-)
+class KernelFunctionDefinition(
+    val metadata: KernelFunctionMetadata,
+    private val handler: (Map<String, String>) -> FunctionResult,
+) {
+    /** Executes the handler with the supplied [arguments]. */
+    fun invoke(arguments: Map<String, String> = emptyMap()): FunctionResult = handler(arguments)
+}
 
 /**
- * Provides LLM-facing metadata for a single parameter of a [KernelFunction].
+ * Builder DSL for [KernelFunctionDefinition].
+ *
+ * @param name        Unique name within the plugin.
+ * @param description Sent to the LLM as the tool description.
+ * @param parameters  Ordered parameter descriptors.
+ * @param handler     Invoked with argument values; must return [FunctionResult].
  */
-@Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.RUNTIME)
-annotation class KernelFunctionParameter(
-    val description: String = "",
-    val required: Boolean = true,
+fun kernelFunction(
+    name: String,
+    description: String = "",
+    parameters: List<KernelParameterMetadata> = emptyList(),
+    handler: (Map<String, String>) -> FunctionResult,
+): KernelFunctionDefinition = KernelFunctionDefinition(
+    metadata = KernelFunctionMetadata(
+        pluginName = "",
+        name = name,
+        description = description,
+        parameters = parameters,
+    ),
+    handler = handler,
 )

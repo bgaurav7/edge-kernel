@@ -14,9 +14,13 @@ final class AppContainer {
     let chatViewModel: ChatViewModel
     let settingsViewModel: SettingsViewModel
     let infoViewModel: InfoViewModel
+    let pluginsViewModel: PluginsViewModel
 
     init() {
-        kernel = CortexKernel.builder().addConnector(connector).build()
+        kernel = CortexKernel.builder()
+            .addConnector(connector)
+            .addPlugin(EchoPlugin.plugin)
+            .build()
         repository = DefaultChatRepository(kernel: kernel, connector: connector)
         sendMessage = SendMessageUseCase(repository: repository)
         clearChat = ClearChatUseCase(repository: repository)
@@ -36,5 +40,6 @@ final class AppContainer {
             fetchModelInfo: fetchModelInfo,
             repository: repository
         )
+        pluginsViewModel = PluginsViewModel(kernel: kernel)
     }
 }

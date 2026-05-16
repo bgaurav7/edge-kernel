@@ -1,11 +1,40 @@
-import Foundation
-
-/// Metadata describing a single kernel function exposed to the LLM for tool calling.
+/// A named, invokable function registered inside a ``Plugin``.
 ///
-/// On iOS, Swift reflection cannot read custom annotations at runtime, so function
-/// metadata is registered explicitly via ``PluginRegistry/add(_:functions:)``.
-public struct KernelFunctionMetadata {
-    /// Fully-qualified name in the form `pluginName.functionName`.
+/// Handlers receive a `[String: String]` of arguments (keyed by parameter name)
+/// and return a ``FunctionResult``. Handlers may throw; exceptions are caught by
+/// ``CortexKernel/invokeFunction(_:_:arguments:)`` and wrapped in
+/// ``FunctionInvocationError``.
+///
+/// ```swift
+/// let fn = KernelFunctionDefinition(
+///     metadata: KernelFunctionMetadata(pluginName: "Echo", name: "echo",
+///                                      description: "Returns input unchanged"),
+///     handler: { args in .success(args["text"] ?? "") }
+/// )
+/// ```
+public final class KernelFunctionDefinition: @unchecked Sendable {
+    public let metadata: KernelFunctionMetadata
+    private let handler: ([String: String]) throws -> FunctionResult
+
+    public init(
+        metadata: KernelFunctionMetadata,
+        handler: @escaping ([String: String]) throws -> FunctionResult
+    ) {
+        self.metadata = metadata
+        self.handler = handler
+    }
+
+    /// Executes the handler with [arguments].
+    public func invoke(arguments: [String: String] = [:]) throws -> FunctionResult {
+        try handler(arguments)
+    }
+}
+
+// MARK: - Metadata types
+
+/// Describes a single callable function exposed by a ``Plugin``.
+public struct KernelFunctionMetadata: Sendable {
+    /// Fully-qualified identifier: `pluginName.functionName`.
     public let fullyQualifiedName: String
     public let pluginName: String
     public let name: String
@@ -15,7 +44,7 @@ public struct KernelFunctionMetadata {
     public init(
         pluginName: String,
         name: String,
-        description: String,
+        description: String = "",
         parameters: [KernelParameterMetadata] = []
     ) {
         self.pluginName = pluginName
@@ -26,13 +55,13 @@ public struct KernelFunctionMetadata {
     }
 }
 
-/// Metadata for a single parameter of a kernel function.
-public struct KernelParameterMetadata {
+/// Describes a single parameter of a kernel function.
+public struct KernelParameterMetadata: Sendable {
     public let name: String
     public let description: String
     public let isRequired: Bool
 
-    public init(name: String, description: String, isRequired: Bool = true) {
+    public init(name: String, description: String = "", isRequired: Bool = true) {
         self.name = name
         self.description = description
         self.isRequired = isRequired
