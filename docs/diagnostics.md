@@ -51,9 +51,6 @@ across turns or tool iterations.
 | `displayName` | `String?` | Human-readable model name |
 | `attributes` | `Map<String, String>` / `[String: String]` | Connector-specific metadata (e.g. `connector`, `family`, `backend`, `context_length`) |
 
-> **Migration note:** `ModelMetadata` is deprecated and will be removed in a future release.
-> Use `ModelInfo` and `attributes["connector"]` instead of `ModelMetadata.connectorType`.
-
 ---
 
 ## Basic usage — Android

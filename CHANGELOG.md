@@ -13,6 +13,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **iOS `ModelMetadata.swift`** — empty stub file deleted; `ModelInfo` (Core) is the sole model descriptor.
 - **iOS `TokenUsage.swift`** — stub file deleted; `TokenUsage` is re-exported via `ChatCompletionConnector.swift` typealias.
+- **iOS `InferenceTypes.swift`** — empty migration stub deleted; Core types are re-exported via `ChatCompletionConnector.swift`.
+- **iOS deprecated typealiases** — `StreamingChunk` and `ModelMetadata` removed; use `StreamChunk` and `ModelInfo`.
 - **`StreamingChunk`** — deprecated type alias removed from Android `ChatRepositoryImplTest`; all code uses canonical `StreamChunk` (CortexKernelCore).
 
 ### Added
@@ -30,7 +32,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`docs/architecture.md`** — removed `ModelMetadata (deprecated)` diagnostics table row; fixed streaming data-flow diagram (`StreamChunk` not `StreamingChunk`); updated design principle 6.
 - **`docs/qa-checklist.md`** — Phase 6 streaming row now references `StreamChunk`.
 - **`docs/release-readiness.md`** — API surface table and asymmetries table updated (`StreamChunk`).
-- **`CHANGELOG.md`** — Phase 6 entry corrected from `StreamingChunk` to `StreamChunk`.
+- **`docs/diagnostics.md`** — removed obsolete `ModelMetadata` migration note.
+- **`docs/streaming.md`** — removed legacy `StreamingChunk` API reference.
+- **`StreamingTests.swift`** — renamed `StreamingChunkOrderTests` to `StreamChunkOrderTests`.
 
 ---
 

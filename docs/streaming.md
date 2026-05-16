@@ -23,7 +23,7 @@ SDK extension properties added by `CoreExtensions`:
 | Extension | Description |
 |---|---|
 | `isFinal` | `true` when `finishReason != null`. |
-| `textDelta` | Alias for `text` — matches legacy `StreamingChunk.textDelta` API. |
+| `textDelta` | Convenience alias for `text` on streaming chunks. |
 
 ## AgentStreamingChunk (iOS agent layer)
 

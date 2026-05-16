@@ -92,6 +92,8 @@ Both platforms now carry `@Deprecated` / `@available(*, deprecated)` annotations
 | `StreamingTest` | Chunk order, final chunk, history commit | ✅ |
 | `DiagnosticsTest` | `TokenUsage`, `AgentDiagnostics`, timings, tool-loop diagnostics | ✅ |
 | `EdgeCaseTest` | Empty/whitespace prompts, connector errors, empty stream, empty tool result, sequential calls, disabled plugins | ✅ (expanded) |
+| `CoreTypeAliasParityTest` | Core typealias resolution and construction (foundational + advanced types) | ✅ (Phase 1) |
+| `EmbeddingConnectorTest` | `generateEmbedding`, `generateEmbeddings`, `fetchModelInfo` smoke tests | ✅ (Phase 1) |
 | `ChatRepositoryImplTest` | Blocking/streaming send, stop generation, diagnostics, error propagation, clear, plugin toggle | ✅ (new) |
 
 ### iOS unit tests
@@ -103,6 +105,8 @@ Both platforms now carry `@Deprecated` / `@available(*, deprecated)` annotations
 | `AutoFunctionCallingTests` | Single/multi-step tool loop, iteration limit, unknown fn; **streaming single-call + cancellation** | ✅ (expanded) |
 | `StreamingTests` | Chunk ordering, assembly, default fallback, cancellation | ✅ |
 | `EdgeCaseTests` | `maxToolIterations=0`, empty/whitespace prompts, connector errors, empty stream, empty tool result, sequential calls | ✅ (expanded) |
+| `CoreTypeAliasParityTests` | Core typealias resolution and construction (foundational + advanced types) | ✅ (Phase 1) |
+| `EmbeddingConnectorTests` | `generateEmbedding`, `generateEmbeddings`, `fetchModelInfo` smoke tests | ✅ (Phase 1) |
 | `ChatRepositoryTests` | Invoke, multi-turn, reset, tool log, streaming, stop generation, error handling, diagnostics | ✅ (new) |
 
 ### Phase 8 fixes applied to iOS tests

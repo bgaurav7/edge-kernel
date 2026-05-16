@@ -88,7 +88,7 @@ struct StreamingFallbackTests {
 // MARK: - Ordered chunks + assembly
 
 @Suite("Chunk ordering and assembly")
-struct StreamingChunkOrderTests {
+struct StreamChunkOrderTests {
 
     @Test("invokeStreaming emits ordered chunks")
     func orderedChunks() async throws {
