@@ -205,6 +205,41 @@ struct PluginTests {
         }
     }
 
+    // MARK: - Convenience DSL
+
+    @Test("Plugin.builder factory creates plugin with correct name")
+    func builderFactoryName() {
+        let plugin = Plugin.builder("Calc", "Simple arithmetic")
+        #expect(plugin.name == "Calc")
+        #expect(plugin.description == "Simple arithmetic")
+    }
+
+    @Test("kernelFunction DSL creates invokable definition")
+    func kernelFunctionDSL() throws {
+        let fn = kernelFunction(
+            name: "greet",
+            description: "Says hello",
+            parameters: [KernelParameterMetadata(name: "name", description: "Target")]
+        ) { args in .success("Hello, \(args["name"] ?? "World")!") }
+
+        let result = try fn.invoke(arguments: ["name": "Alice"])
+        #expect(result.value == "Hello, Alice!")
+    }
+
+    @Test("Plugin.builder with kernelFunction DSL end-to-end")
+    func builderWithDSL() throws {
+        let plugin = Plugin.builder("Greeter", "Greeting plugin")
+            .addFunction(kernelFunction(
+                name: "greet",
+                description: "Greets a person",
+                parameters: [KernelParameterMetadata(name: "name", description: "Name")]
+            ) { args in .success("Hi \(args["name"] ?? "?")") })
+
+        let kernel = CortexKernel.builder().addPlugin(plugin).build()
+        let result = try kernel.invokeFunction("Greeter", "greet", arguments: ["name": "Bob"])
+        #expect(result.value == "Hi Bob")
+    }
+
     @Test("register plugin and invoke function")
     func registerPluginAndInvoke() throws {
         let plugin = Plugin(name: "Calc", description: "Simple arithmetic")

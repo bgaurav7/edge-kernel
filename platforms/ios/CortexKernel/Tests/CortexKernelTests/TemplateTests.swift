@@ -33,6 +33,19 @@ struct TemplateTests {
         #expect(t.name == "Template")
     }
 
+    @Test("from factory creates template with default name")
+    func fromFactory() {
+        let t = KernelPromptTemplate.from("Hello {{name}}")
+        #expect(t.template == "Hello {{name}}")
+        #expect(t.name == "Template")
+    }
+
+    @Test("from factory renders correctly")
+    func fromFactoryRenders() {
+        let t = KernelPromptTemplate.from("Greet {{name}}")
+        #expect(t.render(["name": "Alice"]) == "Greet Alice")
+    }
+
     @Test("variables extracts single placeholder")
     func singleVariable() {
         let t = KernelPromptTemplate(template: "Summarize: {{text}}")

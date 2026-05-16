@@ -6,6 +6,11 @@ package com.cortexswarm.cortexkernel.templates
  * Variables are supplied as a plain [Map] at render time. Missing keys are left
  * as-is (`{{key}}`), so callers can chain partial renders or detect unfilled vars.
  *
+ * Prefer the shorthand factory for anonymous templates:
+ * ```kotlin
+ * val template = KernelPromptTemplate.from("Translate {{input}} to {{language}}.")
+ * ```
+ *
  * @param name     Human-readable label shown in template pickers.
  * @param template Raw template string, e.g. `"Translate {{input}} to {{language}}."`.
  */
@@ -32,5 +37,18 @@ class KernelPromptTemplate(
             result = result.replace("{{$key}}", value.toString())
         }
         return result
+    }
+
+    companion object {
+        /**
+         * Creates a [KernelPromptTemplate] from a raw template string with an auto-generated name.
+         *
+         * Equivalent to `KernelPromptTemplate(template = templateString)` but reads more naturally
+         * in code that doesn't need a named template:
+         * ```kotlin
+         * val t = KernelPromptTemplate.from("Hello {{name}}, you are {{age}} years old.")
+         * ```
+         */
+        fun from(template: String): KernelPromptTemplate = KernelPromptTemplate(template = template)
     }
 }

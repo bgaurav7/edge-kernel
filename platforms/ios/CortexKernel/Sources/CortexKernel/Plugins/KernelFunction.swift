@@ -67,3 +67,41 @@ public struct KernelParameterMetadata: Sendable {
         self.isRequired = isRequired
     }
 }
+
+// MARK: - Convenience DSL
+
+/// Creates a ``KernelFunctionDefinition`` without manually constructing ``KernelFunctionMetadata``.
+///
+/// Mirrors the Kotlin `kernelFunction(name:description:parameters:handler:)` DSL so that
+/// plugin definitions read identically on both platforms. The `pluginName` is stamped
+/// automatically when the function is added to a ``Plugin`` via
+/// ``Plugin/addFunction(_:)``.
+///
+/// ```swift
+/// let fn = kernelFunction(
+///     name: "getForecast",
+///     description: "Returns the current weather for a city",
+///     parameters: [KernelParameterMetadata(name: "city", description: "City name")]
+/// ) { args in
+///     .success("Sunny, 28°C in \(args["city"] ?? "?")")
+/// }
+///
+/// let plugin = Plugin.builder("Weather", "Provides weather data")
+///     .addFunction(fn)
+/// ```
+public func kernelFunction(
+    name: String,
+    description: String = "",
+    parameters: [KernelParameterMetadata] = [],
+    handler: @escaping ([String: String]) throws -> FunctionResult
+) -> KernelFunctionDefinition {
+    KernelFunctionDefinition(
+        metadata: KernelFunctionMetadata(
+            pluginName: "",
+            name: name,
+            description: description,
+            parameters: parameters
+        ),
+        handler: handler
+    )
+}

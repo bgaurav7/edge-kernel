@@ -125,6 +125,9 @@ print(response.text)   // → "Echo: What is the capital of France?"
 // Multi-turn — history is maintained automatically
 let r2 = try agent.invoke("And what language do they speak there?")
 print(r2.text)
+
+// Reset conversation history to start a fresh session
+agent.reset()
 ```
 
 ---

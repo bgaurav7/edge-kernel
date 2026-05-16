@@ -59,6 +59,15 @@ class ChatCompletionAgent(
      * automatically. The returned [AgentResponse.toolCallLog] lists every function
      * that was invoked.
      *
+     * **Threading:** This method performs on-device inference synchronously and will block
+     * the calling thread until the model returns a response. Always call it on a background
+     * dispatcher — never on the main / UI thread:
+     * ```kotlin
+     * viewModelScope.launch(Dispatchers.IO) {
+     *     val response = agent.invoke("Hello")
+     * }
+     * ```
+     *
      * @param userMessage Text from the user.
      * @param options     Per-call inference and tool-calling settings.
      * @return [AgentResponse] containing the final assistant reply and tool-call audit log.
@@ -197,6 +206,24 @@ class ChatCompletionAgent(
         variables: Map<String, Any> = emptyMap(),
         options: AgentInvokeOptions = AgentInvokeOptions(),
     ): AgentResponse = invoke(template.render(variables), options)
+
+    /**
+     * Resets the agent's conversation history.
+     *
+     * Clears all accumulated [ChatHistory] messages, including previously injected system
+     * instructions. The [instructions] property is retained and will be re-injected as a
+     * system message on the next [invoke] or [invokeStreaming] call.
+     *
+     * Safe to call repeatedly or on an already-empty history.
+     *
+     * ```kotlin
+     * agent.reset()   // start a fresh conversation
+     * ```
+     */
+    fun reset() {
+        history.clear()
+        lastToolCallLog = emptyList()
+    }
 
     // ── Private helpers ───────────────────────────────────────────────────
 

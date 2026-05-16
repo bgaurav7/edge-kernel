@@ -108,14 +108,17 @@ val agent = ChatCompletionAgent(
     instructions = "You are a helpful assistant.",
 )
 
-// 4. Chat
-val response = agent.invoke("What's the weather in Mumbai?")
+// 4. Chat  ⚠️ invoke() is synchronous — call on a background dispatcher
+val response = withContext(Dispatchers.IO) { agent.invoke("What's the weather in Mumbai?") }
 println(response.text)
 
 // 5. Inspect tool calls
 response.toolCallLog.forEach { record ->
     println("Called: ${record.call.name}(${record.call.arguments}) → ${record.result}")
 }
+
+// 6. Reset conversation history when starting a new session
+agent.reset()
 ```
 
 ### iOS (Swift)
@@ -153,6 +156,9 @@ print(response.text)
 for record in response.toolCallLog {
     print("Called: \(record.call.name)(\(record.call.arguments)) → \(record.result)")
 }
+
+// 6. Reset conversation history when starting a new session
+agent.reset()
 ```
 
 > See [`docs/quickstart-android.md`](docs/quickstart-android.md) and [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for full end-to-end guides.
@@ -283,6 +289,16 @@ Task {
     }
 }
 ```
+
+### Cross-Platform Streaming Type Parity
+
+| Concept | Android | iOS |
+|---|---|---|
+| Streaming chunk emitted by connector | `StreamingChunk` | `StreamingChunk` |
+| Streaming chunk emitted by agent | `StreamingChunk` | `AgentStreamingChunk` |
+| Stream container | `Flow<StreamingChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` |
+
+Both chunk types expose the same fields: `textDelta`, `isFinal`, and `modelId`.
 
 > See [`docs/streaming.md`](docs/streaming.md) for UI integration patterns and stop-generation support.
 

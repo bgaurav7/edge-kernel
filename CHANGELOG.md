@@ -7,6 +7,60 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.1.0-api-review] — 2026-05-16
+
+> Public API Design Review remediation pass. All blocking and high-priority findings resolved.
+> API status: **Approved**.
+
+### Fixed
+
+- **Documentation:** All `FunctionResult.Failure` references in `docs/plugins.md` replaced with
+  the correct `FunctionResult.Error` (Kotlin) / `.failure` (Swift).
+- **Documentation:** `docs/plugins.md` concepts table now documents platform-specific names for
+  `FunctionResult` variants side by side.
+
+### Added
+
+#### API Ergonomics
+
+- **`ChatCompletionAgent.reset()`** (Android + iOS) — clears internal `ChatHistory` while
+  preserving `instructions`. Safe to call repeatedly. Resolves the missing first-class
+  conversation-reset API.
+- **`FunctionResult.success(value)` / `FunctionResult.failure(message, cause?)`** (Android) —
+  companion factory methods that mirror Swift's `.success` / `.failure` enum cases, enabling
+  consistent cross-platform terminology in documentation and code reviews.
+- **`KernelPromptTemplate.from(template)`** (Android + iOS) — shorthand factory for creating
+  templates without a name. Resolves the confusing positional constructor ergonomics.
+- **`Plugin.builder(name, description)`** (iOS) — static factory matching the Kotlin
+  `Plugin.builder(…)` DSL for parity, reducing context-switching when reading cross-platform docs.
+- **`kernelFunction(name:description:parameters:handler:)`** (iOS) — free function DSL matching
+  the Kotlin `kernelFunction(…)` helper. Eliminates the need to construct
+  `KernelFunctionMetadata` separately for common cases.
+- **`ChatHistory.clear()`** (Android + iOS) — internal method powering `agent.reset()`.
+
+#### Documentation
+
+- **`ChatCompletionAgent.invoke()` threading guidance** added to KDoc (Android) and inline
+  documentation: explicitly states the call is synchronous and must be dispatched to a background
+  thread; includes `Dispatchers.IO` example.
+- **Cross-platform streaming type parity table** added to `README.md` and `docs/architecture.md`:
+  maps `StreamingChunk` (connector-level) vs `AgentStreamingChunk` (agent-level, iOS-only wrapper).
+- **`agent.reset()` usage** added to README Quick Start (both platforms),
+  `docs/quickstart-android.md`, and `docs/quickstart-ios.md`.
+- **iOS plugin authoring DX** section in `docs/quickstart-ios.md` updated with `Plugin.builder`
+  and `kernelFunction` DSL examples.
+
+#### Tests
+
+- Android: `reset()` behaviour (clears history, preserves instructions, safe on empty, clears tool log)
+- Android: `KernelPromptTemplate.from()` construction and rendering
+- Android: `FunctionResult.success()` / `.failure()` factory helpers
+- iOS: `reset()` behaviour (same scenarios as Android)
+- iOS: `KernelPromptTemplate.from()` construction and rendering
+- iOS: `Plugin.builder()` factory, `kernelFunction()` DSL, and combined end-to-end test
+
+---
+
 ## [0.1.0] — 2026-05-16
 
 ### Overview

@@ -67,7 +67,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 | `kernel.invokeFunction(pluginName, fnName, args)` returns `FunctionResult.Success` | ✅ | ✅ |
 | `kernel.invokeFunction` throws `PluginNotFoundException` for unknown plugin | ✅ | ✅ |
 | `kernel.invokeFunction` throws `FunctionNotFoundException` for unknown function | ✅ | ✅ |
-| `FunctionResult.Failure` is returned correctly by a handler | ✅ | ✅ |
+| `FunctionResult.Error` / `.failure` is returned correctly by a handler | ✅ | ✅ |
 | `PluginRegistry.allFunctions` lists all registered functions | ✅ | ✅ |
 | `PluginRegistry.isEmpty` is `true` when no plugins registered | ✅ | ✅ |
 
@@ -83,7 +83,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 | `maxToolIterations = 1` stops after one iteration | ✅ | ✅ |
 | `maxToolIterations` default (10) allows full loop to complete | ✅ | ✅ |
 | Agent returns a text response (not a tool call) as `AgentResponse.text` | ✅ | ✅ |
-| Tool call with missing parameter returns `FunctionResult.Failure` gracefully | ✅ | ✅ |
+| Tool call with missing parameter returns `FunctionResult.Error` / `.failure` gracefully | ✅ | ✅ |
 
 ---
 

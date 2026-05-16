@@ -156,6 +156,54 @@ class AgentTest {
         assertEquals(0.5, connector.lastSettings?.temperature)
     }
 
+    // ── reset() ───────────────────────────────────────────────────────────
+
+    @Test
+    fun `reset clears conversation history`() {
+        val connector = RecordingConnector("reply")
+        val agent = ChatCompletionAgent(kernel = kernel(connector), instructions = "Be terse.")
+
+        agent.invoke("Turn 1")
+        agent.reset()
+        agent.invoke("After reset")
+
+        // After reset: first call should contain only system + user (not previous history)
+        val callAfterReset = connector.calls[1]
+        assertEquals(2, callAfterReset.size)
+        assertEquals(AuthorRole.System, callAfterReset[0].role)
+        assertEquals(AuthorRole.User, callAfterReset[1].role)
+        assertEquals("After reset", callAfterReset[1].content)
+    }
+
+    @Test
+    fun `reset preserves instructions for next conversation`() {
+        val connector = RecordingConnector()
+        val agent = ChatCompletionAgent(kernel = kernel(connector), instructions = "Be helpful.")
+
+        agent.invoke("Hello")
+        agent.reset()
+        agent.invoke("Hi again")
+
+        val afterReset = connector.calls[1]
+        assertEquals(AuthorRole.System, afterReset[0].role)
+        assertEquals("Be helpful.", afterReset[0].content)
+    }
+
+    @Test
+    fun `reset on empty history is safe`() {
+        val agent = ChatCompletionAgent(kernel = kernel(RecordingConnector()))
+        agent.reset()   // should not throw
+        agent.reset()
+    }
+
+    @Test
+    fun `reset clears lastToolCallLog`() {
+        val agent = ChatCompletionAgent(kernel = kernel(RecordingConnector()))
+        agent.invoke("hello")
+        agent.reset()
+        assertEquals(emptyList<Any>(), agent.lastToolCallLog)
+    }
+
     // ── Integration ───────────────────────────────────────────────────────
 
     @Test

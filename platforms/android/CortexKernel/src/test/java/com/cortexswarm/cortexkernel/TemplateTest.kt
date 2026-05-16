@@ -46,6 +46,19 @@ class TemplateTest {
         assertEquals("Template", t.name)
     }
 
+    @Test
+    fun `from factory creates template with default name`() {
+        val t = KernelPromptTemplate.from("Hello {{name}}")
+        assertEquals("Hello {{name}}", t.template)
+        assertEquals("Template", t.name)
+    }
+
+    @Test
+    fun `from factory renders correctly`() {
+        val t = KernelPromptTemplate.from("Greet {{name}}")
+        assertEquals("Greet Alice", t.render(mapOf("name" to "Alice")))
+    }
+
     // ── variables property ─────────────────────────────────────────────────
 
     @Test

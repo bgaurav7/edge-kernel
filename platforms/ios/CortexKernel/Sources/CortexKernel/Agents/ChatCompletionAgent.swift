@@ -144,6 +144,23 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         }
     }
 
+    /// Resets the agent's conversation history.
+    ///
+    /// Clears all accumulated ``ChatHistory`` messages, including any previously injected
+    /// system instructions. The ``instructions`` property is retained and will be
+    /// re-injected as a system message on the next ``invoke(_:options:plugins:)`` or
+    /// ``invokeStreaming(_:options:plugins:)`` call.
+    ///
+    /// Safe to call repeatedly or on an already-empty history.
+    ///
+    /// ```swift
+    /// agent.reset()   // start a fresh conversation
+    /// ```
+    public func reset() {
+        history.clear()
+        lastToolCallLog = []
+    }
+
     public func invokeStreaming(
         template: KernelPromptTemplate,
         variables: [String: Any] = [:],

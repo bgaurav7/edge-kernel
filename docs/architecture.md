@@ -94,6 +94,17 @@ through Gluecodium-generated Kotlin and Swift bindings.
 | `StreamingChunk` | Single token chunk from a streaming completion: `textDelta`, `isFinal`, `modelId`. |
 | `ToolCall` / `ToolDefinition` | Model-requested tool invocation and its schema definition. |
 
+#### Cross-Platform Streaming Type Parity
+
+| Concept | Android | iOS |
+|---------|---------|-----|
+| Connector-level chunk | `StreamingChunk` | `StreamingChunk` |
+| Agent-level chunk | `StreamingChunk` | `AgentStreamingChunk` |
+| Agent stream return type | `Flow<StreamingChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` |
+
+`AgentStreamingChunk` (iOS) is a thin wrapper over `StreamingChunk` at the agent boundary.
+Both types expose the same fields: `textDelta`, `isFinal`, `modelId`.
+
 ### `planning/`
 
 | Type | Responsibility |

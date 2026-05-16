@@ -3,6 +3,16 @@
 /// Plugins are registered with ``KernelBuilder/addPlugin(_:)`` and invoked
 /// through ``CortexKernel/invokeFunction(_:_:arguments:)``.
 ///
+/// Use ``builder(_:_:)`` for a style that mirrors the Kotlin `Plugin.builder(…)` DSL:
+/// ```swift
+/// let plugin = Plugin.builder("Weather", "Provides weather data")
+///     .addFunction(kernelFunction(name: "getForecast",
+///                                 description: "Returns the weather forecast",
+///                                 parameters: [KernelParameterMetadata(name: "city", description: "City name")]
+///     ) { args in .success("Sunny in \(args["city"] ?? "?")") })
+/// ```
+///
+/// Or use the direct initialiser:
 /// ```swift
 /// let plugin = Plugin(name: "Weather", description: "Provides weather data")
 ///     .addFunction(KernelFunctionDefinition(
@@ -19,6 +29,17 @@ public final class Plugin {
     public init(name: String, description: String = "") {
         self.name = name
         self.description = description
+    }
+
+    /// Convenience factory that mirrors the Kotlin `Plugin.builder(name, description)` DSL.
+    ///
+    /// Returns a new `Plugin` instance. Functions are chained with ``addFunction(_:)``.
+    /// ```swift
+    /// let plugin = Plugin.builder("Weather", "Provides weather data")
+    ///     .addFunction(kernelFunction(name: "getForecast", …) { … })
+    /// ```
+    public static func builder(_ name: String, _ description: String = "") -> Plugin {
+        Plugin(name: name, description: description)
     }
 
     /// Adds [fn] to this plugin, re-stamping its metadata with the plugin name.

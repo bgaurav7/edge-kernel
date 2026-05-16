@@ -6,6 +6,12 @@ import Foundation
 /// Missing keys are left as-is (`{{key}}`), so callers can chain partial renders
 /// or detect unfilled variables.
 ///
+/// Prefer the shorthand factory for anonymous templates:
+/// ```swift
+/// let t = KernelPromptTemplate.from("Translate {{input}} to {{language}}.")
+/// ```
+///
+/// Or use the full initialiser when a name is meaningful:
 /// ```swift
 /// let tmpl = KernelPromptTemplate(name: "Translate", template: "Translate {{input}} to {{language}}.")
 /// let prompt = tmpl.render(["input": "Hello", "language": "French"])
@@ -20,6 +26,17 @@ public struct KernelPromptTemplate: Sendable {
     public init(name: String = "Template", template: String) {
         self.name = name
         self.template = template
+    }
+
+    /// Creates a ``KernelPromptTemplate`` from a raw template string with an auto-generated name.
+    ///
+    /// Equivalent to `KernelPromptTemplate(template: templateString)` but reads more naturally
+    /// when a named template isn't needed:
+    /// ```swift
+    /// let t = KernelPromptTemplate.from("Hello {{name}}, you are {{age}} years old.")
+    /// ```
+    public static func from(_ template: String) -> KernelPromptTemplate {
+        KernelPromptTemplate(template: template)
     }
 
     /// Distinct variable names declared in `template`, in order of first appearance.

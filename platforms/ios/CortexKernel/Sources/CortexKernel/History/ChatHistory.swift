@@ -58,6 +58,11 @@ public final class ChatHistory: @unchecked Sendable {
         _messages.append(ChatMessage(role: .tool, content: result, toolCallId: toolCallId))
     }
 
+    /// Removes all messages. Safe to call on an already-empty history.
+    public func clear() {
+        _messages.removeAll()
+    }
+
     private func add(role: AuthorRole, content: String, name: String? = nil) {
         _messages.append(ChatMessage(role: role, content: content, name: name))
     }

@@ -14,7 +14,7 @@ when to call your functions and assembles the final answer from their results.
 | `KernelFunctionDefinition` | A single callable function with a name, description, parameters, and handler |
 | `KernelFunctionMetadata` | Sent to the LLM as the tool schema (name, description, parameters) |
 | `KernelParameterMetadata` | Name and description of one function argument |
-| `FunctionResult` | Return type from a handler — `Success(value)` or `Failure(message)` |
+| `FunctionResult` | Return type from a handler — `Success(value)` / `Error(message)` (Kotlin) or `.success(value)` / `.failure(message)` (Swift) |
 | `PluginRegistry` | Internal index; populated by `KernelBuilder.addPlugin(…)` |
 | `AutoFunctionCalling` | Drives the model ↔ tool loop inside `ChatCompletionAgent` |
 
@@ -33,7 +33,7 @@ val weatherPlugin = Plugin.builder("Weather", "Provides current weather data")
             KernelParameterMetadata("city", "Name of the city, e.g. 'Mumbai'"),
         ),
     ) { args ->
-        val city = args["city"] ?: return@kernelFunction FunctionResult.Failure("city is required")
+        val city = args["city"] ?: return@kernelFunction FunctionResult.Error("city is required")
         FunctionResult.Success("Sunny, 28°C in $city")
     })
     .build()
@@ -181,7 +181,7 @@ val result = kernel.invokeFunction(
 )
 when (result) {
     is FunctionResult.Success -> println(result.value)
-    is FunctionResult.Failure -> println("Error: ${result.message}")
+    is FunctionResult.Error -> println("Error: ${result.message}")
 }
 ```
 
@@ -228,7 +228,7 @@ val calendarPlugin = Plugin.builder("Calendar", "Manages calendar events")
 
 ## Error handling
 
-Return `FunctionResult.Failure` for expected errors (bad input, API errors).
+Return `FunctionResult.Error` (Kotlin) / `.failure` (Swift) for expected errors (bad input, API errors).
 Throw only for unexpected conditions — the kernel catches exceptions and wraps them in
 `FunctionInvocationException` (Android) / `FunctionInvocationError` (iOS).
 
@@ -237,7 +237,7 @@ Throw only for unexpected conditions — the kernel catches exceptions and wraps
 { args ->
     val city = args["city"]?.trim()
     if (city.isNullOrBlank()) {
-        FunctionResult.Failure("Parameter 'city' is required and must not be blank")
+        FunctionResult.Error("Parameter 'city' is required and must not be blank")
     } else {
         FunctionResult.Success(fetchWeather(city))
     }

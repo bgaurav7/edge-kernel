@@ -74,6 +74,11 @@ class ChatHistory {
         )
     }
 
+    /** Removes all messages. Safe to call on an already-empty history. */
+    fun clear() {
+        _messages.clear()
+    }
+
     private fun add(role: AuthorRole, content: String, name: String? = null) {
         _messages += ChatMessage(role, content, name)
     }

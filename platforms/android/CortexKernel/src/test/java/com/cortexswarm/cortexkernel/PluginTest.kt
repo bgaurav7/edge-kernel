@@ -120,6 +120,34 @@ class PluginTest {
         assertEquals("Error: bad", FunctionResult.Error("bad").toString())
     }
 
+    // ── FunctionResult factory helpers ────────────────────────────────────
+
+    @Test
+    fun `FunctionResult success factory returns Success`() {
+        val r = FunctionResult.success("ok")
+        assertTrue(r is FunctionResult.Success)
+        assertEquals("ok", (r as FunctionResult.Success).value)
+    }
+
+    @Test
+    fun `FunctionResult failure factory returns Error`() {
+        val r = FunctionResult.failure("bad input")
+        assertTrue(r is FunctionResult.Error)
+        assertEquals("bad input", (r as FunctionResult.Error).message)
+    }
+
+    @Test
+    fun `FunctionResult failure factory with cause stores cause`() {
+        val cause = IllegalArgumentException("root")
+        val r = FunctionResult.failure("wrapped", cause) as FunctionResult.Error
+        assertEquals(cause, r.cause)
+    }
+
+    @Test
+    fun `FunctionResult failure isSuccess is false`() {
+        assertFalse(FunctionResult.failure("err").isSuccess)
+    }
+
     // ── PluginRegistry ────────────────────────────────────────────────────
 
     @Test

@@ -119,13 +119,19 @@ val agent = ChatCompletionAgent(
     instructions = "You are a helpful assistant.",
 )
 
-// Single-turn
-val response = agent.invoke("What is the capital of France?")
-println(response.text)   // → "Echo: What is the capital of France?"
+// ⚠️  invoke() performs on-device inference synchronously.
+// Always call it on a background dispatcher — never on the main / UI thread:
+viewModelScope.launch(Dispatchers.IO) {
+    val response = agent.invoke("What is the capital of France?")
+    println(response.text)   // → "Echo: What is the capital of France?"
 
-// Multi-turn — history is maintained automatically
-val r2 = agent.invoke("And what language do they speak there?")
-println(r2.text)
+    // Multi-turn — history is maintained automatically
+    val r2 = agent.invoke("And what language do they speak there?")
+    println(r2.text)
+
+    // Reset conversation history to start a fresh session
+    agent.reset()
+}
 ```
 
 ---

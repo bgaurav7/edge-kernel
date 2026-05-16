@@ -140,4 +140,57 @@ struct AgentTests {
 
         #expect(response.text == "World")
     }
+
+    // MARK: - reset()
+
+    @Test("reset clears conversation history")
+    func resetClearsHistory() throws {
+        let connector = RecordingConnector(reply: "reply")
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be terse.")
+
+        _ = try agent.invoke("Turn 1")
+        agent.reset()
+        _ = try agent.invoke("After reset")
+
+        // After reset the second call should contain only system + user
+        let callAfterReset = connector.calls[1]
+        #expect(callAfterReset.count == 2)
+        #expect(callAfterReset[0].role == .system)
+        #expect(callAfterReset[1].role == .user)
+        #expect(callAfterReset[1].content == "After reset")
+    }
+
+    @Test("reset preserves instructions for next conversation")
+    func resetPreservesInstructions() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be helpful.")
+
+        _ = try agent.invoke("Hello")
+        agent.reset()
+        _ = try agent.invoke("Hi again")
+
+        let afterReset = connector.calls[1]
+        #expect(afterReset[0].role == .system)
+        #expect(afterReset[0].content == "Be helpful.")
+    }
+
+    @Test("reset on empty history is safe")
+    func resetOnEmptyHistoryIsSafe() {
+        let kernel = CortexKernel.builder().addConnector(RecordingConnector()).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        agent.reset()
+        agent.reset()   // should not throw or crash
+    }
+
+    @Test("reset clears lastToolCallLog")
+    func resetClearsToolCallLog() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        _ = try agent.invoke("hello")
+        agent.reset()
+        #expect(agent.lastToolCallLog.isEmpty)
+    }
 }
