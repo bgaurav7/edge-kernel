@@ -12,7 +12,8 @@ This guide takes you from zero to a working on-device chat conversation on Andro
 | Android Studio | Hedgehog (2023.1) or later |
 | Android Gradle Plugin | 8.x |
 | Kotlin | 1.9+ |
-| Min SDK | 26 (Android 8.0) |
+| Min SDK | **28 (Android 9.0)** |
+| Supported ABIs | **arm64-v8a, x86_64** (64-bit devices only) |
 | `cortexkernel-core` | Sibling directory, AARs published to `mavenLocal` |
 
 Clone both repos side by side:
@@ -159,10 +160,12 @@ val agentWithPlugins = ChatCompletionAgent(
     instructions = "You are a weather assistant.",
 )
 
-val response = agentWithPlugins.invoke("What's the weather in Mumbai?")
-println(response.text)
-response.toolCallLog.forEach { r ->
-    println("  Tool: ${r.call.name}(${r.call.arguments}) → ${r.result}")
+viewModelScope.launch(Dispatchers.IO) {
+    val response = agentWithPlugins.invoke("What's the weather in Mumbai?")
+    println(response.text)
+    response.toolCallLog.forEach { r ->
+        println("  Tool: ${r.call.name}(${r.call.arguments}) → ${r.result}")
+    }
 }
 ```
 
@@ -190,13 +193,14 @@ viewModelScope.launch(Dispatchers.IO) {
 ## Step 8 — Inspect diagnostics
 
 ```kotlin
-val response = agent.invoke("Explain quantum computing in one sentence.")
-
-response.diagnostics?.let { d ->
-    Log.d("CortexKernel", "Tokens total: ${d.usage?.totalTokens}")
-    Log.d("CortexKernel", "Time: ${d.timings?.totalMs} ms")
-    Log.d("CortexKernel", "Iterations: ${d.timings?.iterationCount}")
-    Log.d("CortexKernel", "Model: ${response.modelId}")
+viewModelScope.launch(Dispatchers.IO) {
+    val response = agent.invoke("Explain quantum computing in one sentence.")
+    response.diagnostics?.let { d ->
+        Log.d("CortexKernel", "Tokens total: ${d.usage?.totalTokens}")
+        Log.d("CortexKernel", "Time: ${d.timings?.totalMs} ms")
+        Log.d("CortexKernel", "Iterations: ${d.timings?.iterationCount}")
+        Log.d("CortexKernel", "Model: ${response.modelId}")
+    }
 }
 ```
 
@@ -219,6 +223,21 @@ adb shell am start -n com.cortexswarm.cortexkernel.demo/.presentation.MainActivi
 
 ---
 
+---
+
+## Run unit tests
+
+```bash
+# From cortexkernel/ root
+make test a
+
+# Or directly (from platforms/android/):
+./gradlew :CortexKernel:testDebugUnitTest
+./gradlew :app:testDebugUnitTest
+```
+
+---
+
 ## Next Steps
 
 - [Prompt Templates](prompt-templates.md) — parameterised prompts
@@ -226,3 +245,4 @@ adb shell am start -n com.cortexswarm.cortexkernel.demo/.presentation.MainActivi
 - [Streaming](streaming.md) — UI integration and stop generation
 - [Diagnostics](diagnostics.md) — full diagnostics reference
 - [Architecture](architecture.md) — module breakdown
+- [Thread Safety](thread-safety.md) — concurrency model and best practices

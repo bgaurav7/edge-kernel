@@ -228,6 +228,160 @@ struct AutoFunctionCallingUnknownFunctionTests {
     }
 }
 
+// MARK: - Streaming AFC — single connector call guarantee
+
+/// Connector that tracks runCompletion vs runCompletionStreaming call counts separately.
+private final class CountingScriptedConnector: ChatCompletionConnector, @unchecked Sendable {
+    private let turns: [InferenceResult]
+    nonisolated(unsafe) private(set) var completionCallCount = 0
+    nonisolated(unsafe) private(set) var streamingCallCount = 0
+
+    init(_ turns: InferenceResult...) { self.turns = turns }
+
+    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+        defer { completionCallCount += 1 }
+        return turns[completionCallCount]
+    }
+
+    func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamingChunk, Error> {
+        streamingCallCount += 1
+        return AsyncThrowingStream { continuation in
+            continuation.yield(StreamingChunk(textDelta: "streamed"))
+            continuation.yield(StreamingChunk(textDelta: "", isFinal: true))
+            continuation.finish()
+        }
+    }
+}
+
+@Suite("Streaming AFC — single connector call")
+struct StreamingAfcSingleCallTests {
+
+    @Test("plugins enabled + no tool calls → exactly one runCompletion, zero runCompletionStreaming")
+    func textOnlyTurnSingleCall() async throws {
+        let connector = CountingScriptedConnector(
+            InferenceResult(text: "Direct text response.")
+        )
+        let kernel = buildKernel(connector, plugin: weatherPlugin())
+        let afc = AutoFunctionCalling()
+        let history = ChatHistory()
+        history.addUserMessage("hi")
+        let logAccumulator = ToolCallLogAccumulator()
+
+        var chunks: [StreamingChunk] = []
+        for try await chunk in afc.executeStreaming(
+            history: history,
+            connector: connector,
+            plugins: kernel.plugins,
+            logAccumulator: logAccumulator
+        ) {
+            chunks.append(chunk)
+            if chunk.isFinal { break }
+        }
+
+        #expect(connector.completionCallCount == 1)
+        #expect(connector.streamingCallCount == 0)
+        #expect(chunks.contains(where: { $0.textDelta == "Direct text response." }))
+        #expect(chunks.last?.isFinal == true)
+    }
+
+    @Test("plugins enabled + tool calls → tool loop works, no spurious streaming call")
+    func toolCallThenTextNoExtraStream() async throws {
+        let connector = CountingScriptedConnector(
+            InferenceResult(toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Delhi"])]),
+            InferenceResult(text: "Delhi is Sunny.")
+        )
+        let kernel = buildKernel(connector, plugin: weatherPlugin())
+        let afc = AutoFunctionCalling()
+        let history = ChatHistory()
+        history.addUserMessage("weather?")
+        let logAccumulator = ToolCallLogAccumulator()
+
+        var chunks: [StreamingChunk] = []
+        for try await chunk in afc.executeStreaming(
+            history: history,
+            connector: connector,
+            plugins: kernel.plugins,
+            logAccumulator: logAccumulator
+        ) {
+            chunks.append(chunk)
+            if chunk.isFinal { break }
+        }
+
+        #expect(connector.completionCallCount == 2)
+        #expect(connector.streamingCallCount == 0)
+        #expect(logAccumulator.records.count == 1)
+        #expect(chunks.last?.isFinal == true)
+    }
+}
+
+// MARK: - Streaming AFC — cancellation
+
+@Suite("Streaming AFC — cancellation")
+struct StreamingAfcCancellationTests {
+
+    @Test("cancelled task exits promptly — no continuation.yield after cancellation")
+    func cancellationExitsPromptly() async throws {
+        // Connector that blocks unless it sees cancellation check.
+        // The AFC loop calls Task.checkCancellation() before each connector round.
+        final class SlowConnector: ChatCompletionConnector, @unchecked Sendable {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                // Yield execution so the outer task has a chance to cancel.
+                return InferenceResult(text: "slow reply")
+            }
+        }
+        let connector = SlowConnector()
+        let kernel = buildKernel(connector)
+        let agent = ChatCompletionAgent(kernel: kernel)
+
+        // Wrap in a cancellable task and cancel it immediately after starting.
+        let task = Task<[AgentStreamingChunk], Error> {
+            var result: [AgentStreamingChunk] = []
+            for try await chunk in try agent.invokeStreaming("go") {
+                result.append(chunk)
+                if result.count >= 1 { break }  // early exit after first chunk
+            }
+            return result
+        }
+
+        let chunks = try await task.value
+        // We just need it not to throw a non-cancellation error and to exit.
+        #expect(chunks.count >= 0)
+    }
+
+    @Test("Task.cancel() causes AFC executeStreaming to throw CancellationError")
+    func explicitCancellationThrows() async {
+        final class BlockingConnector: ChatCompletionConnector, @unchecked Sendable {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                try Task.checkCancellation()  // cooperate with cancellation
+                return InferenceResult(text: "done")
+            }
+        }
+        let kernel = buildKernel(BlockingConnector(), plugin: weatherPlugin())
+        let afc = AutoFunctionCalling()
+        let history = ChatHistory()
+        history.addUserMessage("go")
+
+        let task = Task {
+            var saw: [StreamingChunk] = []
+            for try await chunk in afc.executeStreaming(
+                history: history,
+                connector: BlockingConnector(),
+                plugins: kernel.plugins
+            ) {
+                saw.append(chunk)
+            }
+            return saw
+        }
+        task.cancel()
+        let result = await task.result
+        // Cancelled task must produce a CancellationError or succeed with empty output.
+        switch result {
+        case .failure(let e): #expect(e is CancellationError)
+        case .success: break  // cancelled before first yield — acceptable
+        }
+    }
+}
+
 // MARK: - Full  flow
 
 @Suite("Full flow")

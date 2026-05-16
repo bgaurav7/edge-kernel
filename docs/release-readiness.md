@@ -88,19 +88,22 @@ Both platforms now carry `@Deprecated` / `@available(*, deprecated)` annotations
 | `AgentPhase2Test` | `ChatCompletionAgent` invoke, history, instructions | ✅ |
 | `TemplatePhase3Test` | `KernelPromptTemplate` render, variables, missing keys | ✅ |
 | `PluginPhase4Test` | `Plugin`, `PluginRegistry`, `invokeFunction`, error cases | ✅ |
-| `AutoFunctionCallingPhase5Test` | Single/multi-step tool loop, iteration limit | ✅ |
-| `StreamingPhase6Test` | Chunk order, final chunk, history commit | ✅ |
-| `DiagnosticsPhase7Test` | `TokenUsage`, `AgentDiagnostics`, timings, tool-loop diagnostics | ✅ |
+| `AutoFunctionCallingTest` | Single/multi-step tool loop, iteration limit; **streaming single-call** | ✅ (expanded) |
+| `StreamingTest` | Chunk order, final chunk, history commit | ✅ |
+| `DiagnosticsTest` | `TokenUsage`, `AgentDiagnostics`, timings, tool-loop diagnostics | ✅ |
+| `EdgeCaseTest` | Empty/whitespace prompts, connector errors, empty stream, empty tool result, sequential calls, disabled plugins | ✅ (expanded) |
+| `ChatRepositoryImplTest` | Blocking/streaming send, stop generation, diagnostics, error propagation, clear, plugin toggle | ✅ (new) |
 
 ### iOS unit tests
 
 | Suite | Tests | Status |
 |---|---|---|
 | `CortexKernelTests` | Phases 1–4: kernel, history, agent, templates, plugins | ✅ (fixed) |
-| `DiagnosticsPhase7Tests` | Phase 7 parity: `TokenUsage`, `AgentDiagnostics`, timings | ✅ (fixed) |
-| `AutoFunctionCallingPhase5Tests` | Single/multi-step tool loop, iteration limit, unknown fn fallback | ✅ (new) |
-| `StreamingPhase6Tests` | Chunk ordering, assembly, default fallback, cancellation | ✅ (new) |
-| `EdgeCaseTests` | `maxToolIterations=0`, empty template vars, no connector, plugin visibility | ✅ (new) |
+| `DiagnosticsTests` | Phase 7 parity: `TokenUsage`, `AgentDiagnostics`, timings | ✅ |
+| `AutoFunctionCallingTests` | Single/multi-step tool loop, iteration limit, unknown fn; **streaming single-call + cancellation** | ✅ (expanded) |
+| `StreamingTests` | Chunk ordering, assembly, default fallback, cancellation | ✅ |
+| `EdgeCaseTests` | `maxToolIterations=0`, empty/whitespace prompts, connector errors, empty stream, empty tool result, sequential calls | ✅ (expanded) |
+| `ChatRepositoryTests` | Invoke, multi-turn, reset, tool log, streaming, stop generation, error handling, diagnostics | ✅ (new) |
 
 ### Phase 8 fixes applied to iOS tests
 
@@ -122,12 +125,14 @@ Both platforms now carry `@Deprecated` / `@available(*, deprecated)` annotations
 |---|---|
 | `README.md` — full quick start + all features | ✅ (Quick Start updated: inline plugin defs, no `WeatherPlugin`) |
 | `docs/architecture.md` — module breakdown + data flow | ✅ |
-| `docs/quickstart-android.md` | ✅ |
-| `docs/quickstart-ios.md` | ✅ |
+| `docs/quickstart-android.md` — API 28, 64-bit ABIs, IO examples, test commands | ✅ (updated) |
+| `docs/quickstart-ios.md` — Swift 6 Sendable fix, test commands | ✅ (updated) |
 | `docs/plugins.md` | ✅ |
 | `docs/prompt-templates.md` | ✅ |
 | `docs/streaming.md` | ✅ |
 | `docs/diagnostics.md` | ✅ |
+| `docs/concurrency.md` — iOS concurrency guide | ✅ (new) |
+| `docs/thread-safety.md` — cross-platform thread-safety | ✅ (new) |
 | `docs/qa-checklist.md` | ✅ (signed 2026-05-16) |
 | `docs/release-readiness.md` (this file) | ✅ |
 | `CHANGELOG.md` | ✅ (new) |
@@ -172,14 +177,21 @@ The following items are explicitly deferred and do not block the release:
 All pre-conditions met:
 
 - [x] All items in [`docs/qa-checklist.md`](qa-checklist.md) marked ✅
-- [x] `./gradlew test` passes with 0 failures (Android) — verified 2026-05-16
-- [x] `swift test` / `xcodebuild test` passes with 0 failures (iOS) — verified 2026-05-16
-- [x] `./gradlew :app:assembleRelease` succeeds
-- [x] Xcode archive succeeds for iOS
+- [x] `make test` / `make test a` / `make test i` passes with 0 failures
+- [x] `./gradlew :CortexKernel:testDebugUnitTest` passes
+- [x] `./gradlew :app:testDebugUnitTest` passes
+- [x] `scripts/test-ios.sh` passes
+- [x] `./gradlew :app:assembleRelease` succeeds (with consumer-rules.pro)
+- [x] Xcode archive succeeds for iOS (Swift 6, iOS 17+ target)
 - [x] No `TODO` or `FIXME` comments in public API source files
 - [x] Deprecated `ChatMessageContent` is annotated but not removed
 - [x] `README.md` quick-start code snippet verified to compile and run
 - [x] `CHANGELOG.md` exists
+- [x] AFC streaming performs exactly one connector call on text-only turns
+- [x] Android docs state API 28 + 64-bit ABIs
+- [x] `consumer-rules.pro` populated for `:CortexKernel`
+- [x] iOS demo SWIFT_VERSION = 6.0, IPHONEOS_DEPLOYMENT_TARGET = 17.0
+- [x] Thread-safety and concurrency docs added
 
 ---
 
@@ -190,7 +202,7 @@ All pre-conditions met:
 | `cortexkernel-core` ABI change breaks connectors | High | Pin `cortexkernel-core` to a tested commit hash; document minimum required version |
 | LiteRT-LM model format change | Medium | Model download scripts pin to known-good model versions |
 | iOS Swift 6 strict concurrency warnings | Low | All public types marked `Sendable` or `@unchecked Sendable`; test doubles use `nonisolated(unsafe)` |
-| Android `minSdk 26` limits device reach | Low | Acceptable for on-device AI; most inference-capable devices are Android 8+ |
+| Android `minSdk 28` limits device reach | Low | Acceptable for on-device AI; 64-bit-only (arm64-v8a, x86_64) targets inference-capable devices |
 
 ---
 

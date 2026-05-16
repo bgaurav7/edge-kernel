@@ -54,6 +54,8 @@ make platform a          # build AARs → publish to mavenLocal
 make download-model gemma-4-e2b
 ```
 
+> Requires **Android API 28+** (Android 9.0) and a **64-bit device** (arm64-v8a or x86_64).
+
 ### iOS — Swift Package Manager
 
 `CortexKernel` is a local Swift package under `platforms/ios/CortexKernel/`. Open the
@@ -335,6 +337,26 @@ if let d = response.diagnostics {
 ```
 
 > See [`docs/diagnostics.md`](docs/diagnostics.md) for the full diagnostics reference.
+
+---
+
+## Running Tests
+
+```bash
+# All platforms
+make test
+
+# Android only
+make test a
+# or directly:
+./gradlew :platforms:android:CortexKernel:testDebugUnitTest
+./gradlew :platforms:android:app:testDebugUnitTest
+
+# iOS only
+make test i
+# or directly:
+scripts/test-ios.sh
+```
 
 ---
 

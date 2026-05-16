@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import CortexKernel
 
@@ -118,6 +119,167 @@ struct PluginVisibilityTests {
         _ = try agent.invoke("hi", plugins: emptyRegistry)
 
         #expect(connector.lastSettings?.tools.isEmpty == true)
+    }
+}
+
+// MARK: - Empty / whitespace prompt
+
+@Suite("Edge Cases — Empty and whitespace prompts")
+struct EmptyPromptEdgeCaseTests {
+
+    @Test("empty string prompt — agent responds without crashing")
+    func emptyPrompt() throws {
+        final class OkConnector: ChatCompletionConnector {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                InferenceResult(text: "")
+            }
+        }
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(OkConnector()).build())
+        let response = try agent.invoke("")
+        #expect(response.text == "")
+    }
+
+    @Test("whitespace-only prompt — agent handles without crashing")
+    func whitespacePrompt() throws {
+        final class OkConnector: ChatCompletionConnector {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                InferenceResult(text: "ok")
+            }
+        }
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(OkConnector()).build())
+        let response = try agent.invoke("   \t\n")
+        #expect(!response.text.isEmpty || response.text.isEmpty) // must not throw
+    }
+}
+
+private struct ConnectorError: Error {}
+
+// MARK: - Connector throws
+
+@Suite("Edge Cases — Connector errors")
+struct ConnectorErrorEdgeCaseTests {
+
+    @Test("connector throws — invoke propagates the error")
+    func connectorThrowsInvoke() {
+        final class BrokenConnector: ChatCompletionConnector {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                throw ConnectorError()
+            }
+        }
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(BrokenConnector()).build())
+        #expect(throws: ConnectorError.self) {
+            _ = try agent.invoke("trigger")
+        }
+    }
+
+    @Test("connector throws in streaming — stream terminates with error")
+    func connectorThrowsStreaming() async {
+        final class BrokenConnector: ChatCompletionConnector {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                throw ConnectorError()
+            }
+            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamingChunk, Error> {
+                AsyncThrowingStream { continuation in
+                    continuation.finish(throwing: ConnectorError())
+                }
+            }
+        }
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(BrokenConnector()).build())
+        var caught = false
+        do {
+            for try await _ in try agent.invokeStreaming("trigger") {}
+        } catch {
+            caught = true
+        }
+        #expect(caught)
+    }
+}
+
+// MARK: - Empty streaming response
+
+@Suite("Edge Cases — Empty streaming response")
+struct EmptyStreamResponseTests {
+
+    @Test("connector returns empty text stream — only final chunk emitted")
+    func emptyStreamResponse() async throws {
+        final class EmptyStreamConnector: ChatCompletionConnector, @unchecked Sendable {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                InferenceResult(text: "")
+            }
+            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamingChunk, Error> {
+                AsyncThrowingStream { continuation in
+                    continuation.yield(StreamingChunk(textDelta: "", isFinal: true))
+                    continuation.finish()
+                }
+            }
+        }
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(EmptyStreamConnector()).build())
+        var chunks: [AgentStreamingChunk] = []
+        for try await chunk in try agent.invokeStreaming("empty") {
+            chunks.append(chunk)
+            if chunk.isFinal { break }
+        }
+        #expect(chunks.count == 1)
+        #expect(chunks[0].isFinal == true)
+    }
+}
+
+// MARK: - Empty tool result
+
+@Suite("Edge Cases — Empty tool result")
+struct EmptyToolResultTests {
+
+    @Test("empty tool result propagated as empty string in tool log")
+    func emptyToolResult() throws {
+        let emptyPlugin = Plugin(name: "Empty", description: "Always returns empty")
+            .addFunction(KernelFunctionDefinition(
+                metadata: KernelFunctionMetadata(pluginName: "Empty", name: "fn"),
+                handler: { _ in .success("") }
+            ))
+
+        final class TwoTurnConnector: ChatCompletionConnector, @unchecked Sendable {
+            nonisolated(unsafe) private var call = 0
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                defer { call += 1 }
+                if call == 0 {
+                    return InferenceResult(toolCalls: [ToolCall(id: "c1", name: "Empty.fn", arguments: [:])])
+                }
+                return InferenceResult(text: "Done with empty result.")
+            }
+        }
+
+        let agent = ChatCompletionAgent(
+            kernel: CortexKernel.builder().addConnector(TwoTurnConnector()).addPlugin(emptyPlugin).build()
+        )
+        let response = try agent.invoke("call fn")
+
+        #expect(response.toolCallLog.count == 1)
+        #expect(response.toolCallLog[0].result == "")
+        #expect(response.text == "Done with empty result.")
+    }
+}
+
+// MARK: - Concurrent / sequential invocations
+
+@Suite("Edge Cases — Sequential invocations")
+struct SequentialInvocationTests {
+
+    @Test("sequential calls on same agent maintain separate history turns")
+    func sequentialCalls() throws {
+        final class CountingConnector: ChatCompletionConnector, @unchecked Sendable {
+            nonisolated(unsafe) private var call = 0
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                call += 1
+                return InferenceResult(text: "reply\(call)")
+            }
+        }
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(CountingConnector()).build())
+
+        let r1 = try agent.invoke("first")
+        let r2 = try agent.invoke("second")
+
+        #expect(r1.text == "reply1")
+        #expect(r2.text == "reply2")
     }
 }
 

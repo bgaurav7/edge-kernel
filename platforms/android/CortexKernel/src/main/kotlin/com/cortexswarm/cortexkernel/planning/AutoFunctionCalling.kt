@@ -133,17 +133,13 @@ class AutoFunctionCalling(
             val result = connector.runCompletion(history.messages, settingsWithTools)
 
             if (!result.hasToolCalls) {
-                // No tool calls — stream the final text turn.
-                connector.runCompletionStreaming(history.messages, settingsWithTools)
-                    .collect { chunk ->
-                        emit(
-                            if (chunk.isFinal) {
-                                chunk.copy(modelId = chunk.modelId ?: result.modelId)
-                            } else {
-                                chunk
-                            },
-                        )
-                    }
+                // No tool calls — emit the already-obtained result as a synthetic stream.
+                // This avoids a second connector round-trip for text-only turns.
+                val text = result.text ?: ""
+                if (text.isNotEmpty()) {
+                    emit(StreamingChunk(textDelta = text))
+                }
+                emit(StreamingChunk(textDelta = "", isFinal = true, modelId = result.modelId))
                 return@flow
             }
 

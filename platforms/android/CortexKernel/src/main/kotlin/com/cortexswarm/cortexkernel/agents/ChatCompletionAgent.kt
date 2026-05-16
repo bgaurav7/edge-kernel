@@ -11,9 +11,11 @@ import com.cortexswarm.cortexkernel.planning.AutoFunctionCalling
 import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.withContext
 
 /**
  * Conversational agent backed by an on-device chat-completion connector.
@@ -76,6 +78,12 @@ class ChatCompletionAgent(
         userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = null,
+    ): AgentResponse = invokeImpl(userMessage, options, plugins)
+
+    private fun invokeImpl(
+        userMessage: String,
+        options: AgentInvokeOptions,
+        plugins: PluginRegistry?,
     ): AgentResponse {
         if (history.messages.isEmpty() && instructions.isNotBlank()) {
             history.addSystemMessage(instructions)

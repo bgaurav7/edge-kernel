@@ -77,7 +77,8 @@ testing and the real `LiteRtLmConnector` for production:
 ```swift
 import CortexKernel
 
-final class StubConnector: ChatCompletionConnector {
+// @unchecked Sendable required under Swift 6 strict concurrency.
+final class StubConnector: ChatCompletionConnector, @unchecked Sendable {
     func runCompletion(
         messages: [ChatMessage],
         settings: ExecutionSettings
@@ -233,6 +234,20 @@ Select your simulator or device, then press **Run** (⌘R).
 
 ---
 
+---
+
+## Run unit tests
+
+```bash
+# From cortexkernel/ root
+make test i
+
+# Or directly:
+scripts/test-ios.sh
+```
+
+---
+
 ## Next Steps
 
 - [Prompt Templates](prompt-templates.md) — parameterised prompts
@@ -240,3 +255,5 @@ Select your simulator or device, then press **Run** (⌘R).
 - [Streaming](streaming.md) — UI integration and stop generation
 - [Diagnostics](diagnostics.md) — full diagnostics reference
 - [Architecture](architecture.md) — module breakdown
+- [Concurrency](concurrency.md) — iOS concurrency patterns and thread-safety
+- [Thread Safety](thread-safety.md) — cross-platform thread-safety reference

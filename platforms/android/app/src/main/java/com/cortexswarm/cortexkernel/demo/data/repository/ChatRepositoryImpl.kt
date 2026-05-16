@@ -149,6 +149,8 @@ class ChatRepositoryImpl(
     private suspend fun sendMessageStreaming(prompt: String) {
         val streamingId = UUID.randomUUID().toString()
         appendMessage(ChatMessage(id = streamingId, role = MessageRole.Assistant, text = "", isStreaming = true))
+        // Cache the index once — O(1) per-chunk updates instead of O(n) list.map.
+        val streamingIdx = _messages.value.size - 1
         val startedAt = System.currentTimeMillis()
 
         try {
@@ -161,8 +163,13 @@ class ChatRepositoryImpl(
                 ).flowOn(Dispatchers.IO).collect { chunk ->
                     if (!chunk.isFinal) {
                         _messages.update { list ->
-                            list.map { msg ->
-                                if (msg.id == streamingId) msg.copy(text = msg.text + chunk.textDelta) else msg
+                            if (streamingIdx in list.indices) {
+                                val updated = list.toMutableList()
+                                updated[streamingIdx] = updated[streamingIdx]
+                                    .copy(text = updated[streamingIdx].text + chunk.textDelta)
+                                updated
+                            } else {
+                                list
                             }
                         }
                     } else {
@@ -170,22 +177,26 @@ class ChatRepositoryImpl(
                     }
                 }
             }
-            val rawText = _messages.value.find { it.id == streamingId }?.text.orEmpty()
+            val rawText = if (streamingIdx in _messages.value.indices) {
+                _messages.value[streamingIdx].text
+            } else {
+                ""
+            }
             val elapsed = System.currentTimeMillis() - startedAt
             val timeline = ToolCallMapper.map(agent.lastToolCallLog, elapsed)
             val (visible, thinking) = ResponseParser.extractThinking(rawText)
             _messages.update { list ->
-                list.map { msg ->
-                    if (msg.id == streamingId) {
-                        msg.copy(
-                            text = visible,
-                            isStreaming = false,
-                            toolCalls = timeline,
-                            thinkingContent = thinking,
-                        )
-                    } else {
-                        msg
-                    }
+                if (streamingIdx in list.indices) {
+                    val updated = list.toMutableList()
+                    updated[streamingIdx] = updated[streamingIdx].copy(
+                        text = visible,
+                        isStreaming = false,
+                        toolCalls = timeline,
+                        thinkingContent = thinking,
+                    )
+                    updated
+                } else {
+                    list
                 }
             }
             lastModelId = finalModelId

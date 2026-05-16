@@ -86,33 +86,38 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                     logAccumulator?.reset()
 
                     for _ in 0..<maxIterations {
+                        try Task.checkCancellation()
                         let result = try connector.runCompletion(
                             messages: history.messages,
                             settings: settingsWithTools
                         )
                         if !result.hasToolCalls {
-                            for try await chunk in connector.runCompletionStreaming(
-                                messages: history.messages,
-                                settings: settingsWithTools
-                            ) {
-                                continuation.yield(chunk)
-                                if chunk.isFinal { break }
+                            // Emit the already-obtained result as a synthetic stream.
+                            // This avoids a second connector round-trip for text-only turns.
+                            let text = result.text ?? ""
+                            if !text.isEmpty {
+                                continuation.yield(StreamingChunk(textDelta: text))
                             }
+                            continuation.yield(StreamingChunk(textDelta: "", isFinal: true, modelId: result.modelId))
                             continuation.finish()
                             return
                         }
                         history.addAssistantWithToolCallsMessage(result.toolCalls)
                         for call in result.toolCalls {
+                            try Task.checkCancellation()
                             let resultText = self.invoke(call: call, plugins: plugins)
                             history.addToolResultMessage(toolCallId: call.id, result: resultText)
                             logAccumulator?.append(ToolCallRecord(call: call, result: resultText))
                         }
                     }
 
+                    // Max iterations — strip tool schemas, stream the forced final turn.
+                    try Task.checkCancellation()
                     for try await chunk in connector.runCompletionStreaming(
                         messages: history.messages,
                         settings: settings
                     ) {
+                        try Task.checkCancellation()
                         continuation.yield(chunk)
                     }
                     continuation.finish()
