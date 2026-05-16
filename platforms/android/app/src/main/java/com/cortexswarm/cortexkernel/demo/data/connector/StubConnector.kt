@@ -1,12 +1,12 @@
 package com.cortexswarm.cortexkernel.demo.data.connector
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ChatMessageContent
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.history.ChatMessage
 
 /**
- * Simulated connector for Phase 2 demo.
+ * Simulated connector for demo builds.
  *
  * Replace with a real [ChatCompletionConnector] from `cortexkernel-core` in [AppContainer].
  */
@@ -24,13 +24,11 @@ class StubConnector : ChatCompletionConnector {
     override fun runCompletion(
         messages: List<ChatMessage>,
         settings: ExecutionSettings,
-    ): List<ChatMessageContent> {
+    ): InferenceResult {
         Thread.sleep(700)
-        return listOf(
-            ChatMessageContent(
-                content = replies[index++ % replies.size],
-                modelId = MODEL_ID,
-            )
+        return InferenceResult(
+            text = replies[index++ % replies.size],
+            modelId = MODEL_ID,
         )
     }
 

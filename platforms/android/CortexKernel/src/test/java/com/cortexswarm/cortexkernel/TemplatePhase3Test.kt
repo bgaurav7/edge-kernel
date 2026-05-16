@@ -3,8 +3,8 @@ package com.cortexswarm.cortexkernel
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ChatMessageContent
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.history.ChatMessage
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
@@ -22,9 +22,9 @@ class TemplatePhase3Test {
         override fun runCompletion(
             messages: List<ChatMessage>,
             settings: ExecutionSettings,
-        ): List<ChatMessageContent> {
+        ): InferenceResult {
             lastMessage = messages.last().content
-            return listOf(ChatMessageContent("echo: ${messages.last().content}"))
+            return InferenceResult(text = "echo: ${messages.last().content}")
         }
     }
 
@@ -151,9 +151,9 @@ class TemplatePhase3Test {
             override fun runCompletion(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
-            ): List<ChatMessageContent> {
+            ): InferenceResult {
                 capturedSettings = settings
-                return listOf(ChatMessageContent("ok"))
+                return InferenceResult(text = "ok")
             }
         }
         val agent = ChatCompletionAgent(kernel = kernel(connector))

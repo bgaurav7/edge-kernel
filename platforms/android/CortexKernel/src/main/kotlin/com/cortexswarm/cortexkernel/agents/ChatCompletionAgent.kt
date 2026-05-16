@@ -3,6 +3,7 @@ package com.cortexswarm.cortexkernel.agents
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
+import com.cortexswarm.cortexkernel.planning.AutoFunctionCalling
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 
 /**
@@ -11,14 +12,19 @@ import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
  * Maintains an internal [ChatHistory] across turns. System [instructions] are
  * injected as the first message on the first invocation.
  *
+ * When plugins are registered on the [kernel], each invocation automatically runs
+ * the tool-call loop via [AutoFunctionCalling] until the model produces a final
+ * text response or [AgentInvokeOptions.maxToolIterations] is reached.
+ *
  * Usage:
  * ```kotlin
  * val agent = ChatCompletionAgent(kernel = kernel, instructions = "You are a helpful assistant.")
- * val response = agent.invoke("Hello")
+ * val response = agent.invoke("What is the weather in Mumbai?")
  * println(response.text)
+ * response.toolCallLog.forEach { println("Called: ${it.call.name} → ${it.result}") }
  * ```
  *
- * @param kernel       The kernel that supplies connector and plugin resolution.
+ * @param kernel       The kernel that supplies the connector and plugin registry.
  * @param name         Human-readable agent name (surfaced in multi-agent scenarios).
  * @param instructions System prompt / persona instructions prepended to every session.
  */
@@ -32,13 +38,17 @@ class ChatCompletionAgent(
     /**
      * Send [userMessage] to the model and return the assistant reply.
      *
-     * On the first call, [instructions] (if non-blank) are inserted as a system
-     * message before the user turn. All subsequent turns accumulate in the same
-     * internal history, enabling multi-turn conversations.
+     * On the first call, [instructions] (if non-blank) are inserted as a system message
+     * before the user turn. All subsequent turns accumulate in the same internal history,
+     * enabling multi-turn conversations.
+     *
+     * When plugins are registered, [AutoFunctionCalling] drives the completion loop
+     * automatically. The returned [AgentResponse.toolCallLog] lists every function
+     * that was invoked.
      *
      * @param userMessage Text from the user.
-     * @param options     Per-call inference settings.
-     * @return [AgentResponse] containing the assistant's reply text.
+     * @param options     Per-call inference and tool-calling settings.
+     * @return [AgentResponse] containing the final assistant reply and tool-call audit log.
      */
     fun invoke(
         userMessage: String,
@@ -50,12 +60,27 @@ class ChatCompletionAgent(
         history.addUserMessage(userMessage)
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
-        val contents = connector.runCompletion(history.messages, options.executionSettings)
 
-        val text = contents.joinToString("") { it.content }
-        history.addAssistantMessage(text)
-
-        return AgentResponse(text = text, modelId = contents.firstOrNull()?.modelId)
+        return if (kernel.plugins.isEmpty) {
+            val result = connector.runCompletion(history.messages, options.executionSettings)
+            val text = result.text ?: ""
+            history.addAssistantMessage(text)
+            AgentResponse(text = text, modelId = result.modelId)
+        } else {
+            val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
+            val afcResult = afc.execute(
+                history = history,
+                connector = connector,
+                plugins = kernel.plugins,
+                settings = options.executionSettings,
+            )
+            history.addAssistantMessage(afcResult.text)
+            AgentResponse(
+                text = afcResult.text,
+                modelId = afcResult.modelId,
+                toolCallLog = afcResult.toolCallLog,
+            )
+        }
     }
 
     /**

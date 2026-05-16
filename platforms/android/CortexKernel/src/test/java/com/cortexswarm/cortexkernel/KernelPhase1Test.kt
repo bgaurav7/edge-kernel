@@ -1,8 +1,8 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ChatMessageContent
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.history.AuthorRole
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.history.ChatMessage
@@ -23,7 +23,7 @@ class KernelPhase1Test {
         override fun runCompletion(
             messages: List<ChatMessage>,
             settings: ExecutionSettings,
-        ): List<ChatMessageContent> = listOf(ChatMessageContent("pong"))
+        ): InferenceResult = InferenceResult(text = "pong")
     }
 
     // ── ServiceRegistry ────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ class KernelPhase1Test {
         val primary = fakeConnector
         val fallback = object : ChatCompletionConnector {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
-                listOf(ChatMessageContent("fallback"))
+                InferenceResult(text = "fallback")
         }
         registry.register<ChatCompletionConnector>(primary, id = "primary")
         registry.register<ChatCompletionConnector>(fallback, id = "fallback")
@@ -65,7 +65,7 @@ class KernelPhase1Test {
         val a = fakeConnector
         val b = object : ChatCompletionConnector {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
-                listOf(ChatMessageContent("b"))
+                InferenceResult(text = "b")
         }
         registry.register<ChatCompletionConnector>(a, id = "a")
         registry.register<ChatCompletionConnector>(b, id = "b")
@@ -131,7 +131,6 @@ class KernelPhase1Test {
         val chat = kernel.getRequiredService<ChatCompletionConnector>()
         val result = chat.runCompletion(history.messages, ExecutionSettings())
 
-        assertEquals(1, result.size)
-        assertEquals("pong", result[0].content)
+        assertEquals("pong", result.text)
     }
 }

@@ -3,8 +3,8 @@ package com.cortexswarm.cortexkernel
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ChatMessageContent
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.history.AuthorRole
 import com.cortexswarm.cortexkernel.history.ChatMessage
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
@@ -27,10 +27,10 @@ class AgentPhase2Test {
         override fun runCompletion(
             messages: List<ChatMessage>,
             settings: ExecutionSettings,
-        ): List<ChatMessageContent> {
+        ): InferenceResult {
             calls += messages.toList()
             lastSettings = settings
-            return listOf(ChatMessageContent(reply, modelId))
+            return InferenceResult(text = reply, modelId = modelId)
         }
     }
 

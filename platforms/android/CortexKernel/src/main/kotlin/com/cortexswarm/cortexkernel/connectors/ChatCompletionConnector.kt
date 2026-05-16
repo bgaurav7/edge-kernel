@@ -5,20 +5,47 @@ import com.cortexswarm.cortexkernel.history.ChatMessage
 /**
  * Inference parameters forwarded to the backend on each completion request.
  *
- * All fields are optional; unset values defer to the connector's own defaults.
+ * @param maxTokens   Hard cap on the number of tokens the model may generate.
+ * @param temperature Sampling temperature (0.0 = deterministic, 1.0 = creative).
+ * @param topP        Nucleus-sampling cutoff.
+ * @param tools       Tool schemas injected by [com.cortexswarm.cortexkernel.planning.AutoFunctionCalling].
+ *                    Empty when no plugins are registered or tool calling is disabled.
  */
 data class ExecutionSettings(
     val maxTokens: Int? = null,
     val temperature: Double? = null,
     val topP: Double? = null,
+    val tools: List<ToolDefinition> = emptyList(),
 )
 
 /**
- * A single content block returned by the model.
+ * Structured result of a single completion turn.
  *
- * For Phase 1, only text completions are produced. Future phases add tool-call
- * and streaming variants.
+ * A turn produces either a final text response or one or more tool-call requests.
+ * Both fields are never populated simultaneously.
+ *
+ * @param text      Final assistant text, present when the model is done reasoning.
+ * @param toolCalls Non-empty when the model requests function invocations.
+ * @param modelId   Identifier of the model that produced this result.
  */
+data class InferenceResult(
+    val text: String? = null,
+    val toolCalls: List<ToolCall> = emptyList(),
+    val modelId: String? = null,
+) {
+    val hasToolCalls: Boolean get() = toolCalls.isNotEmpty()
+    val isTextResponse: Boolean get() = !hasToolCalls
+}
+
+/**
+ * Kept for source compatibility with pre-Phase-5 connectors.
+ *
+ * New code should return [InferenceResult] from [ChatCompletionConnector.runCompletion].
+ */
+@Deprecated(
+    message = "Use InferenceResult instead.",
+    replaceWith = ReplaceWith("InferenceResult"),
+)
 data class ChatMessageContent(
     val content: String,
     val modelId: String? = null,
@@ -34,7 +61,11 @@ data class ChatMessageContent(
 interface ChatCompletionConnector {
 
     /**
-     * Run a single completion turn and return all response content blocks.
+     * Run a single completion turn and return a structured [InferenceResult].
+     *
+     * The result contains either a final text response or a list of [ToolCall]
+     * requests. [com.cortexswarm.cortexkernel.planning.AutoFunctionCalling] drives
+     * the multi-turn loop based on the result type.
      *
      * Implementations are expected to be blocking; callers should dispatch to
      * an appropriate coroutine dispatcher (e.g. [kotlinx.coroutines.Dispatchers.IO]).
@@ -42,5 +73,5 @@ interface ChatCompletionConnector {
     fun runCompletion(
         messages: List<ChatMessage>,
         settings: ExecutionSettings = ExecutionSettings(),
-    ): List<ChatMessageContent>
+    ): InferenceResult
 }

@@ -1,0 +1,17 @@
+package com.cortexswarm.cortexkernel.planning
+
+import com.cortexswarm.cortexkernel.connectors.ToolCall
+
+/**
+ * Audit entry for a single function invocation performed during an automatic tool-call loop.
+ *
+ * Collected by [AutoFunctionCalling] and surfaced through
+ * [com.cortexswarm.cortexkernel.agents.AgentResponse.toolCallLog] for diagnostics and UI display.
+ *
+ * @param call   The [ToolCall] the model requested.
+ * @param result String output of the invoked function (may represent an error).
+ */
+data class ToolCallRecord(
+    val call: ToolCall,
+    val result: String,
+)
