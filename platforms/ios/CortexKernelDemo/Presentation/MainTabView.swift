@@ -15,11 +15,6 @@ struct MainTabView: View {
                     Label("Settings", systemImage: "gearshape")
                 }
 
-            PluginsView(viewModel: container.pluginsViewModel)
-                .tabItem {
-                    Label("Plugins", systemImage: "puzzlepiece.extension")
-                }
-
             InfoView(viewModel: container.infoViewModel)
                 .tabItem {
                     Label("Info", systemImage: "info.circle")

@@ -6,7 +6,7 @@ import Observation
 final class ChatViewModel {
     private let sendMessage: SendMessageUseCase
     private let clearChat: ClearChatUseCase
-    private let repository: DefaultChatRepository
+    private let repository: ChatRepository
 
     init(
         sendMessage: SendMessageUseCase,
@@ -15,10 +15,7 @@ final class ChatViewModel {
     ) {
         self.sendMessage = sendMessage
         self.clearChat = clearChat
-        guard let defaultRepository = repository as? DefaultChatRepository else {
-            fatalError("ChatViewModel requires DefaultChatRepository")
-        }
-        self.repository = defaultRepository
+        self.repository = repository
     }
 
     var messages: [ChatMessageViewData] {

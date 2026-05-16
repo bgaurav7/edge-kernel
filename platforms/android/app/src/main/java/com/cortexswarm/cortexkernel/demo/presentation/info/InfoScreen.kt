@@ -1,20 +1,40 @@
 package com.cortexswarm.cortexkernel.demo.presentation.info
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,6 +44,7 @@ fun InfoScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val expandedPlugins = remember { mutableStateSetOf<String>() }
 
     Scaffold(
         modifier = modifier,
@@ -41,16 +62,202 @@ fun InfoScreen(
                 Text("Model ID: ${uiState.modelId}", modifier = Modifier.padding(top = 4.dp))
                 Text("Turns: ${uiState.turnCount}", modifier = Modifier.padding(top = 4.dp))
             }
-            InfoCard(
-                title = "SDK",
-                modifier = Modifier.padding(top = 12.dp),
-            ) {
-                Text("Phase 2 — ChatCompletionAgent")
+
+            InfoCard(title = "SDK", modifier = Modifier.padding(top = 12.dp)) {
+                Text("Phases 1–4 — Kernel, Agent, Templates, Plugins")
                 Text(
-                    "CortexKernel · ServiceRegistry · ChatHistory · ChatCompletionAgent",
+                    "CortexKernel · ChatCompletionAgent · KernelPromptTemplate · PluginRegistry",
                     modifier = Modifier.padding(top = 4.dp),
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall,
                 )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(16.dp))
+
+            Text("Plugins", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Enable plugins and manually invoke functions.",
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+
+            uiState.pluginError?.let { error ->
+                Text(
+                    error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+
+            if (uiState.plugins.isEmpty()) {
+                Text(
+                    "No plugins registered.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            uiState.plugins.forEach { plugin ->
+                val expanded = plugin.name in expandedPlugins
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        if (expanded) expandedPlugins.remove(plugin.name)
+                                        else expandedPlugins.add(plugin.name)
+                                    },
+                            ) {
+                                Text(plugin.name, style = MaterialTheme.typography.titleMedium)
+                                if (plugin.description.isNotBlank()) {
+                                    Text(
+                                        plugin.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = plugin.isEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setPluginEnabled(plugin.name, enabled)
+                                },
+                            )
+                            Icon(
+                                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp
+                                else Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (expanded) "Collapse" else "Expand",
+                                modifier = Modifier.clickable {
+                                    if (expanded) expandedPlugins.remove(plugin.name)
+                                    else expandedPlugins.add(plugin.name)
+                                },
+                            )
+                        }
+
+                        AnimatedVisibility(visible = expanded) {
+                            Column {
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                                plugin.functions.forEach { fn ->
+                                    val isSelected =
+                                        uiState.selectedPluginName == plugin.name &&
+                                        uiState.selectedFunctionName == fn.name
+
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (isSelected) viewModel.clearSelection()
+                                            else viewModel.selectFunction(plugin.name, fn.name)
+                                        },
+                                        label = { Text(fn.name) },
+                                        modifier = Modifier.padding(bottom = 4.dp),
+                                        enabled = plugin.isEnabled,
+                                    )
+
+                                    if (fn.description.isNotBlank()) {
+                                        Text(
+                                            fn.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                                        )
+                                    }
+
+                                    AnimatedVisibility(visible = isSelected && plugin.isEnabled) {
+                                        PluginInvocationPanel(
+                                            uiState = uiState,
+                                            parameters = fn.parameters.map { it.name },
+                                            onArgumentChange = viewModel::setArgument,
+                                            onInvoke = viewModel::invoke,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun PluginInvocationPanel(
+    uiState: InfoUiState,
+    parameters: List<String>,
+    onArgumentChange: (String, String) -> Unit,
+    onInvoke: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        parameters.forEach { key ->
+            OutlinedTextField(
+                value = uiState.argumentValues[key] ?: "",
+                onValueChange = { onArgumentChange(key, it) },
+                label = { Text(key) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                singleLine = true,
+            )
+        }
+
+        Button(
+            onClick = onInvoke,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !uiState.isInvoking,
+        ) { Text(if (uiState.isInvoking) "Invoking…" else "Invoke") }
+
+        uiState.lastResult?.let { result ->
+            Spacer(Modifier.height(8.dp))
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = if (!result.success) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        "Result — ${uiState.lastInvoked}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (!result.success) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    Text(
+                        result.value ?: result.errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.padding(top = 4.dp),
+                        color = if (!result.success) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
             }
         }
     }
@@ -66,7 +273,7 @@ private fun InfoCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = title,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium,
             )
             Column(modifier = Modifier.padding(top = 8.dp)) {
                 content()

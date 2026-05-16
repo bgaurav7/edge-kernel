@@ -17,10 +17,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -56,7 +56,6 @@ fun SettingsScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            // ── System Instructions ──────────────────────────────────────
             Text("System Instructions", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Defines the assistant persona. Applying clears chat history.",
@@ -84,19 +83,26 @@ fun SettingsScreen(
                 )
             }
 
-            // ── Prompt Templates ─────────────────────────────────────────
             Spacer(Modifier.height(24.dp))
             HorizontalDivider()
             Spacer(Modifier.height(16.dp))
 
             Text("Prompt Templates", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Pick a template, fill in variables, and send a rendered prompt to chat.",
+                "Pick a template, edit variables, apply for chat, or send the rendered prompt directly.",
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.bodySmall,
             )
 
-            // Template picker
+            uiState.activeTemplate?.let { active ->
+                Text(
+                    "Active for chat: ${active.name}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+
             ExposedDropdownMenuBox(
                 expanded = templateMenuExpanded,
                 onExpandedChange = { templateMenuExpanded = it },
@@ -118,7 +124,7 @@ fun SettingsScreen(
                     DropdownMenuItem(
                         text = { Text("None") },
                         onClick = {
-                            viewModel.selectTemplate(null)
+                            viewModel.onSelectTemplate(null)
                             templateMenuExpanded = false
                         },
                     )
@@ -126,7 +132,7 @@ fun SettingsScreen(
                         DropdownMenuItem(
                             text = { Text(tmpl.name) },
                             onClick = {
-                                viewModel.selectTemplate(tmpl)
+                                viewModel.onSelectTemplate(tmpl)
                                 templateMenuExpanded = false
                             },
                         )
@@ -134,7 +140,15 @@ fun SettingsScreen(
                 }
             }
 
-            // Variable editor — shown when a template is selected
+            uiState.templateError?.let { error ->
+                Text(
+                    error,
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
             uiState.selectedTemplate?.let { template ->
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -142,7 +156,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
-                template.variables.forEach { key ->
+                template.variableNames.forEach { key ->
                     OutlinedTextField(
                         value = uiState.templateVariables[key] ?: "",
                         onValueChange = { viewModel.setVariable(key, it) },
@@ -155,7 +169,6 @@ fun SettingsScreen(
                     )
                 }
 
-                // Rendered preview
                 if (uiState.renderedPreview.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text("Preview", style = MaterialTheme.typography.labelMedium)
@@ -180,18 +193,25 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TextButton(onClick = { viewModel.selectTemplate(null) }) {
+                    TextButton(onClick = { viewModel.onSelectTemplate(null) }) {
                         Text("Clear")
                     }
+                    OutlinedButton(
+                        onClick = { viewModel.applyTemplate() },
+                        modifier = Modifier.weight(1f),
+                        enabled = uiState.renderedPreview.isNotBlank() &&
+                            !uiState.previewHasUnresolvedPlaceholders,
+                    ) { Text("Apply Template") }
                     Button(
                         onClick = { viewModel.sendTemplatePrompt() },
                         modifier = Modifier.weight(1f),
-                        enabled = uiState.renderedPreview.isNotBlank(),
+                        enabled = uiState.renderedPreview.isNotBlank() &&
+                            !uiState.previewHasUnresolvedPlaceholders,
                     ) { Text("Send as Prompt →") }
                 }
-                if (uiState.showTemplateSentConfirmation) {
+                if (uiState.showTemplateAppliedConfirmation) {
                     Text(
-                        "Prompt sent to chat.",
+                        "Template applied. Chat messages will use this template.",
                         modifier = Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,

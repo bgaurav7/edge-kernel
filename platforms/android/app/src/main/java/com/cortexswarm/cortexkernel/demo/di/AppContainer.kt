@@ -6,11 +6,16 @@ import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepositoryImpl
 import com.cortexswarm.cortexkernel.demo.domain.plugins.EchoPlugin
 import com.cortexswarm.cortexkernel.demo.domain.usecases.ClearChatUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.FetchModelInfoUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.GetPluginsUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.GetTemplatesUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.InvokePluginFunctionUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.SelectTemplateUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.SendMessageUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.SetPluginEnabledUseCase
 import com.cortexswarm.cortexkernel.demo.domain.usecases.UpdateInstructionsUseCase
+import com.cortexswarm.cortexkernel.demo.domain.usecases.UpdateTemplateVariablesUseCase
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.info.InfoViewModel
-import com.cortexswarm.cortexkernel.demo.presentation.plugins.PluginsViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.settings.SettingsViewModel
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 
@@ -28,6 +33,12 @@ class AppContainer {
     val clearChat = ClearChatUseCase(chatRepository)
     val updateInstructions = UpdateInstructionsUseCase(chatRepository)
     val fetchModelInfo = FetchModelInfoUseCase(chatRepository)
+    val getTemplates = GetTemplatesUseCase(chatRepository)
+    val selectTemplate = SelectTemplateUseCase(chatRepository)
+    val updateTemplateVariables = UpdateTemplateVariablesUseCase(chatRepository)
+    val getPlugins = GetPluginsUseCase(chatRepository)
+    val setPluginEnabled = SetPluginEnabledUseCase(chatRepository)
+    val invokePluginFunction = InvokePluginFunctionUseCase(chatRepository)
 
     val chatViewModel: ChatViewModel by lazy {
         ChatViewModel(
@@ -41,6 +52,9 @@ class AppContainer {
         SettingsViewModel(
             updateInstructions = updateInstructions,
             sendMessage = sendMessage,
+            getTemplates = getTemplates,
+            selectTemplate = selectTemplate,
+            updateTemplateVariables = updateTemplateVariables,
             repository = chatRepository,
         )
     }
@@ -48,11 +62,9 @@ class AppContainer {
     val infoViewModel: InfoViewModel by lazy {
         InfoViewModel(
             fetchModelInfo = fetchModelInfo,
-            repository = chatRepository,
+            getPlugins = getPlugins,
+            setPluginEnabledUseCase = setPluginEnabled,
+            invokePluginFunction = invokePluginFunction,
         )
-    }
-
-    val pluginsViewModel: PluginsViewModel by lazy {
-        PluginsViewModel(kernel = kernel)
     }
 }

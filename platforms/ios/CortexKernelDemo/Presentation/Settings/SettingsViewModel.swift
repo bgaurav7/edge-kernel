@@ -1,4 +1,4 @@
-import CortexKernel
+import Foundation
 import Observation
 
 @MainActor
@@ -6,29 +6,42 @@ import Observation
 final class SettingsViewModel {
     private let updateInstructions: UpdateInstructionsUseCase
     private let sendMessage: SendMessageUseCase
+    private let getTemplates: GetTemplatesUseCase
+    private let selectTemplate: SelectTemplateUseCase
+    private let updateTemplateVariables: UpdateTemplateVariablesUseCase
     private let repository: ChatRepository
 
     var instructions: String = ""
     var showAppliedConfirmation = false
+    var showTemplateAppliedConfirmation = false
+    var templateError: String?
 
-    // Template state
-    let templates: [KernelPromptTemplate] = BuiltInTemplates.all
-    var selectedTemplate: KernelPromptTemplate? = nil
-    var templateVariables: [String: String] = [:]
-    var showTemplateSentConfirmation = false
+    var templates: [PromptTemplateSummary] { getTemplates() }
+    var selectedTemplate: PromptTemplateSummary? { repository.selectedTemplate }
+    var activeTemplate: PromptTemplateSummary? { repository.activeTemplate }
+    var templateVariables: [String: String] { repository.templateVariables }
 
     var renderedPreview: String {
-        guard let template = selectedTemplate else { return "" }
-        return template.render(templateVariables)
+        repository.renderSelectedTemplatePreview().text
+    }
+
+    var previewHasUnresolvedPlaceholders: Bool {
+        repository.renderSelectedTemplatePreview().hasUnresolvedPlaceholders
     }
 
     init(
         updateInstructions: UpdateInstructionsUseCase,
         sendMessage: SendMessageUseCase,
+        getTemplates: GetTemplatesUseCase,
+        selectTemplate: SelectTemplateUseCase,
+        updateTemplateVariables: UpdateTemplateVariablesUseCase,
         repository: ChatRepository
     ) {
         self.updateInstructions = updateInstructions
         self.sendMessage = sendMessage
+        self.getTemplates = getTemplates
+        self.selectTemplate = selectTemplate
+        self.updateTemplateVariables = updateTemplateVariables
         self.repository = repository
         instructions = repository.instructions
     }
@@ -43,25 +56,42 @@ final class SettingsViewModel {
         instructions = repository.instructions
     }
 
-    func selectTemplate(_ template: KernelPromptTemplate?) {
-        selectedTemplate = template
-        templateVariables = template?.variables.reduce(into: [:]) { $0[$1] = "" } ?? [:]
-        showTemplateSentConfirmation = false
+    func onSelectTemplate(_ template: PromptTemplateSummary?) {
+        templateError = nil
+        selectTemplate(templateId: template?.templateId)
     }
 
     func setVariable(_ key: String, value: String) {
-        templateVariables[key] = value
+        templateError = nil
+        _ = updateTemplateVariables([key: value])
+    }
+
+    func applyTemplate() {
+        templateError = nil
+        do {
+            _ = try repository.applyActiveTemplate()
+            showTemplateAppliedConfirmation = true
+        } catch {
+            templateError = error.localizedDescription
+        }
     }
 
     func sendTemplatePrompt() async {
-        guard let template = selectedTemplate else { return }
-        let rendered = renderedPreview
-        guard !rendered.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        await sendMessage(rendered)
-        showTemplateSentConfirmation = true
+        templateError = nil
+        let preview = renderedPreview
+        guard !preview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            templateError = "Rendered prompt is empty"
+            return
+        }
+        if previewHasUnresolvedPlaceholders {
+            templateError = "Fill all template variables before sending"
+            return
+        }
+        await sendMessage(preview)
+        showTemplateAppliedConfirmation = true
     }
 
-    func dismissTemplateSent() {
-        showTemplateSentConfirmation = false
+    func dismissTemplateApplied() {
+        showTemplateAppliedConfirmation = false
     }
 }

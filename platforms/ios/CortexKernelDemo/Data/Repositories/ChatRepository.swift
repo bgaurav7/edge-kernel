@@ -6,10 +6,28 @@ protocol ChatRepository: AnyObject {
     var isLoading: Bool { get }
     var error: String? { get }
     var instructions: String { get }
+    var selectedTemplate: PromptTemplateSummary? { get }
+    var templateVariables: [String: String] { get }
+    var activeTemplate: PromptTemplateSummary? { get }
 
     func sendMessage(_ text: String) async
     func clear()
     func updateInstructions(_ text: String)
     func getModelInfo() -> ModelInfo
     func dismissError()
+
+    func getAvailableTemplates() -> [PromptTemplateSummary]
+    func getSelectedTemplate() -> PromptTemplateSummary?
+    func selectTemplate(_ templateId: String?)
+    func updateTemplateVariables(_ values: [String: String]) -> RenderedTemplatePreview
+    func renderSelectedTemplatePreview() -> RenderedTemplatePreview
+    func applyActiveTemplate() throws -> RenderedTemplatePreview
+
+    func getPlugins() -> [PluginSummary]
+    func setPluginEnabled(pluginName: String, enabled: Bool)
+    func invokePluginFunction(
+        pluginName: String,
+        functionName: String,
+        arguments: [String: String]
+    ) async -> FunctionInvocationResult
 }

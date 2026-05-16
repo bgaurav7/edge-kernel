@@ -10,11 +10,16 @@ final class AppContainer {
     let clearChat: ClearChatUseCase
     let updateInstructions: UpdateInstructionsUseCase
     let fetchModelInfo: FetchModelInfoUseCase
+    let getTemplates: GetTemplatesUseCase
+    let selectTemplate: SelectTemplateUseCase
+    let updateTemplateVariables: UpdateTemplateVariablesUseCase
+    let getPlugins: GetPluginsUseCase
+    let setPluginEnabled: SetPluginEnabledUseCase
+    let invokePluginFunction: InvokePluginFunctionUseCase
 
     let chatViewModel: ChatViewModel
     let settingsViewModel: SettingsViewModel
     let infoViewModel: InfoViewModel
-    let pluginsViewModel: PluginsViewModel
 
     init() {
         kernel = CortexKernel.builder()
@@ -26,6 +31,12 @@ final class AppContainer {
         clearChat = ClearChatUseCase(repository: repository)
         updateInstructions = UpdateInstructionsUseCase(repository: repository)
         fetchModelInfo = FetchModelInfoUseCase(repository: repository)
+        getTemplates = GetTemplatesUseCase(repository: repository)
+        selectTemplate = SelectTemplateUseCase(repository: repository)
+        updateTemplateVariables = UpdateTemplateVariablesUseCase(repository: repository)
+        getPlugins = GetPluginsUseCase(repository: repository)
+        setPluginEnabled = SetPluginEnabledUseCase(repository: repository)
+        invokePluginFunction = InvokePluginFunctionUseCase(repository: repository)
         chatViewModel = ChatViewModel(
             sendMessage: sendMessage,
             clearChat: clearChat,
@@ -34,12 +45,16 @@ final class AppContainer {
         settingsViewModel = SettingsViewModel(
             updateInstructions: updateInstructions,
             sendMessage: sendMessage,
+            getTemplates: getTemplates,
+            selectTemplate: selectTemplate,
+            updateTemplateVariables: updateTemplateVariables,
             repository: repository
         )
         infoViewModel = InfoViewModel(
             fetchModelInfo: fetchModelInfo,
-            repository: repository
+            getPlugins: getPlugins,
+            setPluginEnabledUseCase: setPluginEnabled,
+            invokePluginFunction: invokePluginFunction
         )
-        pluginsViewModel = PluginsViewModel(kernel: kernel)
     }
 }

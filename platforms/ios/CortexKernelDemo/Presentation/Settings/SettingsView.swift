@@ -1,4 +1,3 @@
-import CortexKernel
 import SwiftUI
 
 struct SettingsView: View {
@@ -9,7 +8,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                // ── System Instructions ──────────────────────────────────
                 Section {
                     TextEditor(text: $draft)
                         .frame(minHeight: 120)
@@ -26,30 +24,45 @@ struct SettingsView: View {
                     }
                 }
 
-                // ── Prompt Templates ─────────────────────────────────────
                 Section {
                     Picker("Template", selection: Binding(
-                        get: { viewModel.selectedTemplate?.name ?? "None" },
-                        set: { name in
-                            let match = viewModel.templates.first { $0.name == name }
-                            viewModel.selectTemplate(match)
+                        get: { viewModel.selectedTemplate?.templateId ?? "none" },
+                        set: { id in
+                            if id == "none" {
+                                viewModel.onSelectTemplate(nil)
+                            } else if let match = viewModel.templates.first(where: { $0.templateId == id }) {
+                                viewModel.onSelectTemplate(match)
+                            }
                         }
                     )) {
-                        Text("None").tag("None")
-                        ForEach(viewModel.templates, id: \.name) { tmpl in
-                            Text(tmpl.name).tag(tmpl.name)
+                        Text("None").tag("none")
+                        ForEach(viewModel.templates) { tmpl in
+                            Text(tmpl.name).tag(tmpl.templateId)
                         }
+                    }
+
+                    if let active = viewModel.activeTemplate {
+                        Text("Active for chat: \(active.name)")
+                            .font(.caption)
+                            .foregroundStyle(.tint)
                     }
                 } header: {
                     Text("Prompt Templates")
                 } footer: {
-                    Text("Pick a template, fill variables, then send to chat.")
+                    Text("Pick a template, edit variables, apply for chat, or send the rendered prompt directly.")
                 }
 
-                // Variable editor
+                if let error = viewModel.templateError {
+                    Section {
+                        Text(error)
+                            .foregroundStyle(.red)
+                            .font(.caption)
+                    }
+                }
+
                 if let template = viewModel.selectedTemplate {
                     Section("Variables") {
-                        ForEach(template.variables, id: \.self) { key in
+                        ForEach(template.variableNames, id: \.self) { key in
                             if key == "text" || key == "code" {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(key)
@@ -70,7 +83,6 @@ struct SettingsView: View {
                         }
                     }
 
-                    // Rendered preview
                     if !viewModel.renderedPreview.isEmpty {
                         Section("Preview") {
                             Text(viewModel.renderedPreview)
@@ -80,19 +92,30 @@ struct SettingsView: View {
                     }
 
                     Section {
+                        Button("Apply Template") {
+                            viewModel.applyTemplate()
+                        }
+                        .disabled(
+                            viewModel.renderedPreview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                            viewModel.previewHasUnresolvedPlaceholders
+                        )
+
                         Button("Send as Prompt →") {
                             Task { await viewModel.sendTemplatePrompt() }
                         }
-                        .disabled(viewModel.renderedPreview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            viewModel.renderedPreview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                            viewModel.previewHasUnresolvedPlaceholders
+                        )
 
-                        if viewModel.showTemplateSentConfirmation {
-                            Text("Prompt sent to chat.")
+                        if viewModel.showTemplateAppliedConfirmation {
+                            Text("Template applied. Chat messages will use this template.")
                                 .font(.caption)
                                 .foregroundStyle(.green)
                         }
 
                         Button("Clear Template", role: .destructive) {
-                            viewModel.selectTemplate(nil)
+                            viewModel.onSelectTemplate(nil)
                         }
                     }
                 }

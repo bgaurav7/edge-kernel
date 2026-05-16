@@ -1,4 +1,5 @@
 import CortexKernel
+import Foundation
 
 /// Sample plugin that demonstrates the CortexKernel plugin API.
 ///

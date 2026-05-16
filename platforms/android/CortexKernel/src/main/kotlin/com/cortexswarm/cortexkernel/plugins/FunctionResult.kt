@@ -10,13 +10,17 @@ package com.cortexswarm.cortexkernel.plugins
 sealed class FunctionResult {
 
     /** Successful invocation; [value] is the string output of the function. */
-    data class Success(val value: String) : FunctionResult()
+    data class Success(val value: String) : FunctionResult() {
+        override fun toString(): String = value
+    }
 
     /** Failed invocation; [message] describes the cause. */
     data class Error(
         val message: String,
         val cause: Throwable? = null,
-    ) : FunctionResult()
+    ) : FunctionResult() {
+        override fun toString(): String = "Error: $message"
+    }
 
     val isSuccess: Boolean get() = this is Success
 
@@ -29,10 +33,5 @@ sealed class FunctionResult {
     fun getOrThrow(): String = when (this) {
         is Success -> value
         is Error -> throw FunctionInvocationException(message, cause = cause)
-    }
-
-    override fun toString(): String = when (this) {
-        is Success -> value
-        is Error -> "Error: $message"
     }
 }
