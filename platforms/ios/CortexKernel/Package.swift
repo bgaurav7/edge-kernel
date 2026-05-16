@@ -1,32 +1,27 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// cortexkernel-core exposes its xcframeworks via a local SPM package whose
-// products are named with a "Kit" suffix to avoid shadowing the xcframework
-// Swift modules (CortexKernelCore, CortexKernelMemory, …).
-//
-// Prerequisites — build the xcframeworks before resolving this package:
+// Prerequisites — build xcframeworks before resolving:
 //   cd <repo-root>/cortexkernel-core && make ios
 
 let package = Package(
     name: "CortexKernel",
     platforms: [.iOS(.v17)],
     products: [
-        .library(
-            name: "CortexKernel",
-            targets: ["CortexKernel"]
-        ),
+        .library(name: "CortexKernel", targets: ["CortexKernel"]),
     ],
     dependencies: [
-        .package(path: "../../../../cortexkernel-core/platforms/ios"),
+        .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelCore"),
+        .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelMemory"),
+        .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelAiLiteRtLm"),
     ],
     targets: [
         .target(
             name: "CortexKernel",
             dependencies: [
-                .product(name: "CortexKernelCoreKit", package: "CortexKernel"),
-                .product(name: "CortexKernelMemoryKit", package: "CortexKernel"),
-                .product(name: "CortexKernelAiLiteRtLmKit", package: "CortexKernel"),
+                .product(name: "CortexKernelCoreKit", package: "CortexKernelCore"),
+                .product(name: "CortexKernelMemoryKit", package: "CortexKernelMemory"),
+                .product(name: "CortexKernelAiLiteRtLmKit", package: "CortexKernelAiLiteRtLm"),
             ],
             path: "Sources/CortexKernel",
             swiftSettings: [

@@ -98,18 +98,17 @@ The `:CortexKernel` module exposes all three artifacts to consumers via `api`:
 
 ### iOS — SPM binary package
 
-`Package.swift` references the `cortexkernel-core/platforms/ios` Swift package,
-which wraps pre-built xcframeworks as SPM binary targets:
+`Package.swift` depends on three local SPM packages under `cortexkernel-core/platforms/ios/`,
+each wrapping one xcframework:
 
 ```swift
-.package(path: "../../../../cortexkernel-core/platforms/ios")
+.package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelCore")
+.package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelMemory")
+.package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelAiLiteRtLm")
 ```
 
-The `CortexKernel` target links all three Kit products:
-
-- `CortexKernelCoreKit`
-- `CortexKernelMemoryKit`
-- `CortexKernelAiLiteRtLmKit` (LiteRT-LM connector)
+The `CortexKernel` target links `CortexKernelCoreKit`, `CortexKernelMemoryKit`, and
+`CortexKernelAiLiteRtLmKit` from those packages.
 
 Build the xcframeworks first, then SPM resolves them automatically on `swift build`
 or when Xcode resolves packages:

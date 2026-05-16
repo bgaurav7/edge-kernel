@@ -350,6 +350,7 @@
 /* Begin XCSwiftPackageProductDependency section */
 		A0B3AE02000000000038AA02 /* CortexKernel */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernel" */;
 			productName = CortexKernel;
 		};
 /* End XCSwiftPackageProductDependency section */
