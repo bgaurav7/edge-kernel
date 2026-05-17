@@ -1,15 +1,10 @@
 import CortexKernel
 import CortexKernelCore
-
 import Observation
 
 @MainActor
 @Observable
 final class InfoViewModel {
-    private let fetchModelInfo: FetchModelInfoUseCase
-    private let getDiagnostics: GetDiagnosticsUseCase
-    private let getPlugins: GetPluginsUseCase
-    private let invokePluginFunction: InvokePluginFunctionUseCase
     private let repository: ChatRepository
 
     var selectedPluginName: String?
@@ -21,34 +16,24 @@ final class InfoViewModel {
     var isInvoking = false
     private var refreshToken = 0
 
-    init(
-        fetchModelInfo: FetchModelInfoUseCase,
-        getDiagnostics: GetDiagnosticsUseCase,
-        getPlugins: GetPluginsUseCase,
-        invokePluginFunction: InvokePluginFunctionUseCase,
-        repository: ChatRepository
-    ) {
-        self.fetchModelInfo = fetchModelInfo
-        self.getDiagnostics = getDiagnostics
-        self.getPlugins = getPlugins
-        self.invokePluginFunction = invokePluginFunction
+    init(repository: ChatRepository) {
         self.repository = repository
     }
 
     var modelInfo: CortexKernelCore.ModelInfo {
         _ = refreshToken
-        return fetchModelInfo()
+        return repository.getModelInfo()
     }
 
     var diagnostics: AgentDiagnostics? {
         _ = refreshToken
         guard repository.executionPreferences.showDiagnostics else { return nil }
-        return getDiagnostics()
+        return repository.getLatestDiagnostics()
     }
 
     var plugins: [PluginSummary] {
         _ = refreshToken
-        return getPlugins()
+        return repository.getPlugins()
     }
 
     func refresh() {
@@ -57,7 +42,7 @@ final class InfoViewModel {
 
     func selectFunction(pluginName: String, functionName: String) {
         pluginError = nil
-        guard let plugin = getPlugins().first(where: { $0.name == pluginName }),
+        guard let plugin = repository.getPlugins().first(where: { $0.name == pluginName }),
               let fn = plugin.functions.first(where: { $0.name == functionName }) else { return }
         selectedPluginName = pluginName
         selectedFunctionName = functionName
@@ -84,12 +69,10 @@ final class InfoViewModel {
               let functionName = selectedFunctionName else { return }
         pluginError = nil
         isInvoking = true
-        let result = await invokePluginFunction(
-            FunctionInvocationRequest(
-                pluginName: pluginName,
-                functionName: functionName,
-                arguments: argumentValues
-            )
+        let result = await repository.invokePluginFunction(
+            pluginName: pluginName,
+            functionName: functionName,
+            arguments: argumentValues
         )
         lastResult = result
         lastInvoked = "\(pluginName).\(functionName)"

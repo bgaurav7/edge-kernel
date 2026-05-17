@@ -4,7 +4,14 @@ import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
-import com.cortexswarm.cortexkernel.demo.domain.models.*
+import com.cortexswarm.cortexkernel.demo.domain.ChatMessage
+import com.cortexswarm.cortexkernel.demo.domain.ExecutionPreferences
+import com.cortexswarm.cortexkernel.demo.domain.FunctionInvocationResult
+import com.cortexswarm.cortexkernel.demo.domain.FunctionParameter
+import com.cortexswarm.cortexkernel.demo.domain.FunctionSummary
+import com.cortexswarm.cortexkernel.demo.domain.PluginSummary
+import com.cortexswarm.cortexkernel.demo.domain.PromptTemplateSummary
+import com.cortexswarm.cortexkernel.demo.domain.RenderedTemplatePreview
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
@@ -37,7 +44,7 @@ class ChatRepositoryImpl(
     private val kernel: CortexKernel,
 ) : ChatRepository {
 
-    private val agent = ChatCompletionAgent(
+    private var agent = ChatCompletionAgent(
         kernel = kernel,
         instructions = DEFAULT_INSTRUCTIONS,
     )
@@ -181,7 +188,8 @@ class ChatRepositoryImpl(
                     }
                 }
             }
-            finalModelId = agent.modelId
+            finalModelId = kernel.getRequiredService<ChatCompletionConnector>().fetchModelInfo().modelId
+            lastModelId = finalModelId
 
             val elapsed = System.currentTimeMillis() - startedAt
             val finalMsg = _messages.value[streamingIdx]
@@ -212,18 +220,18 @@ class ChatRepositoryImpl(
     ) {
         lastModelId = modelId
         val usage = TokenUsage(
-            promptTokens = ResponseParser.estimateTokens(prompt),
-            completionTokens = ResponseParser.estimateTokens(rawText),
-            totalTokens = ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(rawText),
+            promptTokens = ChatResponseParsing.estimateTokens(prompt),
+            completionTokens = ChatResponseParsing.estimateTokens(rawText),
+            totalTokens = ChatResponseParsing.estimateTokens(prompt) + ChatResponseParsing.estimateTokens(rawText),
         )
         _latestDiagnostics.value = AgentDiagnostics(
             usage = usage,
-            thinking = ResponseParser.extractThinking(rawText).second,
+            thinking = ChatResponseParsing.extractThinking(rawText).second,
             timings = ExecutionTimings(elapsedMs, 1),
             toolCalls = toolLog,
             modelInfo = modelId?.let { ModelInfo(it, emptyMap()) },
         )
-        val (visible, thinking) = ResponseParser.extractThinking(rawText)
+        val (visible, thinking) = ChatResponseParsing.extractThinking(rawText)
         appendMessage(
             ChatMessage(
                 role = ChatRole.ASSISTANT,
@@ -243,9 +251,9 @@ class ChatRepositoryImpl(
         modelId: String?,
     ) {
         val usage = TokenUsage(
-            promptTokens = ResponseParser.estimateTokens(prompt),
-            completionTokens = ResponseParser.estimateTokens(text),
-            totalTokens = ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(text),
+            promptTokens = ChatResponseParsing.estimateTokens(prompt),
+            completionTokens = ChatResponseParsing.estimateTokens(text),
+            totalTokens = ChatResponseParsing.estimateTokens(prompt) + ChatResponseParsing.estimateTokens(text),
         )
         _latestDiagnostics.value = AgentDiagnostics(
             usage = usage,
@@ -300,7 +308,7 @@ class ChatRepositoryImpl(
 
     override fun clear() {
         stopGeneration()
-        agent.reset()
+        agent = ChatCompletionAgent(kernel, instructions = _instructions.value)
         _messages.value = emptyList()
         _latestDiagnostics.value = null
     }
@@ -331,14 +339,12 @@ class ChatRepositoryImpl(
     override fun getToolCallTimeline(): List<ToolCallRecord> = 
         _latestDiagnostics.value?.toolCalls ?: emptyList()
 
-    override fun getEmbeddingConnector() = kernel.getService<EmbeddingConnector>()
-
     override fun dismissError() {
         _error.value = null
     }
 
     override fun getAvailableTemplates(): List<PromptTemplateSummary> =
-        BuiltInTemplates.allTemplates()
+        BuiltInTemplates.all
 
     override fun getSelectedTemplate(): PromptTemplateSummary? = _selectedTemplate.value
 
@@ -373,7 +379,9 @@ class ChatRepositoryImpl(
                 name = plugin.name,
                 description = plugin.description,
                 isEnabled = plugin.name !in disabledPlugins,
-                functions = plugin.allFunctions.map { fn ->
+                functions = kernel.plugins.allFunctions()
+                    .filter { it.pluginName == plugin.name }
+                    .map { fn ->
                     FunctionSummary(
                         name = fn.name,
                         description = fn.description,
@@ -411,13 +419,13 @@ class ChatRepositoryImpl(
                 fn.invoke(arguments)
             }
             when (result) {
-                is com.cortexswarm.cortexkernel.plugins.FunctionResult.Success -> 
-                    FunctionInvocationResult(success = true, value = result.value)
-                is com.cortexswarm.cortexkernel.plugins.FunctionResult.Error -> 
-                    FunctionInvocationResult(success = false, errorMessage = result.message)
+                is com.cortexswarm.cortexkernel.plugins.FunctionResult.Success ->
+                    FunctionInvocationResult(success = true, value = result.value, errorMessage = null)
+                is com.cortexswarm.cortexkernel.plugins.FunctionResult.Error ->
+                    FunctionInvocationResult(success = false, value = null, errorMessage = result.message)
             }
         } catch (e: Exception) {
-            FunctionInvocationResult(success = false, errorMessage = e.message ?: "Unknown error")
+            FunctionInvocationResult(success = false, value = null, errorMessage = e.message ?: "Unknown error")
         }
     }
 
@@ -427,10 +435,13 @@ class ChatRepositoryImpl(
 
     private fun invokeOptions(): AgentInvokeOptions {
         val prefs = _executionPreferences.value
-        val settings = ExecutionSettings(
-            toolChoice = if (prefs.toolChoiceMode == com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode.AUTO) null else com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoice(prefs.toolChoiceMode),
-            constrainedDecoding = if (prefs.isJsonModeEnabled) jsonDecoding() else null
-        )
+        val settings = defaultExecutionSettings()
+        if (prefs.toolChoiceMode != com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode.AUTO) {
+            settings.toolChoice = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoice(prefs.toolChoiceMode)
+        }
+        if (prefs.isJsonModeEnabled) {
+            settings.constrainedDecoding = jsonDecoding()
+        }
         return AgentInvokeOptions(
             executionSettings = settings,
             maxToolIterations = prefs.maxToolIterations,

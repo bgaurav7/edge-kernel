@@ -6,7 +6,7 @@ import CortexKernelCore
 import SwiftUI
 
 struct MessageBubble: View {
-    let message: ChatMessageViewData
+    let message: ChatMessageUi
 
     var body: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
@@ -54,7 +54,7 @@ struct MessageBubble: View {
 }
 
 private struct ToolCallTimelineView: View {
-    let toolCalls: [ToolCallViewData]
+    let toolCalls: [ToolCallUi]
     @State private var expanded = true
 
     var body: some View {
@@ -84,7 +84,7 @@ private struct ToolCallTimelineView: View {
 }
 
 private struct ToolCallRow: View {
-    let call: ToolCallViewData
+    let call: ToolCallUi
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

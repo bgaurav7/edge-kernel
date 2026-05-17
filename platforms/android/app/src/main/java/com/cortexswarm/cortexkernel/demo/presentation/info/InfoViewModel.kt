@@ -3,12 +3,6 @@ package com.cortexswarm.cortexkernel.demo.presentation.info
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
-import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationRequest
-import com.cortexswarm.cortexkernel.demo.domain.usecases.FetchModelInfoUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.GetDiagnosticsUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.GetPluginsUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.InvokePluginFunctionUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.SetPluginEnabledUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,11 +12,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class InfoViewModel(
-    private val fetchModelInfo: FetchModelInfoUseCase,
-    private val getDiagnostics: GetDiagnosticsUseCase,
-    private val getPlugins: GetPluginsUseCase,
-    private val setPluginEnabledUseCase: SetPluginEnabledUseCase,
-    private val invokePluginFunction: InvokePluginFunctionUseCase,
     private val repository: ChatRepository,
 ) : ViewModel() {
 
@@ -43,16 +32,16 @@ class InfoViewModel(
         val sel = panel.selection
         val inv = panel.invocation
         val error = panel.pluginError
-        val info = fetchModelInfo()
+        val info = repository.getModelInfo()
         val diag = if (prefs.showDiagnostics) diagnostics else null
         InfoUiState(
             modelInfo = info.toUiModel(),
-            usage = diag?.toUsageUiModel(),
-            timing = diag?.toTimingUiModel(),
+            usage = diag?.toUsageUi(),
+            timing = diag?.toTimingUi(),
             thinkingContent = diag?.thinking,
             toolCalls = diag?.toolCallsUi() ?: emptyList(),
             showDiagnostics = prefs.showDiagnostics,
-            plugins = getPlugins(),
+            plugins = repository.getPlugins(),
             selectedPluginName = sel.pluginName,
             selectedFunctionName = sel.functionName,
             argumentValues = sel.argumentValues,
@@ -71,14 +60,9 @@ class InfoViewModel(
         refreshTick.update { it + 1 }
     }
 
-    fun setPluginEnabled(pluginName: String, enabled: Boolean) {
-        setPluginEnabledUseCase(pluginName, enabled)
-        refresh()
-    }
-
     fun selectFunction(pluginName: String, functionName: String) {
         pluginError.value = null
-        val plugin = getPlugins().find { it.name == pluginName } ?: return
+        val plugin = repository.getPlugins().find { it.name == pluginName } ?: return
         val fn = plugin.functions.find { it.name == functionName } ?: return
         selection.value = SelectionState(
             pluginName = pluginName,
@@ -105,12 +89,10 @@ class InfoViewModel(
         pluginError.value = null
         invocation.update { it.copy(isInvoking = true) }
         viewModelScope.launch {
-            val result = invokePluginFunction(
-                FunctionInvocationRequest(
-                    pluginName = pluginName,
-                    functionName = functionName,
-                    arguments = sel.argumentValues,
-                ),
+            val result = repository.invokePluginFunction(
+                pluginName = pluginName,
+                functionName = functionName,
+                arguments = sel.argumentValues,
             )
             invocation.value = InvocationState(
                 lastResult = result,
@@ -130,7 +112,7 @@ class InfoViewModel(
     )
 
     private data class InvocationState(
-        val lastResult: com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult? = null,
+        val lastResult: com.cortexswarm.cortexkernel.demo.domain.FunctionInvocationResult? = null,
         val lastInvoked: String? = null,
         val isInvoking: Boolean = false,
     )

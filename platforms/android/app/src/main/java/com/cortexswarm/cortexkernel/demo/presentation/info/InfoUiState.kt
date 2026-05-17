@@ -1,15 +1,18 @@
 package com.cortexswarm.cortexkernel.demo.presentation.info
 
-import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
-import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
-import com.cortexswarm.cortexkernel.demo.presentation.chat.ToolCallUiModel
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
+import com.cortexswarm.cortexkernel.demo.domain.FunctionInvocationResult
+import com.cortexswarm.cortexkernel.demo.domain.PluginSummary
+import com.cortexswarm.cortexkernel.demo.presentation.chat.ToolCallUi
+import com.cortexswarm.cortexkernel.demo.presentation.chat.toUiModel
 
 data class InfoUiState(
-    val modelInfo: ModelInfoUiModel? = null,
-    val usage: UsageUiModel? = null,
-    val timing: TimingUiModel? = null,
+    val modelInfo: ModelInfoUi? = null,
+    val usage: UsageUi? = null,
+    val timing: TimingUi? = null,
     val thinkingContent: String? = null,
-    val toolCalls: List<ToolCallUiModel> = emptyList(),
+    val toolCalls: List<ToolCallUi> = emptyList(),
     val showDiagnostics: Boolean = true,
     val plugins: List<PluginSummary> = emptyList(),
     val selectedPluginName: String? = null,
@@ -20,3 +23,35 @@ data class InfoUiState(
     val pluginError: String? = null,
     val isInvoking: Boolean = false,
 )
+
+data class UsageUi(
+    val promptTokens: Int,
+    val completionTokens: Int,
+    val totalTokens: Int,
+)
+
+data class TimingUi(
+    val executionMs: Long,
+)
+
+data class ModelInfoUi(
+    val modelId: String,
+    val modelName: String,
+    val attributes: Map<String, String>,
+)
+
+fun ModelInfo.toUiModel() = ModelInfoUi(
+    modelId = modelId,
+    modelName = displayName ?: modelId,
+    attributes = attributes,
+)
+
+fun AgentDiagnostics.toUsageUi() = UsageUi(
+    promptTokens = usage?.promptTokens ?: 0,
+    completionTokens = usage?.completionTokens ?: 0,
+    totalTokens = usage?.totalTokens ?: 0,
+)
+
+fun AgentDiagnostics.toTimingUi() = TimingUi(executionMs = timings?.totalMs ?: 0L)
+
+fun AgentDiagnostics.toolCallsUi(): List<ToolCallUi> = toolCalls.map { it.toUiModel() }

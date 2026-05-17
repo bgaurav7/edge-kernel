@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.presentation.settings
 
-import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
-import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
+import com.cortexswarm.cortexkernel.demo.domain.PluginSummary
+import com.cortexswarm.cortexkernel.demo.domain.PromptTemplateSummary
 
 data class SettingsUiState(
     val instructions: String = "",

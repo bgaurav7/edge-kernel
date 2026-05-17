@@ -9,6 +9,7 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
+import com.cortexswarm.cortexkernel.connectors.makeInferenceResult
 import com.cortexswarm.cortexkernel.connectors.isFinal
 import com.cortexswarm.cortexkernel.connectors.textContent
 import kotlinx.coroutines.delay
@@ -35,12 +36,14 @@ class StubConnector : ChatCompletionConnector {
     override fun runCompletion(
         messages: List<ChatMessage>,
         settings: ExecutionSettings,
-    ): com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult {
+    ): InferenceResult {
         Thread.sleep(700)
         val lastUser = latestUserText(messages)
 
         if (shouldRequestTool(messages, settings)) {
-            return InferenceResult(
+            return makeInferenceResult(
+                text = "",
+                finishReason = FinishReason.TOOL_CALL,
                 toolCalls = listOf(
                     ToolCall(
                         id = "tc-${System.nanoTime()}",
@@ -51,9 +54,7 @@ class StubConnector : ChatCompletionConnector {
             )
         }
 
-        return InferenceResult(
-            text = buildPlainReply(lastUser, messages),
-        )
+        return makeInferenceResult(text = buildPlainReply(lastUser, messages))
     }
 
     override fun runCompletionStreaming(

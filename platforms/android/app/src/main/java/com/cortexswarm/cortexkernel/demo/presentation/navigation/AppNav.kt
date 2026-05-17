@@ -16,14 +16,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cortexswarm.cortexkernel.demo.di.AppContainer
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatScreen
-import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.info.InfoScreen
-import com.cortexswarm.cortexkernel.demo.presentation.info.InfoViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.settings.SettingsScreen
-import com.cortexswarm.cortexkernel.demo.presentation.settings.SettingsViewModel
 
 private enum class AppTab(val label: String) {
     Chat("Chat"),
@@ -38,10 +34,6 @@ fun AppNav(
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = AppTab.entries
-
-    val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModelFactory(container))
-    val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModelFactory(container))
-    val infoViewModel: InfoViewModel = viewModel(factory = InfoViewModelFactory(container))
 
     Scaffold(
         modifier = modifier,
@@ -69,15 +61,15 @@ fun AppNav(
     ) { padding ->
         when (tabs[selectedTab]) {
             AppTab.Chat -> ChatScreen(
-                viewModel = chatViewModel,
+                viewModel = container.chatViewModel,
                 modifier = Modifier.padding(padding),
             )
             AppTab.Settings -> SettingsScreen(
-                viewModel = settingsViewModel,
+                viewModel = container.settingsViewModel,
                 modifier = Modifier.padding(padding),
             )
             AppTab.Info -> InfoScreen(
-                viewModel = infoViewModel,
+                viewModel = container.infoViewModel,
                 modifier = Modifier.padding(padding),
             )
         }

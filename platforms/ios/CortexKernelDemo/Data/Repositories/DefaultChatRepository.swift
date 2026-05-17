@@ -119,7 +119,7 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
         do {
             try agent.validateCapabilities()
             let response = try agent.invoke(
-                prompt,
+                userMessage: prompt,
                 options: invokeOptions(),
                 plugins: activePlugins()
             )
@@ -150,7 +150,7 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
         do {
             try agent.validateCapabilities()
             let stream = try agent.invokeStreaming(
-                prompt,
+                userMessage: prompt,
                 options: invokeOptions(),
                 plugins: activePlugins()
             )
@@ -172,8 +172,8 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
             guard let idx = messages.firstIndex(where: { $0.id == streamingId }) else { return }
             let raw = messages[idx].text
             let elapsed = Int64(Date().timeIntervalSince(started) * 1000)
-            let timeline = ToolCallMapper.map(agent.lastToolCallLog, totalMs: elapsed)
-            let parsed = ToolCallMapper.extractThinking(raw)
+            let timeline = agent.lastToolCallLog
+            let parsed = Self.extractThinking(raw)
             messages[idx] = ConversationMessage(
                 id: streamingId,
                 role: .assistant,
@@ -208,12 +208,12 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
         elapsedMs: Int64
     ) {
         lastModelId = modelId
-        let timeline = ToolCallMapper.map(toolLog, totalMs: elapsedMs)
-        let parsed = ToolCallMapper.extractThinking(rawText)
+        let timeline = toolLog
+        let parsed = Self.extractThinking(rawText)
         let usage = TokenUsage(
-            promptTokens: Int32(ToolCallMapper.estimateTokens(prompt)),
-            completionTokens: Int32(ToolCallMapper.estimateTokens(rawText)),
-            totalTokens: Int32(ToolCallMapper.estimateTokens(prompt) + ToolCallMapper.estimateTokens(rawText))
+            promptTokens: Int32(Self.estimateTokens(prompt)),
+            completionTokens: Int32(Self.estimateTokens(rawText)),
+            totalTokens: Int32(Self.estimateTokens(prompt) + Self.estimateTokens(rawText))
         )
         latestDiagnostics = AgentDiagnostics(
             usage: usage,
@@ -239,9 +239,9 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
         modelId: String?
     ) {
         let usage = TokenUsage(
-            promptTokens: Int32(ToolCallMapper.estimateTokens(prompt)),
-            completionTokens: Int32(ToolCallMapper.estimateTokens(text)),
-            totalTokens: Int32(ToolCallMapper.estimateTokens(prompt) + ToolCallMapper.estimateTokens(text))
+            promptTokens: Int32(Self.estimateTokens(prompt)),
+            completionTokens: Int32(Self.estimateTokens(text)),
+            totalTokens: Int32(Self.estimateTokens(prompt) + Self.estimateTokens(text))
         )
         latestDiagnostics = AgentDiagnostics(
             usage: usage,
@@ -440,4 +440,42 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
     }
 
     private let chatVariableKeys: Set<String> = ["text", "input", "message", "code"]
+
+    private static func extractThinking(_ text: String) -> (visible: String, thinking: String?) {
+        let bracketPattern = #"\[\[thinking\]\](.*?)\[\[/thinking\]\]"#
+        if let regex = try? NSRegularExpression(pattern: bracketPattern, options: [.dotMatchesLineSeparators]),
+           let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) {
+            let nsString = text as NSString
+            let thinking = nsString.substring(with: match.range(at: 1))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let visible = regex.stringByReplacingMatches(
+                in: text,
+                options: [],
+                range: NSRange(location: 0, length: nsString.length),
+                withTemplate: ""
+            ).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (visible, thinking.isEmpty ? nil : thinking)
+        }
+        let xmlPattern = #"<thinking>(.*?)</thinking>"#
+        guard let regex = try? NSRegularExpression(pattern: xmlPattern, options: [.dotMatchesLineSeparators]) else {
+            return (text, nil)
+        }
+        let nsString = text as NSString
+        let results = regex.matches(in: text, options: [], range: NSRange(location: 0, length: nsString.length))
+        guard let match = results.first else {
+            return (text, nil)
+        }
+        let thinking = nsString.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let visible = regex.stringByReplacingMatches(
+            in: text,
+            options: [],
+            range: NSRange(location: 0, length: nsString.length),
+            withTemplate: ""
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (visible, thinking.isEmpty ? nil : thinking)
+    }
+
+    private static func estimateTokens(_ text: String) -> Int {
+        max(text.count / 4, 1)
+    }
 }

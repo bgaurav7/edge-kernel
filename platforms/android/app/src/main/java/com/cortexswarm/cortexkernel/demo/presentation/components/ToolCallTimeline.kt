@@ -24,11 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.cortexkernel.demo.presentation.chat.ToolCallUiModel
+import com.cortexswarm.cortexkernel.demo.presentation.chat.ToolCallUi
 
 @Composable
 fun ToolCallTimeline(
-    toolCalls: List<ToolCallUiModel>,
+    toolCalls: List<ToolCallUi>,
     modifier: Modifier = Modifier,
 ) {
     if (toolCalls.isEmpty()) return

@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.demo.domain.templates
 
-import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
+import com.cortexswarm.cortexkernel.demo.domain.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 
 object BuiltInTemplates {

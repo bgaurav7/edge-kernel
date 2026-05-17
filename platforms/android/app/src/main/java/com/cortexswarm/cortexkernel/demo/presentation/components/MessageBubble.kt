@@ -23,11 +23,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatMessageUiModel
+import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatMessageUi
 
 @Composable
 fun MessageBubble(
-    message: ChatMessageUiModel,
+    message: ChatMessageUi,
     modifier: Modifier = Modifier,
 ) {
     val isUser = message.role == ChatRole.USER

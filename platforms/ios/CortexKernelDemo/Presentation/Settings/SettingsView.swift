@@ -39,10 +39,10 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Structured Output (JSON Mode)", isOn: Binding(
-                        get: { viewModel.isJsonModeEnabled && viewModel.modelInfo.supportsStructuredOutput },
+                        get: { viewModel.isJsonModeEnabled && viewModel.modelInfo.supportsStructuredOutput() },
                         set: { viewModel.setJsonModeEnabled($0) }
                     ))
-                    .disabled(!viewModel.modelInfo.supportsStructuredOutput)
+                    .disabled(!viewModel.modelInfo.supportsStructuredOutput())
 
                     Picker("Tool Choice", selection: Binding(
                         get: { viewModel.toolChoiceMode },
@@ -52,7 +52,7 @@ struct SettingsView: View {
                             Text(String(describing: mode).uppercased()).tag(mode)
                         }
                     }
-                    .disabled(!viewModel.modelInfo.supportsToolCalling)
+                    .disabled(!viewModel.modelInfo.supportsToolCalling())
                 } header: {
                     Text("Advanced Inference")
                 }

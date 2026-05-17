@@ -1,31 +1,21 @@
 import CortexKernel
 import CortexKernelCore
-
 import Foundation
 import Observation
 
 @MainActor
 @Observable
 final class ChatViewModel {
-    private let sendMessage: SendMessageUseCase
-    private let clearChat: ClearChatUseCase
-    private let cancelGeneration: CancelGenerationUseCase
     private let repository: ChatRepository
 
-    init(
-        sendMessage: SendMessageUseCase,
-        clearChat: ClearChatUseCase,
-        cancelGeneration: CancelGenerationUseCase,
-        repository: ChatRepository
-    ) {
-        self.sendMessage = sendMessage
-        self.clearChat = clearChat
-        self.cancelGeneration = cancelGeneration
+    init(repository: ChatRepository) {
         self.repository = repository
     }
 
-    var messages: [ChatMessageViewData] {
-        repository.messages.map { $0.toViewData(showThinking: repository.executionPreferences.showThinking) }
+    var messages: [ChatMessageUi] {
+        repository.messages.map {
+            $0.toUiModel(showThinking: repository.executionPreferences.showThinking)
+        }
     }
 
     var isLoading: Bool { repository.isLoading }
@@ -40,13 +30,13 @@ final class ChatViewModel {
     func onIntent(_ intent: ChatIntent) {
         switch intent {
         case .send(let text):
-            Task { await sendMessage(text) }
+            Task { await repository.sendMessage(text) }
         case .sendImage(let data, let mime, let prompt):
             Task { await repository.sendImage(data, mimeType: mime, prompt: prompt) }
         case .clear:
-            clearChat()
+            repository.clear()
         case .stopGeneration:
-            cancelGeneration()
+            repository.stopGeneration()
         case .dismissError:
             repository.dismissError()
         }

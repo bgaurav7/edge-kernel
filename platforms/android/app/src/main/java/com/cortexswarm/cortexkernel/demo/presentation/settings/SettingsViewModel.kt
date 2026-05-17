@@ -3,14 +3,7 @@ package com.cortexswarm.cortexkernel.demo.presentation.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
-import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
-import com.cortexswarm.cortexkernel.demo.domain.usecases.GetPluginsUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.GetTemplatesUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.SelectTemplateUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.SendMessageUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.SetPluginEnabledUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.UpdateInstructionsUseCase
-import com.cortexswarm.cortexkernel.demo.domain.usecases.UpdateTemplateVariablesUseCase
+import com.cortexswarm.cortexkernel.demo.domain.PromptTemplateSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,13 +13,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
-    private val updateInstructions: UpdateInstructionsUseCase,
-    private val sendMessage: SendMessageUseCase,
-    private val getTemplates: GetTemplatesUseCase,
-    private val selectTemplate: SelectTemplateUseCase,
-    private val updateTemplateVariables: UpdateTemplateVariablesUseCase,
-    private val getPlugins: GetPluginsUseCase,
-    private val setPluginEnabledUseCase: SetPluginEnabledUseCase,
     private val repository: ChatRepository,
 ) : ViewModel() {
 
@@ -60,7 +46,7 @@ class SettingsViewModel(
         SettingsUiState(
             instructions = repo.instructions,
             showAppliedConfirmation = confirmed,
-            templates = getTemplates(),
+            templates = repository.getAvailableTemplates(),
             selectedTemplate = repo.selected,
             activeTemplate = repo.active,
             templateVariables = repo.variables,
@@ -75,16 +61,16 @@ class SettingsViewModel(
             showThinking = prefs.showThinking,
             showDiagnostics = prefs.showDiagnostics,
             modelInfo = repository.getModelInfo(),
-            plugins = getPlugins(),
+            plugins = repository.getPlugins(),
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SettingsUiState(templates = getTemplates()),
+        initialValue = SettingsUiState(templates = repository.getAvailableTemplates()),
     )
 
     fun applyInstructions(text: String) {
-        updateInstructions(text)
+        repository.updateInstructions(text)
         showConfirmation.update { true }
     }
 
@@ -95,7 +81,7 @@ class SettingsViewModel(
     fun onSelectTemplate(template: PromptTemplateSummary?) {
         templateError.value = null
         try {
-            selectTemplate(template?.id)
+            repository.selectTemplate(template?.id)
         } catch (e: IllegalArgumentException) {
             templateError.value = e.message
         }
@@ -103,7 +89,7 @@ class SettingsViewModel(
 
     fun setVariable(key: String, value: String) {
         templateError.value = null
-        updateTemplateVariables(mapOf(key to value))
+        repository.updateTemplateVariables(mapOf(key to value))
     }
 
     fun applyTemplate() {
@@ -128,7 +114,7 @@ class SettingsViewModel(
             return
         }
         viewModelScope.launch {
-            sendMessage(preview)
+            repository.sendMessage(preview)
             showTemplateApplied.update { true }
         }
     }
@@ -166,7 +152,7 @@ class SettingsViewModel(
     }
 
     fun setPluginEnabled(pluginName: String, enabled: Boolean) {
-        setPluginEnabledUseCase(pluginName, enabled)
+        repository.setPluginEnabled(pluginName, enabled)
         refreshPlugins.update { it + 1 }
     }
 

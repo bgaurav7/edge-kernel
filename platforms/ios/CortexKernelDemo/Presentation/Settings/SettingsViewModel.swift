@@ -6,13 +6,6 @@ import CortexKernelCore
 @MainActor
 @Observable
 final class SettingsViewModel {
-    private let updateInstructions: UpdateInstructionsUseCase
-    private let sendMessage: SendMessageUseCase
-    private let getTemplates: GetTemplatesUseCase
-    private let selectTemplate: SelectTemplateUseCase
-    private let updateTemplateVariables: UpdateTemplateVariablesUseCase
-    private let getPlugins: GetPluginsUseCase
-    private let setPluginEnabledUseCase: SetPluginEnabledUseCase
     private let repository: ChatRepository
 
     var instructions: String = ""
@@ -20,7 +13,7 @@ final class SettingsViewModel {
     var showTemplateAppliedConfirmation = false
     var templateError: String?
 
-    var templates: [PromptTemplateSummary] { getTemplates() }
+    var templates: [PromptTemplateSummary] { repository.getAvailableTemplates() }
     var selectedTemplate: PromptTemplateSummary? { repository.selectedTemplate }
     var activeTemplate: PromptTemplateSummary? { repository.activeTemplate }
     var templateVariables: [String: String] { repository.templateVariables }
@@ -32,7 +25,7 @@ final class SettingsViewModel {
     var showThinking: Bool { repository.executionPreferences.showThinking }
     var showDiagnostics: Bool { repository.executionPreferences.showDiagnostics }
     var modelInfo: CortexKernelCore.ModelInfo { repository.getModelInfo() }
-    var plugins: [PluginSummary] { getPlugins() }
+    var plugins: [PluginSummary] { repository.getPlugins() }
 
     var renderedPreview: String {
         repository.renderSelectedTemplatePreview().text
@@ -42,29 +35,13 @@ final class SettingsViewModel {
         repository.renderSelectedTemplatePreview().hasUnresolvedPlaceholders
     }
 
-    init(
-        updateInstructions: UpdateInstructionsUseCase,
-        sendMessage: SendMessageUseCase,
-        getTemplates: GetTemplatesUseCase,
-        selectTemplate: SelectTemplateUseCase,
-        updateTemplateVariables: UpdateTemplateVariablesUseCase,
-        getPlugins: GetPluginsUseCase,
-        setPluginEnabledUseCase: SetPluginEnabledUseCase,
-        repository: ChatRepository
-    ) {
-        self.updateInstructions = updateInstructions
-        self.sendMessage = sendMessage
-        self.getTemplates = getTemplates
-        self.selectTemplate = selectTemplate
-        self.updateTemplateVariables = updateTemplateVariables
-        self.getPlugins = getPlugins
-        self.setPluginEnabledUseCase = setPluginEnabledUseCase
+    init(repository: ChatRepository) {
         self.repository = repository
         instructions = repository.instructions
     }
 
     func apply(_ text: String) {
-        updateInstructions(text)
+        repository.updateInstructions(text)
         instructions = repository.instructions
         showAppliedConfirmation = true
     }
@@ -75,12 +52,12 @@ final class SettingsViewModel {
 
     func onSelectTemplate(_ template: PromptTemplateSummary?) {
         templateError = nil
-        selectTemplate(templateId: template?.templateId)
+        repository.selectTemplate(template?.templateId)
     }
 
     func setVariable(_ key: String, value: String) {
         templateError = nil
-        _ = updateTemplateVariables([key: value])
+        _ = repository.updateTemplateVariables([key: value])
     }
 
     func applyTemplate() {
@@ -104,7 +81,7 @@ final class SettingsViewModel {
             templateError = "Fill all template variables before sending"
             return
         }
-        await sendMessage(preview)
+        await repository.sendMessage(preview)
         showTemplateAppliedConfirmation = true
     }
 
@@ -137,6 +114,6 @@ final class SettingsViewModel {
     }
 
     func setPluginEnabled(_ pluginName: String, enabled: Bool) {
-        setPluginEnabledUseCase(pluginName: pluginName, enabled: enabled)
+        repository.setPluginEnabled(pluginName: pluginName, enabled: enabled)
     }
 }
