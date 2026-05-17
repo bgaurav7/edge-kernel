@@ -5,6 +5,8 @@ SHELL := /bin/bash
 CORE_ROOT ?= $(abspath $(CURDIR)/../cortexkernel-core)
 ANDROID_DIR := platforms/android
 IOS_DEMO_PROJECT := platforms/ios/CortexKernelDemo.xcodeproj
+IOS_DEMO_SCHEME := CortexKernelDemo
+IOS_DEMO_DERIVED := build/ios-demo
 
 # Model selection — keep in sync with cortexkernel-core/Makefile
 MODEL_ID   ?= gemma-4-e2b
@@ -33,7 +35,9 @@ help:
 	@echo "CortexKernel — run from repo root"
 	@echo ""
 	@echo "  make dev a            Android demo: build/install/logcat"
+	@echo "  make clean a          Gradle clean for Android demo app only"
 	@echo "  make dev i            iOS demo: build Simulator/device + logs"
+	@echo "  make clean i          Remove iOS demo DerivedData (build/ios-demo)"
 	@echo ""
 	@echo "  make test             Unit tests: Android + iOS (pass/fail + coverage summary)"
 	@echo "  make test a           Android: JUnit + JaCoCo line coverage report"
@@ -53,14 +57,36 @@ _check-core-root:
 	  exit 1; \
 	}
 
-.PHONY: dev test a i
+.PHONY: dev test clean a i
 a:
 	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
-	  printf '%s\n' "Use: make dev a  or  make test a" >&2; exit 1; fi
+	  printf '%s\n' "Use: make dev a, make clean a, or make test a" >&2; exit 1; fi
 
 i:
 	@if [ "$(MAKECMDGOALS)" = "i" ]; then \
-	  printf '%s\n' "Use: make dev i  or  make test i" >&2; exit 1; fi
+	  printf '%s\n' "Use: make dev i, make clean i, or make test i" >&2; exit 1; fi
+
+clean:
+	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	if [ -n "$$_a" ] && [ -n "$$_i" ]; then \
+	  printf '%s\n' "Specify only one of a or i after clean." >&2; exit 1; \
+	fi; \
+	if [ -n "$$_a" ]; then $(MAKE) _clean-android-demo; \
+	elif [ -n "$$_i" ]; then $(MAKE) _clean-ios-demo; \
+	else printf '%s\n' "Use: make clean a  or  make clean i" >&2; exit 1; fi
+
+_clean-android-demo:
+	@test -x "$(ANDROID_DIR)/gradlew" || { echo "Missing $(ANDROID_DIR)/gradlew" >&2; exit 1; }; \
+	cd "$(ANDROID_DIR)" && ./gradlew ':app:clean'
+
+_clean-ios-demo:
+	@test -d "$(IOS_DEMO_PROJECT)" || { echo "Missing $(IOS_DEMO_PROJECT)" >&2; exit 1; }; \
+	rm -rf "$(IOS_DEMO_DERIVED)"; \
+	xcodebuild clean \
+	  -project "$(IOS_DEMO_PROJECT)" \
+	  -scheme "$(IOS_DEMO_SCHEME)" \
+	  -derivedDataPath "$(IOS_DEMO_DERIVED)" \
+	  -destination 'generic/platform=iOS Simulator'
 
 dev: _check-core-root
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
