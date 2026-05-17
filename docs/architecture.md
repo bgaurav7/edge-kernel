@@ -245,6 +245,12 @@ optional packages as needed:
 .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelAiLiteRtLm")
 ```
 
+Add **`Kit` products** to the app target (e.g. `CortexKernelCoreKit`,
+`CortexKernelAiLiteRtLmKit`). **`import` in Swift:** `CortexKernelCore` for shared types;
+`CortexKernelAiLiteRtLmKit` when using `LiteRtLmConnectorFactory`; Gluecodium connector
+types can use `import CortexKernelAiLiteRtLm` when the Kit product is linked. See
+`cortexkernel-core/CONVENTIONS.md` §7.
+
 Build xcframeworks first:
 
 ```bash

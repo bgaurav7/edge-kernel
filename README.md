@@ -66,6 +66,10 @@ For on-device LiteRT-LM inference, add the optional AAR and a connector adapter 
 .package(path: "path/to/cortexkernel/platforms/ios/CortexKernel")
 ```
 
+Link native layers via `CortexKernelCoreKit` / `CortexKernelAiLiteRtLmKit` from
+`cortexkernel-core` (see [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for link vs
+`import` rules).
+
 > Requires **iOS 17+** and **Swift 6**.
 
 ---

@@ -82,8 +82,19 @@ Add optional SPM products to your app target (demo also links `CortexKernel`):
 .product(name: "CortexKernelAiLiteRtLmKit", package: "CortexKernelAiLiteRtLm"),
 ```
 
-Create connectors via `LiteRtLmConnectorFactory` (re-exported Gluecodium types from
-`import CortexKernelAiLiteRtLmKit`). No manual native load step is required on iOS.
+**Link vs `import`:** Xcode links the `Kit` products above. In Swift source, use the module
+that matches what you need (full rules in `cortexkernel-core/CONVENTIONS.md` §7):
+
+| Link (`Package.swift` / Xcode) | Typical `import` |
+|---|---|
+| `CortexKernelCoreKit` | `import CortexKernelCore` |
+| `CortexKernelAiLiteRtLmKit` | `import CortexKernelAiLiteRtLmKit` (factories) or `import CortexKernelAiLiteRtLm` (types only) |
+| `CortexKernel` | `import CortexKernel` |
+
+There is no `import CortexKernelCoreKit` — Core’s Kit wrapper is binary-only.
+
+Create connectors via `LiteRtLmConnectorFactory` (`import CortexKernelAiLiteRtLmKit`). No
+manual native load step is required on iOS.
 
 ```swift
 import CortexKernelAiLiteRtLmKit
