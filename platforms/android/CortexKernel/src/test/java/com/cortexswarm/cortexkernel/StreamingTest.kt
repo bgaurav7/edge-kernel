@@ -1,16 +1,15 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.ChatMessage
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.FinishReason
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.StreamChunk
 import com.cortexswarm.cortexkernel.connectors.isFinal
+import com.cortexswarm.cortexkernel.connectors.makeInferenceResult
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -34,12 +33,12 @@ class StreamingTest {
 
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: CoreExecutionSettings,
-        ): CoreInferenceResult = InferenceResult(text = fallbackText)
+            settings: ExecutionSettings,
+        ): InferenceResult = makeInferenceResult(text = fallbackText)
 
         override fun runCompletionStreaming(
             messages: List<ChatMessage>,
-            settings: CoreExecutionSettings,
+            settings: ExecutionSettings,
         ): Flow<StreamChunk> = flow { chunks.forEach { emit(it) } }
 
         override fun fetchModelInfo(): ModelInfo =
@@ -47,7 +46,7 @@ class StreamingTest {
     }
 
     private fun buildKernel(connector: ChatCompletionConnector): CortexKernel =
-        CortexKernel.builder().addChatCompletionConnector(connector).build()
+        CortexKernel.builder().withChatCompletion(connector).build()
 
     private fun textChunk(text: String, index: Int = 0): StreamChunk =
         StreamChunk(text, index, emptyMap())
@@ -82,8 +81,8 @@ class StreamingTest {
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(
                 messages: List<ChatMessage>,
-                settings: CoreExecutionSettings,
-            ) = InferenceResult(text = "full text")
+                settings: ExecutionSettings,
+            ) = makeInferenceResult(text = "full text")
 
             override fun fetchModelInfo(): ModelInfo =
                 ModelInfo("m2", attributes = emptyMap())

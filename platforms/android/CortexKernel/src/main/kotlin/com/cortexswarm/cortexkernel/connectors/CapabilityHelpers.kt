@@ -1,30 +1,19 @@
 package com.cortexswarm.cortexkernel.connectors
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-
 /**
- * Convenience extensions for [ModelInfo] to check for specific capabilities.
- *
- * These helpers look for conventional keys in the [ModelInfo.attributes] map
- * populated by connectors.
+ * Extension properties for [ModelInfo] to check for specific model capabilities.
  */
-
-/** True if the model supports image content parts. */
 fun ModelInfo.supportsVision(): Boolean =
-    attributes["supports_vision"]?.toBoolean() ?: false
+    attributes["supports_vision"]?.lowercase() == "true"
 
-/** True if the model supports audio content parts. */
 fun ModelInfo.supportsAudio(): Boolean =
-    attributes["supports_audio"]?.toBoolean() ?: false
+    attributes["supports_audio"]?.lowercase() == "true"
 
-/** True if the model supports automatic tool calling. */
 fun ModelInfo.supportsToolCalling(): Boolean =
-    attributes["supports_tool_calling"]?.toBoolean() ?: false
+    attributes["supports_tool_calling"]?.lowercase() == "true"
 
-/** True if the model supports structured output (constrained decoding). */
 fun ModelInfo.supportsStructuredOutput(): Boolean =
-    attributes["supports_structured_output"]?.toBoolean() ?: false
+    attributes["supports_structured_output"]?.lowercase() == "true"
 
-/** Returns the set of supported modalities reported by the model. */
-fun ModelInfo.supportedModalities(): Set<String> =
-    attributes["supported_modalities"]?.split(",")?.map { it.trim() }?.toSet() ?: emptySet()
+fun ModelInfo.supportsEmbeddings(): Boolean =
+    attributes["supports_embeddings"]?.lowercase() == "true"

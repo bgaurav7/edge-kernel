@@ -25,8 +25,8 @@ class AppContainer {
 
     private val connector = StubConnector()
     private val kernel = CortexKernel.builder()
-        .addChatCompletionConnector(connector)
-        .addPlugin(EchoPlugin.plugin)
+        .withChatCompletion(connector)
+        .withPlugin(EchoPlugin.plugin)
         .build()
 
     val chatRepository: ChatRepository = ChatRepositoryImpl(kernel, connector)

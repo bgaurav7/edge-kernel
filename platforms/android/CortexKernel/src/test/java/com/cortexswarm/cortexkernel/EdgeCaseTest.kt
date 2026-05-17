@@ -1,18 +1,8 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
-import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.isFinal
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.kernel.ServiceNotFoundException
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
@@ -33,7 +23,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class EdgeCaseTest {
 
-    private val stubModelInfo = ModelInfo("stub", attributes = emptyMap())
+    private val stubModelInfo = ModelInfo("stub", emptyMap())
 
     private fun echoPlugin() = Plugin.builder("Echo", "Echoes text")
         .addFunction(kernelFunction("echo") { args ->
@@ -47,18 +37,21 @@ class EdgeCaseTest {
             var callCount = 0
             override fun runCompletion(
                 messages: List<ChatMessage>,
-                settings: CoreExecutionSettings,
-            ): CoreInferenceResult {
+                settings: ExecutionSettings,
+            ): InferenceResult {
                 callCount++
                 return InferenceResult(
-                    toolCalls = listOf(ToolCall("cx", "Echo.echo", mapOf("text" to "hi"))),
+                    "",
+                    FinishReason.STOP,
+                    listOf(ToolCall("cx", "Echo.echo", mapOf("text" to "hi"))),
+                    emptyMap()
                 )
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
         val kernel = CortexKernel.builder()
-            .addChatCompletionConnector(connector)
-            .addPlugin(echoPlugin())
+            .withChatCompletion(connector)
+            .withPlugin(echoPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
 
@@ -94,19 +87,19 @@ class EdgeCaseTest {
     @Test
     fun `empty plugin registry at invoke hides tools from connector`() {
         val connector = object : ChatCompletionConnector {
-            var lastSettings: CoreExecutionSettings? = null
+            var lastSettings: ExecutionSettings? = null
             override fun runCompletion(
                 messages: List<ChatMessage>,
-                settings: CoreExecutionSettings,
-            ): CoreInferenceResult {
+                settings: ExecutionSettings,
+            ): InferenceResult {
                 lastSettings = settings
-                return InferenceResult(text = "done")
+                return InferenceResult("done", FinishReason.STOP, emptyList(), emptyMap())
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
         val kernel = CortexKernel.builder()
-            .addChatCompletionConnector(connector)
-            .addPlugin(echoPlugin())
+            .withChatCompletion(connector)
+            .withPlugin(echoPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
 
@@ -120,11 +113,11 @@ class EdgeCaseTest {
     @Test
     fun `empty prompt returns response without crashing`() {
         val connector = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
-                InferenceResult(text = "")
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+                InferenceResult("", FinishReason.STOP, emptyList(), emptyMap())
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
-        val agent = ChatCompletionAgent(CortexKernel.builder().addChatCompletionConnector(connector).build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val response = agent.invoke("")
         assertNotNull(response)
         assertEquals("", response.text)
@@ -133,11 +126,11 @@ class EdgeCaseTest {
     @Test
     fun `whitespace-only prompt handled without crashing`() {
         val connector = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
-                InferenceResult(text = "ok")
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+                InferenceResult("ok", FinishReason.STOP, emptyList(), emptyMap())
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
-        val agent = ChatCompletionAgent(CortexKernel.builder().addChatCompletionConnector(connector).build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val response = agent.invoke("   ")
         assertNotNull(response)
     }
@@ -147,26 +140,26 @@ class EdgeCaseTest {
     @Test(expected = RuntimeException::class)
     fun `connector exception propagates out of invoke`() {
         val connector = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings): CoreInferenceResult =
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult =
                 throw RuntimeException("connector down")
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
-        val agent = ChatCompletionAgent(CortexKernel.builder().addChatCompletionConnector(connector).build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         agent.invoke("trigger")
     }
 
     @Test
     fun `connector exception propagates through invokeStreaming flow`() = runTest {
         val connector = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings): CoreInferenceResult =
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult =
                 throw RuntimeException("stream down")
             override fun runCompletionStreaming(
                 messages: List<ChatMessage>,
-                settings: CoreExecutionSettings,
+                settings: ExecutionSettings,
             ): Flow<StreamChunk> = flow { throw RuntimeException("stream down") }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
-        val agent = ChatCompletionAgent(CortexKernel.builder().addChatCompletionConnector(connector).build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         var caught = false
         try {
             agent.invokeStreaming("trigger").toList()
@@ -181,11 +174,11 @@ class EdgeCaseTest {
     @Test
     fun `empty streaming response — only final chunk emitted`() = runTest {
         val connector = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
-                InferenceResult(text = "")
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+                InferenceResult("", FinishReason.STOP, emptyList(), emptyMap())
             override fun runCompletionStreaming(
                 messages: List<ChatMessage>,
-                settings: CoreExecutionSettings,
+                settings: ExecutionSettings,
             ): Flow<StreamChunk> = flow {
                 val chunk = StreamChunk("", 0, emptyMap())
                 chunk.finishReason = FinishReason.STOP
@@ -193,7 +186,7 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
-        val agent = ChatCompletionAgent(CortexKernel.builder().addChatCompletionConnector(connector).build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val chunks = agent.invokeStreaming("empty").toList()
         assertEquals(1, chunks.size)
         assertTrue(chunks[0].isFinal)
@@ -208,16 +201,16 @@ class EdgeCaseTest {
             .build()
         val connector = object : ChatCompletionConnector {
             private var call = 0
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings): CoreInferenceResult {
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult {
                 return if (call++ == 0) {
-                    InferenceResult(toolCalls = listOf(ToolCall("c1", "Empty.fn", emptyMap())))
+                    InferenceResult("", FinishReason.STOP, listOf(ToolCall("c1", "Empty.fn", emptyMap())), emptyMap())
                 } else {
-                    InferenceResult(text = "Done with empty result.")
+                    InferenceResult("Done with empty result.", FinishReason.STOP, emptyList(), emptyMap())
                 }
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
-        val kernel = CortexKernel.builder().addChatCompletionConnector(connector).addPlugin(emptyPlugin).build()
+        val kernel = CortexKernel.builder().withChatCompletion(connector).withPlugin(emptyPlugin).build()
         val agent = ChatCompletionAgent(kernel = kernel)
 
         val response = agent.invoke("call empty fn")
@@ -233,11 +226,11 @@ class EdgeCaseTest {
     fun `sequential invocations on same agent maintain separate history turns`() {
         val connector = object : ChatCompletionConnector {
             private var call = 0
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
-                InferenceResult(text = "reply${++call}")
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+                InferenceResult("reply${++call}", FinishReason.STOP, emptyList(), emptyMap())
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
-        val agent = ChatCompletionAgent(CortexKernel.builder().addChatCompletionConnector(connector).build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
 
         val r1 = agent.invoke("first")
         val r2 = agent.invoke("second")
@@ -256,21 +249,24 @@ class EdgeCaseTest {
             private var call = 0
             override fun runCompletion(
                 messages: List<ChatMessage>,
-                settings: CoreExecutionSettings,
-            ): CoreInferenceResult {
+                settings: ExecutionSettings,
+            ): InferenceResult {
                 if (call++ == 0) {
                     return InferenceResult(
-                        toolCalls = listOf(ToolCall("c1", "Fail.boom", emptyMap())),
+                        "",
+                        FinishReason.STOP,
+                        listOf(ToolCall("c1", "Fail.boom", emptyMap())),
+                        emptyMap()
                     )
                 }
-                return InferenceResult(text = "Recovered after failure.")
+                return InferenceResult("Recovered after failure.", FinishReason.STOP, emptyList(), emptyMap())
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
 
         val kernel = CortexKernel.builder()
-            .addChatCompletionConnector(connector)
-            .addPlugin(failPlugin)
+            .withChatCompletion(connector)
+            .withPlugin(failPlugin)
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
 

@@ -31,7 +31,7 @@ private final class FakeStreamingConnector: ChatCompletionConnector, @unchecked 
 }
 
 private func buildKernel(_ connector: any ChatCompletionConnector) -> CortexKernel {
-    CortexKernel.builder().addChatCompletionConnector(connector).build()
+    CortexKernel.builder().withChatCompletion(connector).build()
 }
 
 // MARK: - StreamChunk model
@@ -103,7 +103,7 @@ struct StreamChunkOrderTests {
 
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
         var collected: [StreamChunk] = []
-        for try await chunk in try agent.invokeStreaming("hi") {
+        for try await chunk in try agent.invokeStreaming(userMessage: "hi") {
             collected.append(chunk)
             if chunk.isFinal { break }
         }
@@ -122,12 +122,12 @@ struct StreamChunkOrderTests {
         ]
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
 
-        for try await chunk in try agent.invokeStreaming("tell me") {
+        for try await chunk in try agent.invokeStreaming(userMessage: "tell me") {
             if chunk.isFinal { break }
         }
 
         var secondCallChunks = 0
-        for try await _ in try agent.invokeStreaming("again") {
+        for try await _ in try agent.invokeStreaming(userMessage: "again") {
             secondCallChunks += 1
         }
         #expect(secondCallChunks > 0)
@@ -141,7 +141,7 @@ struct StreamChunkOrderTests {
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
 
         var collected: [StreamChunk] = []
-        for try await chunk in try agent.invokeStreaming("empty") {
+        for try await chunk in try agent.invokeStreaming(userMessage: "empty") {
             collected.append(chunk)
             if chunk.isFinal { break }
         }
@@ -168,12 +168,12 @@ struct StreamingCancellationTests {
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: chunks)))
 
         var partialCount = 0
-        for try await chunk in try agent.invokeStreaming("go") {
+        for try await chunk in try agent.invokeStreaming(userMessage: "go") {
             if !chunk.isFinal { partialCount += 1 }
             if partialCount == 3 { break }
         }
 
-        let response = try agent.invoke("follow-up")
+        let response = try agent.invoke(userMessage: "follow-up")
         #expect(!response.text.isEmpty || response.text.isEmpty)
     }
 }

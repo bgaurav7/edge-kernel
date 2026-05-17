@@ -3,9 +3,9 @@ package com.cortexswarm.cortexkernel.plugins
 /**
  * A named, self-contained collection of [KernelFunctionDefinition]s.
  *
- * Plugins are registered with [com.cortexswarm.cortexkernel.kernel.KernelBuilder.addPlugin]
- * and can be looked up or invoked through
- * [com.cortexswarm.cortexkernel.kernel.CortexKernel.invokeFunction].
+ * Plugins are registered with [com.cortexswarm.cortexkernel.kernel.KernelBuilder.withPlugin]
+ * and functions are looked up via [PluginRegistry.getFunction] then invoked on
+ * [KernelFunctionDefinition].
  *
  * Use [Plugin.builder] for ergonomic construction:
  *

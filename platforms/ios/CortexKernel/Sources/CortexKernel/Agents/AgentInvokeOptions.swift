@@ -17,14 +17,14 @@ public struct AgentInvokeOptions: @unchecked Sendable {
     /// Sets `executionSettings.toolChoice` to AUTO.
     public func withAutoToolChoice() -> AgentInvokeOptions {
         var options = self
-        options.executionSettings.toolChoice = .auto()
+        options.executionSettings.toolChoice = ToolChoice.auto
         return options
     }
 
     /// Sets `executionSettings.toolChoice` to NONE (disables tool calling).
     public func withNoToolChoice() -> AgentInvokeOptions {
         var options = self
-        options.executionSettings.toolChoice = .none()
+        options.executionSettings.toolChoice = ToolChoice.none
         return options
     }
 

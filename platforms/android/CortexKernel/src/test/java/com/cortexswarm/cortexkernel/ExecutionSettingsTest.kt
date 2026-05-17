@@ -18,15 +18,17 @@ class ExecutionSettingsTest {
         val constraint = ConstrainedDecoding(ConstraintType.JSON_SCHEMA, "{}")
         
         val settings = ExecutionSettings(
-            temperature = 0.7,
+            temperature = 0.7f,
             maxTokens = 100,
-            topP = 0.9,
-            enableThinking = true,
-            toolChoice = toolChoice,
-            constrainedDecoding = constraint,
+            topP = 0.9f,
             stopSequences = listOf("END"),
-            candidateCount = 1
-        )
+            candidateCount = 1,
+            tools = emptyList()
+        ).apply {
+            this.enableThinking = true
+            this.toolChoice = toolChoice
+            this.constrainedDecoding = constraint
+        }
 
         assertEquals(0.7f, settings.temperature)
         assertEquals(100, settings.maxTokens)

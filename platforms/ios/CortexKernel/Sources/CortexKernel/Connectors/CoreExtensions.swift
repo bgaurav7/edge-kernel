@@ -1,195 +1,127 @@
-@preconcurrency import CortexKernelCore
+import Foundation
+import CortexKernelCore
 
-// MARK: - ExecutionSettings factory
-
-/// Ergonomic factory for `CortexKernelCore.ExecutionSettings` with SDK-friendly defaults.
-///
-/// Accepts the optional `Double`-typed parameters used in the legacy CortexKernel API and
-/// maps them to the Core `Float` / `Int32` fields, filling in sensible defaults.
-public func makeExecutionSettings(
-    temperature: Double = 0.0,
-    maxTokens: Int? = nil,
-    topP: Double = 1.0,
-    tools: [ToolDefinition] = [],
-    toolChoice: ToolChoice? = nil,
-    constrainedDecoding: ConstrainedDecoding? = nil,
-    enableThinking: Bool = false,
-    stopSequences: [String] = [],
-    candidateCount: Int = 1
-) -> ExecutionSettings {
-    var s = ExecutionSettings(
-        temperature: Float(temperature),
-        maxTokens: Int32(maxTokens ?? 0),
-        topP: Float(topP),
-        stopSequences: stopSequences,
-        candidateCount: Int32(candidateCount),
-        tools: tools,
-        enableThinking: enableThinking
-    )
-    s.toolChoice = toolChoice
-    s.constrainedDecoding = constrainedDecoding
-    return s
-}
-
-// MARK: - ConstrainedDecoding factory
-
-public extension ConstrainedDecoding {
-    /// Convenience factory for JSON-mode constrained decoding.
-    static func json() -> ConstrainedDecoding {
+public enum CoreExtensions {
+    public static func jsonDecoding() -> ConstrainedDecoding {
         ConstrainedDecoding(type: .jsonSchema, constraint: "{}")
     }
 
-    /// Convenience factory for JSON Schema-constrained decoding.
-    static func schema(_ jsonSchema: String) -> ConstrainedDecoding {
-        ConstrainedDecoding(type: .jsonSchema, constraint: jsonSchema)
+    public static func schemaDecoding(_ schema: String) -> ConstrainedDecoding {
+        ConstrainedDecoding(type: .jsonSchema, constraint: schema)
     }
 
-    /// Convenience factory for Regex-constrained decoding.
-    static func regex(_ pattern: String) -> ConstrainedDecoding {
+    public static func regexDecoding(_ pattern: String) -> ConstrainedDecoding {
         ConstrainedDecoding(type: .regex, constraint: pattern)
     }
 }
 
-// MARK: - ToolChoice factory
+extension ConstrainedDecoding {
+    public static func json() -> ConstrainedDecoding {
+        ConstrainedDecoding(type: .jsonSchema, constraint: "{}")
+    }
 
-public extension ToolChoice {
-    /// Convenience factory for AUTO tool selection.
-    static func auto() -> ToolChoice {
+    public static func jsonSchema(_ schema: String) -> ConstrainedDecoding {
+        ConstrainedDecoding(type: .jsonSchema, constraint: schema)
+    }
+
+    public static func regex(_ pattern: String) -> ConstrainedDecoding {
+        ConstrainedDecoding(type: .regex, constraint: pattern)
+    }
+}
+
+extension ToolChoice {
+    public static func tool(_ name: String) -> ToolChoice {
+        ToolChoice(mode: .required, forcedToolName: name)
+    }
+
+    public static var auto: ToolChoice {
         ToolChoice(mode: .auto, forcedToolName: nil)
     }
 
-    /// Convenience factory for NONE tool selection.
-    static func none() -> ToolChoice {
+    public static var none: ToolChoice {
         ToolChoice(mode: .none, forcedToolName: nil)
     }
-
-    /// Convenience factory for REQUIRED tool selection forcing a specific tool.
-    static func tool(_ name: String) -> ToolChoice {
-        ToolChoice(mode: .required, forcedToolName: name)
-    }
 }
 
-// MARK: - InferenceResult factory
+public func makeExecutionSettings(
+    temperature: Float = 0.7,
+    maxTokens: Int32 = 1000,
+    topP: Float = 1.0,
+    toolChoice: ToolChoice? = nil,
+    constrainedDecoding: ConstrainedDecoding? = nil,
+    enableThinking: Bool = false,
+    stopSequences: [String] = [],
+    candidateCount: Int32 = 1
+) -> ExecutionSettings {
+    var settings = ExecutionSettings(
+        temperature: temperature,
+        maxTokens: maxTokens,
+        topP: topP,
+        stopSequences: stopSequences,
+        candidateCount: candidateCount,
+        tools: [],
+        enableThinking: enableThinking
+    )
+    settings.toolChoice = toolChoice
+    settings.constrainedDecoding = constrainedDecoding
+    return settings
+}
 
-/// Ergonomic factory for `CortexKernelCore.InferenceResult` with SDK-friendly defaults.
-///
-/// Infers `finishReason` from the presence of `toolCalls` when not specified.
-/// `thinkingContent` is stored in `metadata["thinking"]` as per the Core convention.
 public func makeInferenceResult(
     text: String = "",
-    finishReason: FinishReason? = nil,
+    finishReason: FinishReason = .stop,
     toolCalls: [ToolCall] = [],
     usage: TokenUsage? = nil,
-    metadata: [String: String] = [:],
-    thinkingContent: String? = nil
+    thinkingContent: String? = nil,
+    metadata: [String: String] = [:]
 ) -> InferenceResult {
-    let effectiveFinishReason = finishReason
-        ?? (toolCalls.isEmpty ? .stop : .toolCall)
-    var effectiveMetadata = metadata
-    if let thinking = thinkingContent {
-        effectiveMetadata["thinking"] = thinking
-    }
-    return InferenceResult(
+    var meta = metadata
+    if let thinkingContent { meta["thinking"] = thinkingContent }
+    var result = InferenceResult(
         text: text,
-        finishReason: effectiveFinishReason,
-        usage: usage,
+        finishReason: finishReason,
         toolCalls: toolCalls,
-        metadata: effectiveMetadata
+        metadata: meta
     )
+    result.usage = usage
+    return result
 }
 
-// MARK: - InferenceResult extensions
-
-public extension InferenceResult {
-    /// True when the model requested function invocations instead of a text reply.
-    var hasToolCalls: Bool { !toolCalls.isEmpty }
-
-    /// True when the result is a final text reply (no tool calls).
-    var isTextResponse: Bool { !hasToolCalls }
-
-    /// Chain-of-thought reasoning stored in `metadata["thinking"]`.
-    var thinkingContent: String? { metadata["thinking"] }
+extension ChatMessage {
+    public var textContent: String {
+        parts
+            .filter { $0.type == .text }
+            .compactMap(\.text)
+            .joined()
+    }
 }
 
-// MARK: - StreamChunk extensions
+extension InferenceResult {
+    public var textContent: String { text }
 
-public extension StreamChunk {
-    /// True when this is the final chunk in a streaming response.
-    var isFinal: Bool { finishReason != nil }
-
-    /// Convenience alias for `text` matching the legacy `textDelta` name.
-    var textDelta: String { text }
+    public var thinkingContent: String? {
+        metadata["thinking"]
+    }
 }
 
-// MARK: - TokenUsage helpers
+extension StreamChunk {
+    public var textContent: String { text }
 
-public extension TokenUsage {
-    /// Accumulates two token-usage values by summing all counts.
-    static func + (lhs: TokenUsage, rhs: TokenUsage) -> TokenUsage {
+    public var isFinal: Bool { finishReason != nil }
+
+    public var textDelta: String { text }
+
+    public var thinkingDelta: String? {
+        metadata["thinking_delta"]
+    }
+}
+
+extension TokenUsage {
+    public static func +(lhs: TokenUsage, rhs: TokenUsage) -> TokenUsage {
         TokenUsage(
             promptTokens: lhs.promptTokens + rhs.promptTokens,
             completionTokens: lhs.completionTokens + rhs.completionTokens,
             totalTokens: lhs.totalTokens + rhs.totalTokens
         )
-    }
-}
-
-// MARK: - ChatMessage factory
-
-/// Ergonomic factory for `CortexKernelCore.ChatMessage` with SDK-friendly defaults.
-public func makeChatMessage(
-    role: ChatRole,
-    text: String = "",
-    toolResults: [ToolResult] = [],
-    metadata: [String: String] = [:],
-    thinkingContent: String? = nil
-) -> ChatMessage {
-    ChatMessage(
-        role: role,
-        text: text,
-        toolResults: toolResults,
-        metadata: metadata,
-        thinkingContent: thinkingContent
-    )
-}
-
-public extension ChatMessage {
-    /// Ergonomic initializer with SDK-friendly defaults.
-    init(
-        role: ChatRole,
-        text: String = "",
-        toolResults: [ToolResult] = [],
-        metadata: [String: String] = [:],
-        thinkingContent: String? = nil
-    ) {
-        let parts: [ContentPart] = text.isEmpty ? [] : [.text(text)]
-        var effectiveMetadata = metadata
-        if let thinking = thinkingContent {
-            effectiveMetadata["thinking"] = thinking
-        }
-        self.init(
-            role: role,
-            parts: parts,
-            toolResults: toolResults,
-            metadata: effectiveMetadata
-        )
-    }
-}
-
-// MARK: - ChatMessage helpers
-
-public extension ChatMessage {
-    /// Extracts text from the first `ContentPart` of type `.text`.
-    var textContent: String {
-        parts.first(where: { $0.type == .text })?.text ?? ""
-    }
-}
-
-// MARK: - ContentPart factory
-
-public extension ContentPart {
-    /// Creates a plain-text `ContentPart`.
-    static func text(_ string: String) -> ContentPart {
-        ContentPart(type: .text, text: string, metadata: [:])
     }
 }

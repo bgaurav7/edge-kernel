@@ -1,15 +1,7 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage as CoreTokenUsage
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.plus
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
@@ -29,48 +21,46 @@ class DiagnosticsTest {
     private class FixedConnector(
         private val text: String = "done",
         private val modelId: String = "test-model",
-        private val usage: CoreTokenUsage? = null,
+        private val usage: TokenUsage? = null,
         private val thinking: String? = null,
     ) : ChatCompletionConnector {
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: CoreExecutionSettings,
-        ) = InferenceResult(
+            settings: ExecutionSettings,
+        ) = makeInferenceResult(
             text = text,
             usage = usage,
-            thinkingContent = thinking,
+            metadata = if (thinking != null) mapOf("thinking" to thinking) else emptyMap(),
         )
 
         override fun fetchModelInfo(): ModelInfo =
-            ModelInfo(modelId, attributes = emptyMap())
+            ModelInfo(modelId, emptyMap())
     }
 
     private class ToolThenTextConnector(
         private val toolText: String = "done after tool",
-        private val perTurnUsage: CoreTokenUsage = CoreTokenUsage(10, 5, 15),
+        private val perTurnUsage: TokenUsage = TokenUsage(10, 5, 15),
     ) : ChatCompletionConnector {
         private var callCount = 0
 
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: CoreExecutionSettings,
-        ): CoreInferenceResult {
+            settings: ExecutionSettings,
+        ): InferenceResult {
             callCount++
             return if (callCount == 1) {
-                InferenceResult(
+                makeInferenceResult(
+                    text = "",
                     toolCalls = listOf(ToolCall("c1", "echo.echo", mapOf("text" to "hello"))),
                     usage = perTurnUsage,
                 )
             } else {
-                InferenceResult(
-                    text = toolText,
-                    usage = perTurnUsage,
-                )
+                makeInferenceResult(text = toolText, usage = perTurnUsage)
             }
         }
 
         override fun fetchModelInfo(): ModelInfo =
-            ModelInfo("tool-model", attributes = emptyMap())
+            ModelInfo("tool-model", emptyMap())
     }
 
     private fun echoPlugin(): Plugin = Plugin.builder("echo", "Echoes input")
@@ -84,8 +74,8 @@ class DiagnosticsTest {
         .build()
 
     private fun buildKernel(connector: ChatCompletionConnector, plugin: Plugin? = null): CortexKernel {
-        val builder = CortexKernel.builder().addChatCompletionConnector(connector)
-        if (plugin != null) builder.addPlugin(plugin)
+        val builder = CortexKernel.builder().withChatCompletion(connector)
+        if (plugin != null) builder.withPlugin(plugin)
         return builder.build()
     }
 
@@ -93,8 +83,8 @@ class DiagnosticsTest {
 
     @Test
     fun `TokenUsage plus extension accumulates counts`() {
-        val a = CoreTokenUsage(10, 5, 15)
-        val b = CoreTokenUsage(20, 15, 35)
+        val a = TokenUsage(10, 5, 15)
+        val b = TokenUsage(20, 15, 35)
         val sum = a + b
         assertEquals(30, sum.promptTokens)
         assertEquals(20, sum.completionTokens)
@@ -105,7 +95,7 @@ class DiagnosticsTest {
 
     @Test
     fun `invoke returns diagnostics`() {
-        val connector = FixedConnector(usage = CoreTokenUsage(8, 4, 12))
+        val connector = FixedConnector(usage = TokenUsage(8, 4, 12))
         val agent = ChatCompletionAgent(buildKernel(connector))
         val response = agent.invoke("hello")
         assertNotNull(response.diagnostics)
@@ -113,7 +103,7 @@ class DiagnosticsTest {
 
     @Test
     fun `diagnostics usage reflects connector report`() {
-        val usage = CoreTokenUsage(12, 6, 18)
+        val usage = TokenUsage(12, 6, 18)
         val connector = FixedConnector(usage = usage)
         val agent = ChatCompletionAgent(buildKernel(connector))
         val diag = agent.invoke("hello").diagnostics!!
@@ -175,7 +165,7 @@ class DiagnosticsTest {
 
     @Test
     fun `diagnostics usage accumulates across tool iterations`() {
-        val perTurn = CoreTokenUsage(10, 5, 15)
+        val perTurn = TokenUsage(10, 5, 15)
         val connector = ToolThenTextConnector(perTurnUsage = perTurn)
         val agent = ChatCompletionAgent(buildKernel(connector, echoPlugin()))
         val diag = agent.invoke("trigger tool").diagnostics!!

@@ -34,7 +34,7 @@ struct AgentInvokeOptionsTests {
     @Test("schema decoding can be set on settings")
     func schemaDecoding() {
         var options = AgentInvokeOptions()
-        options.executionSettings.constrainedDecoding = .schema("{\"type\":\"object\"}")
+        options.executionSettings.constrainedDecoding = .jsonSchema("{\"type\":\"object\"}")
         #expect(options.executionSettings.constrainedDecoding?.type == .jsonSchema)
         #expect(options.executionSettings.constrainedDecoding?.constraint == "{\"type\":\"object\"}")
     }

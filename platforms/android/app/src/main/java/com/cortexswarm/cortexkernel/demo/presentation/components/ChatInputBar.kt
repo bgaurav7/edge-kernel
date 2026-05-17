@@ -1,3 +1,5 @@
+package com.cortexswarm.cortexkernel.demo.presentation.components
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
@@ -34,7 +36,7 @@ fun ChatInputBar(
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
-
+    
     val imageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -61,8 +63,7 @@ fun ChatInputBar(
             Icon(Icons.Default.Add, contentDescription = "Attach image")
         }
         OutlinedTextField(
-...
-
+            value = text,
             onValueChange = { text = it },
             modifier = Modifier.weight(1f),
             placeholder = { Text("Message…") },

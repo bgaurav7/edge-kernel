@@ -44,7 +44,7 @@ struct ChatHistoryTests {
         h.addAssistantWithToolCallsMessage([tc])
         let msg = h.messages[0]
         #expect(msg.role == .assistant)
-        #expect(msg.metadata[ChatHistory.metaToolCallsKey] != nil)
+        #expect(msg.metadata["__tool_calls"] != nil)
     }
 
     @Test("addToolResultMessage stores tool role with ToolResult")
@@ -97,14 +97,15 @@ struct ChatHistoryTests {
         #expect(part.imageDetail == .high)
     }
 
-    @Test("addUserAudio stores audio URL")
+    @Test("addUserAudio stores audio bytes")
     func addUserAudio() {
         let history = ChatHistory()
-        history.addUserAudio(audioUrl: "file:///path/to/audio.wav")
+        let data = Data([1, 2, 3])
+        history.addUserAudio(audioData: data)
 
         #expect(history.messages.count == 1)
         let part = history.messages[0].parts[0]
         #expect(part.type == .audio)
-        #expect(part.audioUrl == "file:///path/to/audio.wav")
+        #expect(part.audioBytes == data.map { Int8(bitPattern: $0) })
     }
 }

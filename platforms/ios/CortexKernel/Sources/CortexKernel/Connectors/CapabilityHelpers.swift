@@ -2,34 +2,26 @@ import Foundation
 import CortexKernelCore
 
 /**
- * Convenience extensions for `ModelInfo` to check for specific capabilities.
- *
- * These helpers look for conventional keys in the `ModelInfo.attributes` map
- * populated by connectors.
+ * Extension properties for [ModelInfo] to check for specific model capabilities.
  */
-public extension ModelInfo {
-    /// True if the model supports image content parts.
-    var supportsVision: Bool {
-        attributes["supports_vision"] == "true"
+extension ModelInfo {
+    public func supportsVision() -> Bool {
+        attributes["supports_vision"]?.lowercased() == "true"
     }
 
-    /// True if the model supports audio content parts.
-    var supportsAudio: Bool {
-        attributes["supports_audio"] == "true"
+    public func supportsAudio() -> Bool {
+        attributes["supports_audio"]?.lowercased() == "true"
     }
 
-    /// True if the model supports automatic tool calling.
-    var supportsToolCalling: Bool {
-        attributes["supports_tool_calling"] == "true"
+    public func supportsToolCalling() -> Bool {
+        attributes["supports_tool_calling"]?.lowercased() == "true"
     }
 
-    /// True if the model supports structured output (constrained decoding).
-    var supportsStructuredOutput: Bool {
-        attributes["supports_structured_output"] == "true"
+    public func supportsStructuredOutput() -> Bool {
+        attributes["supports_structured_output"]?.lowercased() == "true"
     }
 
-    /// Returns the set of supported modalities reported by the model.
-    var supportedModalities: Set<String> {
-        Set(attributes["supported_modalities"]?.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) } ?? [])
+    public func supportsEmbeddings() -> Bool {
+        attributes["supports_embeddings"]?.lowercased() == "true"
     }
 }

@@ -35,7 +35,7 @@ interface ChatCompletionConnector {
      */
     fun runCompletion(
         messages: List<ChatMessage>,
-        settings: ExecutionSettings = ExecutionSettings(),
+        settings: ExecutionSettings = defaultExecutionSettings(),
     ): InferenceResult
 
     /**
@@ -51,7 +51,7 @@ interface ChatCompletionConnector {
      */
     fun runCompletionStreaming(
         messages: List<ChatMessage>,
-        settings: ExecutionSettings = ExecutionSettings(),
+        settings: ExecutionSettings = defaultExecutionSettings(),
     ): Flow<StreamChunk> = flow {
         val result = runCompletion(messages, settings)
         var index = 0

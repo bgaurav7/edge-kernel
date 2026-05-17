@@ -59,8 +59,8 @@ private func buildKernel(
     _ connector: any ChatCompletionConnector,
     plugin: Plugin? = nil
 ) -> CortexKernel {
-    let b = CortexKernel.builder().addChatCompletionConnector(connector)
-    if let plugin { b.addPlugin(plugin) }
+    let b = CortexKernel.builder().withChatCompletion(connector)
+    if let plugin { b.withPlugin(plugin) }
     return b.build()
 }
 
@@ -80,7 +80,7 @@ struct AutoFunctionCallingSingleTests {
             instructions: "You are a weather assistant."
         )
 
-        let response = try agent.invoke("What is the weather in Mumbai?")
+        let response = try agent.invoke(userMessage: "What is the weather in Mumbai?")
 
         #expect(response.text == "It is Sunny, 30°C in Mumbai.")
         #expect(response.toolCallLog.count == 1)
@@ -93,7 +93,7 @@ struct AutoFunctionCallingSingleTests {
         let connector = ScriptedConnector(makeInferenceResult(text: "No tools needed."))
         let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
 
-        _ = try agent.invoke("Hello")
+        _ = try agent.invoke(userMessage: "Hello")
 
         let settings = connector.capturedSettings.first!
         #expect(settings.tools.count == 1)
@@ -107,7 +107,7 @@ struct AutoFunctionCallingSingleTests {
         let connector = ScriptedConnector(makeInferenceResult(text: "Hello!"))
         let agent = ChatCompletionAgent(kernel: buildKernel(connector))
 
-        _ = try agent.invoke("Hello")
+        _ = try agent.invoke(userMessage: "Hello")
 
         #expect(connector.capturedSettings.first!.tools.isEmpty)
     }
@@ -117,7 +117,7 @@ struct AutoFunctionCallingSingleTests {
         let connector = ScriptedConnector(makeInferenceResult(text: "No tools needed."))
         let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
 
-        let response = try agent.invoke("How are you?")
+        let response = try agent.invoke(userMessage: "How are you?")
 
         #expect(response.toolCallLog.isEmpty)
         #expect(response.text == "No tools needed.")
@@ -138,7 +138,7 @@ struct AutoFunctionCallingMultiStepTests {
         )
         let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
 
-        let response = try agent.invoke("Compare weather in Delhi and Bangalore.")
+        let response = try agent.invoke(userMessage: "Compare weather in Delhi and Bangalore.")
 
         #expect(response.text == "Delhi: Sunny; Bangalore: Cloudy.")
         #expect(response.toolCallLog.count == 2)
@@ -158,7 +158,7 @@ struct AutoFunctionCallingMultiStepTests {
         )
         let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: calcPlugin()))
 
-        let response = try agent.invoke("Add 2+3 and 10+20.")
+        let response = try agent.invoke(userMessage: "Add 2+3 and 10+20.")
 
         #expect(response.text == "First sum is 5.0, second sum is 30.0.")
         #expect(response.toolCallLog.count == 2)
@@ -172,27 +172,22 @@ struct AutoFunctionCallingMultiStepTests {
 @Suite("Iteration limit")
 struct AutoFunctionCallingIterationLimitTests {
 
-    @Test("forces final call without tools when maxIterations reached")
+    @Test("stops when max iterations reached")
     func iterationLimitEnforced() throws {
         let infiniteTool = makeInferenceResult(
             toolCalls: [ToolCall(id: "cx", name: "Weather.getForecast", arguments: ["city": "X"])]
         )
-        let connector = ScriptedConnector(
-            infiniteTool,
-            infiniteTool,
-            makeInferenceResult(text: "Forced final response.")
-        )
+        let connector = ScriptedConnector(infiniteTool, infiniteTool)
         let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
 
         let response = try agent.invoke(
-            "Loop forever.",
+            userMessage: "Loop forever.",
             options: AgentInvokeOptions(maxToolIterations: 2)
         )
 
-        #expect(response.text == "Forced final response.")
+        #expect(response.text.contains("Maximum tool iterations"))
         #expect(response.toolCallLog.count == 2)
-        #expect(connector.callCount == 3)
-        #expect(connector.capturedSettings.last!.tools.isEmpty)
+        #expect(connector.callCount == 2)
     }
 
     @Test("AutoFunctionCalling defaultMaxIterations is 10")
@@ -220,7 +215,7 @@ struct AutoFunctionCallingUnknownFunctionTests {
         )
         let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
 
-        let response = try agent.invoke("Call a function that doesn't exist.")
+        let response = try agent.invoke(userMessage: "Call a function that doesn't exist.")
 
         #expect(response.text == "I could not find that function.")
         #expect(response.toolCallLog.count == 1)
@@ -275,6 +270,7 @@ struct StreamingAfcSingleCallTests {
             history: history,
             connector: connector,
             plugins: kernel.plugins,
+            settings: defaultExecutionSettings(),
             logAccumulator: logAccumulator
         ) {
             chunks.append(chunk)
@@ -304,6 +300,7 @@ struct StreamingAfcSingleCallTests {
             history: history,
             connector: connector,
             plugins: kernel.plugins,
+            settings: defaultExecutionSettings(),
             logAccumulator: logAccumulator
         ) {
             chunks.append(chunk)
@@ -336,7 +333,7 @@ struct StreamingAfcCancellationTests {
 
         let task = Task<[StreamChunk], Error> {
             var result: [StreamChunk] = []
-            for try await chunk in try agent.invokeStreaming("go") {
+            for try await chunk in try agent.invokeStreaming(userMessage: "go") {
                 result.append(chunk)
                 if result.count >= 1 { break }
             }
@@ -366,7 +363,8 @@ struct StreamingAfcCancellationTests {
             for try await chunk in afc.executeStreaming(
                 history: history,
                 connector: BlockingConnector(),
-                plugins: kernel.plugins
+                plugins: kernel.plugins,
+                settings: defaultExecutionSettings()
             ) {
                 saw.append(chunk)
             }
@@ -397,7 +395,7 @@ struct AutoFunctionCallingFullFlowTests {
             instructions: "You are a helpful weather assistant."
         )
 
-        let response = try agent.invoke("What is the weather in Mumbai?")
+        let response = try agent.invoke(userMessage: "What is the weather in Mumbai?")
 
         #expect(response.text == "The weather in Mumbai is Sunny, 30°C.")
         #expect(response.toolCallLog.count == 1)

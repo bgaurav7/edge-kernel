@@ -25,8 +25,8 @@ final class AppContainer {
 
     init() {
         kernel = CortexKernel.builder()
-            .addChatCompletionConnector(connector)
-            .addPlugin(EchoPlugin.plugin)
+            .withChatCompletion(connector)
+            .withPlugin(EchoPlugin.plugin)
             .build()
         repository = DefaultChatRepository(kernel: kernel, connector: connector)
         sendMessage = SendMessageUseCase(repository: repository)

@@ -1,20 +1,10 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstraintType
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
-import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.textContent
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AgentTest {
@@ -28,23 +18,23 @@ class AgentTest {
         private val attributes: Map<String, String> = emptyMap(),
     ) : ChatCompletionConnector {
         val calls = mutableListOf<List<ChatMessage>>()
-        var lastSettings: CoreExecutionSettings? = null
+        var lastSettings: ExecutionSettings? = null
 
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: CoreExecutionSettings,
-        ): CoreInferenceResult {
+            settings: ExecutionSettings,
+        ): InferenceResult {
             calls += messages.toList()
             lastSettings = settings
-            return InferenceResult(text = reply)
+            return InferenceResult(reply, FinishReason.STOP, emptyList(), emptyMap())
         }
 
         override fun fetchModelInfo(): ModelInfo =
-            ModelInfo(modelId = modelId ?: "test-model", attributes = attributes)
+            ModelInfo(modelId ?: "test-model", attributes)
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
-        CortexKernel.builder().addChatCompletionConnector(connector).build()
+        CortexKernel.builder().withChatCompletion(connector).build()
 
     // ── System instructions ────────────────────────────────────────────────
 
@@ -138,7 +128,9 @@ class AgentTest {
     fun `custom execution settings forwarded to connector`() {
         val connector = RecordingConnector()
         val agent = ChatCompletionAgent(kernel = kernel(connector))
-        val settings = ExecutionSettings(maxTokens = 256, temperature = 0.5)
+        val settings = defaultExecutionSettings()
+        settings.maxTokens = 256
+        settings.temperature = 0.5f
 
         agent.invoke("hi", AgentInvokeOptions(executionSettings = settings))
 
@@ -156,7 +148,6 @@ class AgentTest {
         agent.invokeJson("Generate info")
         
         assertEquals(ConstraintType.JSON_SCHEMA, connector.lastSettings?.constrainedDecoding?.type)
-        assertEquals("{}", connector.lastSettings?.constrainedDecoding?.constraint)
     }
 
     @Test

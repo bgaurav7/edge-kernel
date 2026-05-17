@@ -1,7 +1,8 @@
 /// A named, self-contained collection of ``KernelFunctionDefinition``s.
 ///
-/// Plugins are registered with ``KernelBuilder/addPlugin(_:)`` and invoked
-/// through ``CortexKernel/invokeFunction(_:_:arguments:)``.
+/// Plugins are registered with ``KernelBuilder/withPlugin(_:)`` and functions are
+/// looked up via ``PluginRegistry/getFunction(pluginName:functionName:)`` then invoked on
+/// ``KernelFunctionDefinition``.
 ///
 /// Use ``builder(_:_:)`` for a style that mirrors the Kotlin `Plugin.builder(…)` DSL:
 /// ```swift

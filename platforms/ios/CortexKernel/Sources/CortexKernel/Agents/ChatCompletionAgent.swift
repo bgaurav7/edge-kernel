@@ -1,32 +1,25 @@
-@preconcurrency import CortexKernelCore
 import Foundation
+import CortexKernelCore
 
-/// Conversational agent backed by an on-device chat-completion connector.
 public final class ChatCompletionAgent: @unchecked Sendable {
     public let kernel: CortexKernel
     public let name: String
     public let instructions: String
-
     public let history = ChatHistory()
-    private var cachedModelInfo: ModelInfo?
+    
+    private let cachedModelInfo = Locked<ModelInfo?>(nil)
+    private let lastToolLog = Locked<[ToolCallRecord]>([])
 
-    /// Tool invocations from the most recent `invoke` or `invokeStreaming` call.
-    public private(set) var lastToolCallLog: [ToolCallRecord] = []
+    public var lastToolCallLog: [ToolCallRecord] { lastToolLog.value }
 
-    public init(
-        kernel: CortexKernel,
-        name: String = "Agent",
-        instructions: String = ""
-    ) {
+    public init(kernel: CortexKernel, name: String = "Agent", instructions: String = "") {
         self.kernel = kernel
         self.name = name
         self.instructions = instructions
     }
 
-    // MARK: - Blocking invoke
-
     public func invoke(
-        _ userMessage: String,
+        userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
     ) throws -> AgentResponse {
@@ -35,53 +28,57 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         }
         history.addUserMessage(userMessage)
 
-        let connector = try kernel.getRequiredService((any ChatCompletionConnector).self)
+        let connector: any ChatCompletionConnector = try kernel.getRequiredService(ChatCompletionConnector.self)
         let registry = plugins ?? kernel.plugins
-        let startMs = Int64(Date().timeIntervalSince1970 * 1000)
-        let modelInfo = resolveModelInfo(connector: connector)
+        let start = Date()
+        let modelInfo = resolveModelInfo(connector)
 
         if registry.isEmpty {
-            lastToolCallLog = []
+            lastToolLog.value = []
             let result = try connector.runCompletion(messages: history.messages, settings: options.executionSettings)
             history.addAssistantMessage(result.text)
-            let elapsed = Int64(Date().timeIntervalSince1970 * 1000) - startMs
+            let elapsed = Date().timeIntervalSince(start)
             return AgentResponse(
                 result: result,
+                toolCallLog: [],
                 diagnostics: AgentDiagnostics(
                     usage: result.usage,
                     thinking: result.thinkingContent,
-                    timings: ExecutionTimings(totalMs: elapsed, iterationCount: 1),
+                    timings: ExecutionTimings(totalMs: Int64(elapsed * 1000), iterationCount: 1),
                     modelInfo: modelInfo
                 )
             )
         }
 
         let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
-        var log: [ToolCallRecord] = []
         let outcome = try afc.execute(
             history: history,
             connector: connector,
             plugins: registry,
-            settings: options.executionSettings,
-            outLog: &log
+            settings: options.executionSettings
         )
-        history.addAssistantMessage(outcome.text)
-        lastToolCallLog = log
-        let elapsed = Int64(Date().timeIntervalSince1970 * 1000) - startMs
 
-        let finalResult = makeInferenceResult(
+        history.addAssistantMessage(outcome.text)
+        lastToolLog.value = outcome.toolCallLog
+        let elapsed = Date().timeIntervalSince(start)
+
+        var meta: [String: String] = [:]
+        if let thinking = outcome.thinkingContent { meta["thinking"] = thinking }
+        var finalResult = InferenceResult(
             text: outcome.text,
-            usage: outcome.usage,
-            thinkingContent: outcome.thinkingContent
+            finishReason: .stop,
+            toolCalls: [],
+            metadata: meta
         )
+        finalResult.usage = outcome.usage
         return AgentResponse(
             result: finalResult,
-            toolCallLog: log,
+            toolCallLog: outcome.toolCallLog,
             diagnostics: AgentDiagnostics(
                 usage: outcome.usage,
-                toolCalls: log,
+                toolCalls: outcome.toolCallLog,
                 thinking: outcome.thinkingContent,
-                timings: ExecutionTimings(totalMs: elapsed, iterationCount: outcome.iterationCount),
+                timings: ExecutionTimings(totalMs: Int64(elapsed * 1000), iterationCount: outcome.iterationCount),
                 modelInfo: modelInfo
             )
         )
@@ -90,71 +87,42 @@ public final class ChatCompletionAgent: @unchecked Sendable {
     public func invoke(
         template: KernelPromptTemplate,
         variables: [String: Any] = [:],
-        options: AgentInvokeOptions = AgentInvokeOptions(),
-        plugins: PluginRegistry? = nil
+        options: AgentInvokeOptions = AgentInvokeOptions()
     ) throws -> AgentResponse {
-        try invoke(template.render(variables), options: options, plugins: plugins)
+        try invoke(userMessage: template.render(variables), options: options)
     }
 
-    /// Send `userMessage` to the model and request a JSON response.
-    public func invokeJson(
-        _ userMessage: String,
-        options: AgentInvokeOptions = AgentInvokeOptions(),
-        plugins: PluginRegistry? = nil
-    ) throws -> AgentResponse {
-        var jsonOptions = options
-        jsonOptions.executionSettings.constrainedDecoding = .json()
-        return try invoke(userMessage, options: jsonOptions, plugins: plugins)
+    public func invokeJson(userMessage: String, options: AgentInvokeOptions = AgentInvokeOptions()) throws -> AgentResponse {
+        var settings = options.executionSettings
+        settings.toolChoice = nil
+        settings.constrainedDecoding = CoreExtensions.jsonDecoding()
+        return try invoke(userMessage: userMessage, options: AgentInvokeOptions(executionSettings: settings, maxToolIterations: options.maxToolIterations))
     }
 
-    /// Send `userMessage` to the model and request a response matching `jsonSchema`.
-    public func invokeWithSchema(
-        _ userMessage: String,
-        jsonSchema: String,
-        options: AgentInvokeOptions = AgentInvokeOptions(),
-        plugins: PluginRegistry? = nil
-    ) throws -> AgentResponse {
-        var schemaOptions = options
-        schemaOptions.executionSettings.constrainedDecoding = .schema(jsonSchema)
-        return try invoke(userMessage, options: schemaOptions, plugins: plugins)
+    public func invokeWithSchema(userMessage: String, jsonSchema: String, options: AgentInvokeOptions = AgentInvokeOptions()) throws -> AgentResponse {
+        var settings = options.executionSettings
+        settings.toolChoice = nil
+        settings.constrainedDecoding = CoreExtensions.schemaDecoding(jsonSchema)
+        return try invoke(userMessage: userMessage, options: AgentInvokeOptions(executionSettings: settings, maxToolIterations: options.maxToolIterations))
     }
 
-    /// Send `userMessage` to the model and request a response matching `regexPattern`.
-    public func invokeWithRegex(
-        _ userMessage: String,
-        regexPattern: String,
-        options: AgentInvokeOptions = AgentInvokeOptions(),
-        plugins: PluginRegistry? = nil
-    ) throws -> AgentResponse {
-        var regexOptions = options
-        regexOptions.executionSettings.constrainedDecoding = .regex(regexPattern)
-        return try invoke(userMessage, options: regexOptions, plugins: plugins)
-    }
-
-    /// Validates that the current model supports vision if the history contains images.
-    ///
-    /// - Throws: `NSError` if images are present but vision is unsupported.
     public func validateCapabilities() throws {
-        let connector = try kernel.getRequiredService((any ChatCompletionConnector).self)
-        guard let modelInfo = resolveModelInfo(connector: connector) else { return }
-
-        let hasImages = history.messages.contains { msg in
-            msg.parts.contains { $0.type == .image }
+        let connector: any ChatCompletionConnector = try kernel.getRequiredService(ChatCompletionConnector.self)
+        guard let modelInfo = resolveModelInfo(connector) else { return }
+        
+        let hasImages = history.messages.contains { msg in msg.parts.contains { $0.type == .image } }
+        if hasImages && !modelInfo.supportsVision() {
+            throw NSError(domain: "CortexKernel", code: 1, userInfo: [NSLocalizedDescriptionKey: "Model '\(modelInfo.modelId)' does not support vision."])
         }
-
-        if hasImages && !modelInfo.supportsVision {
-            throw NSError(
-                domain: "CortexKernel.ChatCompletionAgent",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "Model '\(modelInfo.modelId)' does not support vision, but images were provided in history."]
-            )
+        
+        let hasAudio = history.messages.contains { msg in msg.parts.contains { $0.type == .audio } }
+        if hasAudio && !modelInfo.supportsAudio() {
+            throw NSError(domain: "CortexKernel", code: 2, userInfo: [NSLocalizedDescriptionKey: "Model '\(modelInfo.modelId)' does not support audio."])
         }
     }
-
-    // MARK: - Streaming invoke
 
     public func invokeStreaming(
-        _ userMessage: String,
+        userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
     ) throws -> AsyncThrowingStream<StreamChunk, Error> {
@@ -163,72 +131,75 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         }
         history.addUserMessage(userMessage)
 
-        let connector = try kernel.getRequiredService((any ChatCompletionConnector).self)
+        let connector: any ChatCompletionConnector = try kernel.getRequiredService(ChatCompletionConnector.self)
         let registry = plugins ?? kernel.plugins
-        let messages = history.messages
-        let settings = options.executionSettings
-        let history = self.history
-        let maxToolIterations = options.maxToolIterations
+        let assembled = Locked("")
+        let toolAssembler = ToolCallChunkAssembler()
+        let streamLog = ToolCallLogAccumulator()
+
+        let source: AsyncThrowingStream<StreamChunk, Error>
+        if registry.isEmpty {
+            source = try connector.runCompletionStreaming(messages: history.messages, settings: options.executionSettings)
+        } else {
+            let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
+            source = afc.executeStreaming(history: history, connector: connector, plugins: registry, settings: options.executionSettings, logAccumulator: streamLog)
+        }
 
         return AsyncThrowingStream { continuation in
             Task {
-                var assembled = ""
-                let logAccumulator = ToolCallLogAccumulator()
                 do {
-                    let chunkStream: AsyncThrowingStream<StreamChunk, Error>
-                    if registry.isEmpty {
-                        chunkStream = connector.runCompletionStreaming(messages: messages, settings: settings)
-                    } else {
-                        let afc = AutoFunctionCalling(maxIterations: maxToolIterations)
-                        chunkStream = afc.executeStreaming(
-                            history: history,
-                            connector: connector,
-                            plugins: registry,
-                            settings: settings,
-                            logAccumulator: logAccumulator
-                        )
-                    }
-                    for try await chunk in chunkStream {
-                        assembled += chunk.text
+                    for try await chunk in source {
                         continuation.yield(chunk)
-                        if chunk.isFinal { break }
+                        if !chunk.text.isEmpty { assembled.value += chunk.text }
+                        if let tcChunk = chunk.toolCallChunk {
+                            _ = toolAssembler.processChunk(tcChunk)
+                        }
+
+                        if chunk.finishReason != nil {
+                            let finalToolCalls = toolAssembler.finalizeInference()
+                            if !finalToolCalls.isEmpty {
+                                history.addAssistantWithToolCallsMessage(finalToolCalls)
+                            } else if !assembled.value.isEmpty {
+                                history.addAssistantMessage(assembled.value)
+                            }
+                            lastToolLog.value = streamLog.records
+                        }
                     }
-                    self.lastToolCallLog = registry.isEmpty ? [] : logAccumulator.records
-                    history.addAssistantMessage(assembled)
                     continuation.finish()
                 } catch {
-                    self.lastToolCallLog = logAccumulator.records
-                    history.addAssistantMessage(assembled)
                     continuation.finish(throwing: error)
                 }
             }
         }
     }
 
-    public func invokeStreaming(
-        template: KernelPromptTemplate,
-        variables: [String: Any] = [:],
-        options: AgentInvokeOptions = AgentInvokeOptions(),
-        plugins: PluginRegistry? = nil
-    ) throws -> AsyncThrowingStream<StreamChunk, Error> {
-        try invokeStreaming(template.render(variables), options: options, plugins: plugins)
-    }
-
-    // MARK: - Reset
-
-    /// Clears accumulated conversation history. Instructions are retained and
-    /// re-injected on the next `invoke` call.
     public func reset() {
         history.clear()
-        lastToolCallLog = []
+        lastToolLog.value = []
     }
 
-    // MARK: - Private helpers
-
-    private func resolveModelInfo(connector: any ChatCompletionConnector) -> ModelInfo? {
-        if let cached = cachedModelInfo { return cached }
-        let info = connector.fetchModelInfo()
-        cachedModelInfo = info
+    private func resolveModelInfo(_ connector: any ChatCompletionConnector) -> ModelInfo? {
+        if let cached = cachedModelInfo.value { return cached }
+        let info = try? connector.fetchModelInfo()
+        cachedModelInfo.value = info
         return info
+    }
+}
+
+private final class Locked<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _value: T
+    init(_ value: T) { self._value = value }
+    var value: T {
+        get { lock.withLock { _value } }
+        set { lock.withLock { _value = newValue } }
+    }
+}
+
+extension NSLock {
+    func withLock<T>(_ body: () -> T) -> T {
+        lock()
+        defer { unlock() }
+        return body()
     }
 }

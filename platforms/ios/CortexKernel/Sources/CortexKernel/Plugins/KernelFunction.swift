@@ -2,7 +2,7 @@
 ///
 /// Handlers receive a `[String: String]` of arguments (keyed by parameter name)
 /// and return a ``FunctionResult``. Handlers may throw; exceptions are caught by
-/// ``CortexKernel/invokeFunction(_:_:arguments:)`` and wrapped in
+/// ``PluginRegistry/getFunction(pluginName:functionName:)`` and wrapped in
 /// ``FunctionInvocationError``.
 ///
 /// ```swift

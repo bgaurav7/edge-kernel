@@ -112,7 +112,7 @@ struct TemplateTests {
     @Test("agent invoke with template sends rendered prompt")
     func agentInvokeRendered() throws {
         let connector = EchoConnector()
-        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         let template = KernelPromptTemplate(name: "Summarize", template: "Summarize: {{text}}")
         _ = try agent.invoke(template: template, variables: ["text": "hello world"])
@@ -122,7 +122,7 @@ struct TemplateTests {
     @Test("agent invoke with template returns response from connector")
     func agentInvokeResponse() throws {
         let connector = EchoConnector()
-        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         let template = KernelPromptTemplate(template: "Ping {{x}}")
         let response = try agent.invoke(template: template, variables: ["x": "!"])
@@ -132,7 +132,7 @@ struct TemplateTests {
     @Test("agent invoke with template uses default empty variables")
     func agentInvokeDefaultVars() throws {
         let connector = EchoConnector()
-        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         let template = KernelPromptTemplate(template: "Hello {{name}}")
         _ = try agent.invoke(template: template)
@@ -142,7 +142,7 @@ struct TemplateTests {
     @Test("agent invoke with template respects invoke options")
     func agentInvokeRespectsOptions() throws {
         let connector = SettingsCapturingConnector()
-        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         let template = KernelPromptTemplate(template: "Test")
         let options = AgentInvokeOptions(executionSettings: makeExecutionSettings(maxTokens: 128))
@@ -155,7 +155,7 @@ struct TemplateTests {
     @Test("template to agent response")
     func templateToAgentResponse() throws {
         let connector = EchoConnector()
-        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
         let template = KernelPromptTemplate(
             name: "Summarize",

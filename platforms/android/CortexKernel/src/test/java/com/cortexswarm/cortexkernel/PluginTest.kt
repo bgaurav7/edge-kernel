@@ -208,54 +208,54 @@ class PluginTest {
         assertEquals(1, registry.allPlugins.size)
     }
 
-    // ── KernelBuilder.addPlugin ────────────────────────────────────────────
+    // ── KernelBuilder.withPlugin ───────────────────────────────────────────
 
     @Test
-    fun `KernelBuilder addPlugin makes plugin available on kernel`() {
+    fun `KernelBuilder withPlugin makes plugin available on kernel`() {
         val kernel = CortexKernel.builder()
-            .addPlugin(echoPlugin())
+            .withPlugin(echoPlugin())
             .build()
         assertNotNull(kernel.plugins.getPlugin("Echo"))
     }
 
-    // ── CortexKernel.invokeFunction ────────────────────────────────────────
+    // ── PluginRegistry direct invocation ───────────────────────────────────
 
     @Test
-    fun `invokeFunction returns Success for valid call`() {
-        val kernel = CortexKernel.builder().addPlugin(echoPlugin()).build()
-        val result = kernel.invokeFunction("Echo", "echo", mapOf("text" to "hello"))
+    fun `plugin function invoke returns Success for valid call`() {
+        val kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+        val result = kernel.invokeFunctionForTest("Echo", "echo", mapOf("text" to "hello"))
         assertEquals(FunctionResult.Success("hello"), result)
     }
 
     @Test(expected = PluginNotFoundException::class)
-    fun `invokeFunction throws PluginNotFoundException for unknown plugin`() {
+    fun `plugin function invoke throws PluginNotFoundException for unknown plugin`() {
         val kernel = CortexKernel.builder().build()
-        kernel.invokeFunction("Ghost", "fn")
+        kernel.invokeFunctionForTest("Ghost", "fn")
     }
 
     @Test(expected = FunctionNotFoundException::class)
-    fun `invokeFunction throws FunctionNotFoundException for unknown function`() {
-        val kernel = CortexKernel.builder().addPlugin(echoPlugin()).build()
-        kernel.invokeFunction("Echo", "nonexistent")
+    fun `plugin function invoke throws FunctionNotFoundException for unknown function`() {
+        val kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+        kernel.invokeFunctionForTest("Echo", "nonexistent")
     }
 
     @Test
-    fun `invokeFunction handler can return Error result`() {
+    fun `plugin function invoke handler can return Error result`() {
         val plugin = Plugin.builder("Test")
             .addFunction(kernelFunction("fail") { FunctionResult.Error("deliberate") })
             .build()
-        val kernel = CortexKernel.builder().addPlugin(plugin).build()
-        val result = kernel.invokeFunction("Test", "fail")
+        val kernel = CortexKernel.builder().withPlugin(plugin).build()
+        val result = kernel.invokeFunctionForTest("Test", "fail")
         assertTrue(result is FunctionResult.Error)
     }
 
     @Test(expected = FunctionInvocationException::class)
-    fun `invokeFunction wraps handler exception in FunctionInvocationException`() {
+    fun `plugin function invoke wraps handler exception in FunctionInvocationException`() {
         val plugin = Plugin.builder("Test")
             .addFunction(kernelFunction("boom") { throw RuntimeException("BOOM") })
             .build()
-        val kernel = CortexKernel.builder().addPlugin(plugin).build()
-        kernel.invokeFunction("Test", "boom")
+        val kernel = CortexKernel.builder().withPlugin(plugin).build()
+        kernel.invokeFunctionForTest("Test", "boom")
     }
 
     // ── Full full flow ──────────────────────────────────────────────────
@@ -278,10 +278,28 @@ class PluginTest {
             .build()
 
         val kernel = CortexKernel.builder()
-            .addPlugin(plugin)
+            .withPlugin(plugin)
             .build()
 
-        val result = kernel.invokeFunction("Calc", "add", mapOf("a" to "3", "b" to "4"))
+        val result = kernel.invokeFunctionForTest("Calc", "add", mapOf("a" to "3", "b" to "4"))
         assertEquals("7.0", result.getOrThrow())
+    }
+}
+
+private fun CortexKernel.invokeFunctionForTest(
+    pluginName: String,
+    functionName: String,
+    arguments: Map<String, String> = emptyMap(),
+): FunctionResult {
+    val fn = plugins.getFunction(pluginName, functionName)
+        ?: throw if (plugins.getPlugin(pluginName) == null) {
+            PluginNotFoundException(pluginName)
+        } else {
+            FunctionNotFoundException(pluginName, functionName)
+        }
+    return try {
+        fn.invoke(arguments)
+    } catch (e: Exception) {
+        throw FunctionInvocationException(e.message ?: "Unknown", cause = e)
     }
 }

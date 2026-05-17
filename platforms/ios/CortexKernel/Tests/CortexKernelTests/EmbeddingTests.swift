@@ -2,7 +2,7 @@ import XCTest
 @testable import CortexKernel
 
 final class EmbeddingTests: XCTestCase {
-    
+
     private final class FakeEmbeddingConnector: EmbeddingConnector, @unchecked Sendable {
         func generateEmbedding(text: String) -> [Float] { [0.1, 0.2] }
         func generateEmbeddings(texts: [String]) -> [[Float]] { texts.map { _ in [0.1] } }
@@ -12,22 +12,22 @@ final class EmbeddingTests: XCTestCase {
     func testEmbeddingConnectorCanBeRegisteredAndRetrieved() throws {
         let connector = FakeEmbeddingConnector()
         let kernel = CortexKernel.builder()
-            .addEmbeddingConnector(connector)
+            .withEmbeddings(connector)
             .build()
 
-        let retrieved = kernel.getEmbeddingConnector()
+        let retrieved = kernel.getService(EmbeddingConnector.self)
         XCTAssertNotNil(retrieved)
-        
-        let required = try kernel.getRequiredEmbeddingConnector()
+
+        let required: any EmbeddingConnector = try kernel.getRequiredService(EmbeddingConnector.self)
         XCTAssertEqual(required.generateEmbedding(text: "test"), [0.1, 0.2])
     }
 
-    func testEmbeddingConnectorRegistrationViaDSL() {
+    func testEmbeddingConnectorRegistrationViaBuilder() {
         let connector = FakeEmbeddingConnector()
-        let kernel = Kernel { builder in
-            builder.addEmbeddingConnector(connector)
-        }
+        let kernel = KernelBuilder()
+            .withEmbeddings(connector)
+            .build()
 
-        XCTAssertNotNil(kernel.getEmbeddingConnector())
+        XCTAssertNotNil(kernel.getService(EmbeddingConnector.self))
     }
 }

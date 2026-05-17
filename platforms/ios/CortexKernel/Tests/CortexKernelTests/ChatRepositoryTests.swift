@@ -59,9 +59,9 @@ struct AgentInvokeTests {
     func invokeReturnsText() throws {
         let connector = EchoConnector()
         let agent = ChatCompletionAgent(
-            kernel: CortexKernel.builder().addChatCompletionConnector(connector).build()
+            kernel: CortexKernel.builder().withChatCompletion(connector).build()
         )
-        let response = try agent.invoke("Hello")
+        let response = try agent.invoke(userMessage: "Hello")
         #expect(response.text == "Echo: Hello")
         #expect(response.modelId == "echo-v1")
     }
@@ -69,10 +69,10 @@ struct AgentInvokeTests {
     @Test("multi-turn — second call sees prior history")
     func multiTurn() throws {
         let connector = EchoConnector()
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(connector).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(connector).build())
 
-        _ = try agent.invoke("first")
-        _ = try agent.invoke("second")
+        _ = try agent.invoke(userMessage: "first")
+        _ = try agent.invoke(userMessage: "second")
 
         #expect(connector.callCount == 2)
     }
@@ -80,11 +80,11 @@ struct AgentInvokeTests {
     @Test("reset — clears history so next call has no prior context")
     func resetClearsHistory() throws {
         let connector = EchoConnector()
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(connector).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(connector).build())
 
-        _ = try agent.invoke("before reset")
+        _ = try agent.invoke(userMessage: "before reset")
         agent.reset()
-        _ = try agent.invoke("after reset")
+        _ = try agent.invoke(userMessage: "after reset")
 
         #expect(connector.callCount == 2)
     }
@@ -102,9 +102,9 @@ struct ToolCallMappingTests {
             makeInferenceResult(text: "Done.")
         )
         let agent = ChatCompletionAgent(
-            kernel: CortexKernel.builder().addChatCompletionConnector(connector).addPlugin(echoPlugin()).build()
+            kernel: CortexKernel.builder().withChatCompletion(connector).withPlugin(echoPlugin()).build()
         )
-        let response = try agent.invoke("call echo")
+        let response = try agent.invoke(userMessage: "call echo")
 
         #expect(response.toolCallLog.count == 1)
         #expect(response.toolCallLog[0].call.name == "Echo.echo")
@@ -114,9 +114,9 @@ struct ToolCallMappingTests {
     @Test("tool log is empty when no plugins used")
     func toolLogEmptyNoPlugins() throws {
         let agent = ChatCompletionAgent(
-            kernel: CortexKernel.builder().addChatCompletionConnector(EchoConnector()).build()
+            kernel: CortexKernel.builder().withChatCompletion(EchoConnector()).build()
         )
-        let response = try agent.invoke("hello")
+        let response = try agent.invoke(userMessage: "hello")
         #expect(response.toolCallLog.isEmpty)
     }
 
@@ -127,9 +127,9 @@ struct ToolCallMappingTests {
             makeInferenceResult(text: "Fallback.")
         )
         let agent = ChatCompletionAgent(
-            kernel: CortexKernel.builder().addChatCompletionConnector(connector).addPlugin(echoPlugin()).build()
+            kernel: CortexKernel.builder().withChatCompletion(connector).withPlugin(echoPlugin()).build()
         )
-        let response = try agent.invoke("bad tool")
+        let response = try agent.invoke(userMessage: "bad tool")
 
         #expect(response.toolCallLog.count == 1)
         #expect(response.toolCallLog[0].result.hasPrefix("Error:"))
@@ -157,11 +157,11 @@ struct StreamingAgentTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "m1", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(ChunkConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(ChunkConnector()).build())
 
         var deltas: [String] = []
         var sawFinal = false
-        for try await chunk in try agent.invokeStreaming("stream") {
+        for try await chunk in try agent.invokeStreaming(userMessage: "stream") {
             if !chunk.isFinal { deltas.append(chunk.textDelta) }
             if chunk.isFinal { sawFinal = true; break }
         }
@@ -181,12 +181,12 @@ struct StreamingAgentTests {
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two", attributes: [:]) }
         }
         let connector = TwoChunkConnector()
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(connector).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(connector).build())
 
-        for try await chunk in try agent.invokeStreaming("first") {
+        for try await chunk in try agent.invokeStreaming(userMessage: "first") {
             if chunk.isFinal { break }
         }
-        _ = try agent.invoke("second")
+        _ = try agent.invoke(userMessage: "second")
 
         #expect(connector.callCount == 2)
     }
@@ -214,10 +214,10 @@ struct StopGenerationTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "inf", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(InfiniteConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(InfiniteConnector()).build())
 
         var count = 0
-        for try await chunk in try agent.invokeStreaming("go") {
+        for try await chunk in try agent.invokeStreaming(userMessage: "go") {
             if !chunk.isFinal { count += 1 }
             if count == 3 { break }
         }
@@ -233,10 +233,10 @@ struct AgentErrorHandlingTests {
     @Test("connector error propagates from invoke")
     func connectorErrorInvoke() {
         let agent = ChatCompletionAgent(
-            kernel: CortexKernel.builder().addChatCompletionConnector(FailingConnector()).build()
+            kernel: CortexKernel.builder().withChatCompletion(FailingConnector()).build()
         )
         #expect(throws: TestError.self) {
-            _ = try agent.invoke("fail")
+            _ = try agent.invoke(userMessage: "fail")
         }
     }
 
@@ -253,10 +253,10 @@ struct AgentErrorHandlingTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fail-stream", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(FailingStreamConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(FailingStreamConnector()).build())
         var caught = false
         do {
-            for try await _ in try agent.invokeStreaming("fail") {}
+            for try await _ in try agent.invokeStreaming(userMessage: "fail") {}
         } catch {
             caught = true
         }
@@ -266,9 +266,9 @@ struct AgentErrorHandlingTests {
     @Test("diagnostics still present after successful invoke")
     func diagnosticsAfterInvoke() throws {
         let agent = ChatCompletionAgent(
-            kernel: CortexKernel.builder().addChatCompletionConnector(EchoConnector()).build()
+            kernel: CortexKernel.builder().withChatCompletion(EchoConnector()).build()
         )
-        let response = try agent.invoke("hello")
+        let response = try agent.invoke(userMessage: "hello")
         #expect(response.diagnostics != nil)
         #expect(response.diagnostics?.timings?.totalMs != nil)
     }

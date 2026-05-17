@@ -1,15 +1,14 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.ChatMessage
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.FinishReason
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
-import com.cortexswarm.cortexkernel.kernel.Kernel
 import com.cortexswarm.cortexkernel.kernel.KernelFactory
 import com.cortexswarm.cortexkernel.kernel.ServiceNotFoundException
 import com.cortexswarm.cortexkernel.kernel.ServiceRegistry
@@ -25,8 +24,8 @@ class KernelTest {
     private val fakeConnector = object : ChatCompletionConnector {
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: CoreExecutionSettings,
-        ): CoreInferenceResult = InferenceResult(text = "pong")
+            settings: ExecutionSettings,
+        ): InferenceResult = InferenceResult("pong", FinishReason.STOP, emptyList(), emptyMap())
 
         override fun fetchModelInfo(): ModelInfo =
             ModelInfo("test", attributes = emptyMap())
@@ -56,8 +55,8 @@ class KernelTest {
         val registry = ServiceRegistry()
         val primary = fakeConnector
         val fallback = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
-                InferenceResult(text = "fallback")
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+                InferenceResult("fallback", FinishReason.STOP, emptyList(), emptyMap())
             override fun fetchModelInfo(): ModelInfo = ModelInfo("fallback", attributes = emptyMap())
         }
         registry.register<ChatCompletionConnector>(primary, id = "primary")
@@ -71,8 +70,8 @@ class KernelTest {
         val registry = ServiceRegistry()
         val a = fakeConnector
         val b = object : ChatCompletionConnector {
-            override fun runCompletion(messages: List<ChatMessage>, settings: CoreExecutionSettings) =
-                InferenceResult(text = "b")
+            override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
+                InferenceResult("b", FinishReason.STOP, emptyList(), emptyMap())
             override fun fetchModelInfo(): ModelInfo = ModelInfo("b", attributes = emptyMap())
         }
         registry.register<ChatCompletionConnector>(a, id = "a")
@@ -85,8 +84,8 @@ class KernelTest {
     // ── KernelBuilder / CortexKernel ───────────────────────────────────────
 
     @Test
-    fun `addChatCompletionConnector registers connector retrievable via getRequiredService`() {
-        val kernel = CortexKernel.builder().addChatCompletionConnector(fakeConnector).build()
+    fun `withChatCompletion registers connector retrievable via getRequiredService`() {
+        val kernel = CortexKernel.builder().withChatCompletion(fakeConnector).build()
         assertSame(fakeConnector, kernel.getRequiredService<ChatCompletionConnector>())
     }
 
@@ -103,8 +102,10 @@ class KernelTest {
     }
 
     @Test
-    fun `Kernel DSL shorthand wires connector`() {
-        val kernel = Kernel { addChatCompletionConnector(fakeConnector) }
+    fun `builder wires connector`() {
+        val kernel = CortexKernel.builder()
+            .withChatCompletion(fakeConnector)
+            .build()
         assertSame(fakeConnector, kernel.getRequiredService<ChatCompletionConnector>())
     }
 
@@ -112,12 +113,12 @@ class KernelTest {
 
     @Test
     fun `connector completion flow returns response`() {
-        val kernel = CortexKernel.builder().addChatCompletionConnector(fakeConnector).build()
+        val kernel = CortexKernel.builder().withChatCompletion(fakeConnector).build()
         val history = ChatHistory()
         history.addUserMessage("Hello")
 
         val chat = kernel.getRequiredService<ChatCompletionConnector>()
-        val result = chat.runCompletion(history.messages, ExecutionSettings())
+        val result = chat.runCompletion(history.messages, defaultExecutionSettings())
 
         assertEquals("pong", result.text)
     }

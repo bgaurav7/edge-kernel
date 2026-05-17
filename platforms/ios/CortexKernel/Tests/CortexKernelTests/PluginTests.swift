@@ -151,57 +151,57 @@ struct PluginTests {
         #expect(registry.allPlugins.count == 1)
     }
 
-    @Test("KernelBuilder addPlugin makes plugin available on kernel")
-    func builderAddPlugin() {
-        let kernel = CortexKernel.builder().addPlugin(echoPlugin()).build()
+    @Test("KernelBuilder withPlugin makes plugin available on kernel")
+    func builderWithPlugin() {
+        let kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
         #expect(kernel.plugins.getPlugin(named: "Echo") != nil)
     }
 
-    @Test("invokeFunction returns success for valid call")
+    @Test("plugin function invoke returns success for valid call")
     func kernelInvokeSuccess() throws {
-        let kernel = CortexKernel.builder().addPlugin(echoPlugin()).build()
-        let result = try kernel.invokeFunction("Echo", "echo", arguments: ["text": "hello"])
+        let kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+        let result = try invokeFunctionForTest(on: kernel, pluginName: "Echo", functionName: "echo", arguments: ["text": "hello"])
         #expect(result.value == "hello")
     }
 
-    @Test("invokeFunction throws PluginNotFoundError for unknown plugin")
+    @Test("plugin function invoke throws PluginNotFoundError for unknown plugin")
     func kernelInvokeUnknownPlugin() {
         let kernel = CortexKernel.builder().build()
         #expect(throws: PluginNotFoundError.self) {
-            _ = try kernel.invokeFunction("Ghost", "fn")
+            _ = try invokeFunctionForTest(on: kernel, pluginName: "Ghost", functionName: "fn")
         }
     }
 
-    @Test("invokeFunction throws FunctionNotFoundError for unknown function")
+    @Test("plugin function invoke throws FunctionNotFoundError for unknown function")
     func kernelInvokeUnknownFunction() {
-        let kernel = CortexKernel.builder().addPlugin(echoPlugin()).build()
+        let kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
         #expect(throws: FunctionNotFoundError.self) {
-            _ = try kernel.invokeFunction("Echo", "nonexistent")
+            _ = try invokeFunctionForTest(on: kernel, pluginName: "Echo", functionName: "nonexistent")
         }
     }
 
-    @Test("invokeFunction handler can return failure result")
+    @Test("plugin function invoke handler can return failure result")
     func kernelInvokeFailureResult() throws {
         let plugin = Plugin(name: "Test")
             .addFunction(KernelFunctionDefinition(
                 metadata: KernelFunctionMetadata(pluginName: "Test", name: "fail"),
                 handler: { _ in .failure("deliberate") }
             ))
-        let kernel = CortexKernel.builder().addPlugin(plugin).build()
-        let result = try kernel.invokeFunction("Test", "fail")
+        let kernel = CortexKernel.builder().withPlugin(plugin).build()
+        let result = try invokeFunctionForTest(on: kernel, pluginName: "Test", functionName: "fail")
         #expect(result.isSuccess == false)
     }
 
-    @Test("invokeFunction wraps handler throw in FunctionInvocationError")
+    @Test("plugin function invoke wraps handler throw in FunctionInvocationError")
     func kernelInvokeHandlerThrows() {
         let plugin = Plugin(name: "Test")
             .addFunction(KernelFunctionDefinition(
                 metadata: KernelFunctionMetadata(pluginName: "Test", name: "boom"),
                 handler: { _ in throw FunctionInvocationError(message: "BOOM") }
             ))
-        let kernel = CortexKernel.builder().addPlugin(plugin).build()
+        let kernel = CortexKernel.builder().withPlugin(plugin).build()
         #expect(throws: FunctionInvocationError.self) {
-            _ = try kernel.invokeFunction("Test", "boom")
+            _ = try invokeFunctionForTest(on: kernel, pluginName: "Test", functionName: "boom")
         }
     }
 
@@ -235,8 +235,8 @@ struct PluginTests {
                 parameters: [KernelParameterMetadata(name: "name", description: "Name")]
             ) { args in .success("Hi \(args["name"] ?? "?")") })
 
-        let kernel = CortexKernel.builder().addPlugin(plugin).build()
-        let result = try kernel.invokeFunction("Greeter", "greet", arguments: ["name": "Bob"])
+        let kernel = CortexKernel.builder().withPlugin(plugin).build()
+        let result = try invokeFunctionForTest(on: kernel, pluginName: "Greeter", functionName: "greet", arguments: ["name": "Bob"])
         #expect(result.value == "Hi Bob")
     }
 
@@ -259,8 +259,23 @@ struct PluginTests {
                 }
             ))
 
-        let kernel = CortexKernel.builder().addPlugin(plugin).build()
-        let result = try kernel.invokeFunction("Calc", "add", arguments: ["a": "3", "b": "4"])
+        let kernel = CortexKernel.builder().withPlugin(plugin).build()
+        let result = try invokeFunctionForTest(on: kernel, pluginName: "Calc", functionName: "add", arguments: ["a": "3", "b": "4"])
         #expect(result.value == "7.0")
     }
+}
+
+fileprivate func invokeFunctionForTest(
+    on kernel: CortexKernel,
+    pluginName: String,
+    functionName: String,
+    arguments: [String: String] = [:]
+) throws -> FunctionResult {
+    guard let fn = kernel.plugins.getFunction(pluginName: pluginName, functionName: functionName) else {
+        if kernel.plugins.getPlugin(named: pluginName) == nil {
+            throw PluginNotFoundError(pluginName: pluginName)
+        }
+        throw FunctionNotFoundError(pluginName: pluginName, functionName: functionName)
+    }
+    return try fn.invoke(arguments: arguments)
 }

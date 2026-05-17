@@ -3,7 +3,6 @@ package com.cortexswarm.cortexkernel
 import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
 import com.cortexswarm.cortexkernel.connectors.ModelInfo
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
-import com.cortexswarm.cortexkernel.kernel.Kernel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -20,23 +19,26 @@ class EmbeddingTest {
     fun `embedding connector can be registered and retrieved`() {
         val connector = FakeEmbeddingConnector()
         val kernel = CortexKernel.builder()
-            .addEmbeddingConnector(connector)
+            .withEmbeddings(connector)
             .build()
 
-        val retrieved = kernel.getEmbeddingConnector()
+        val retrieved = kernel.getService<EmbeddingConnector>()
         assertNotNull(retrieved)
         assertEquals(connector, retrieved)
-        
-        assertEquals(listOf(0.1f, 0.2f), kernel.getRequiredEmbeddingConnector().generateEmbedding("test"))
+
+        assertEquals(
+            listOf(0.1f, 0.2f),
+            kernel.getRequiredService<EmbeddingConnector>().generateEmbedding("test"),
+        )
     }
 
     @Test
-    fun `embedding connector registration via DSL`() {
+    fun `embedding connector registration via builder`() {
         val connector = FakeEmbeddingConnector()
-        val kernel = Kernel {
-            addEmbeddingConnector(connector)
-        }
+        val kernel = CortexKernel.builder()
+            .withEmbeddings(connector)
+            .build()
 
-        assertNotNull(kernel.getEmbeddingConnector())
+        assertNotNull(kernel.getService<EmbeddingConnector>())
     }
 }

@@ -1,14 +1,14 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings as CoreExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult as CoreInferenceResult
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
+import com.cortexswarm.cortexkernel.agents.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.ChatMessage
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.makeInferenceResult
 import com.cortexswarm.cortexkernel.connectors.textContent
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
@@ -27,16 +27,16 @@ class TemplateTest {
         var lastMessage: String = ""
         override fun runCompletion(
             messages: List<ChatMessage>,
-            settings: CoreExecutionSettings,
-        ): CoreInferenceResult {
+            settings: ExecutionSettings,
+        ): InferenceResult {
             lastMessage = messages.last().textContent
-            return InferenceResult(text = "echo: ${messages.last().textContent}")
+            return makeInferenceResult(text = "echo: ${messages.last().textContent}")
         }
         override fun fetchModelInfo(): ModelInfo = stubModelInfo
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
-        CortexKernel.builder().addChatCompletionConnector(connector).build()
+        CortexKernel.builder().withChatCompletion(connector).build()
 
     // ── KernelPromptTemplate — construction ────────────────────────────────
 
@@ -87,7 +87,7 @@ class TemplateTest {
         assertEquals("Count: 42", t.render(mapOf("n" to 42)))
     }
 
-    // ── ChatCompletionAgent.invoke(template, variables) ────────────────────
+    // ── ChatCompletionAgent.invoke with rendered template ──────────────────
 
     @Test
     fun `agent invoke with template sends rendered prompt`() {
@@ -97,7 +97,7 @@ class TemplateTest {
             name = "Summarize",
             template = "Summarize: {{text}}",
         )
-        agent.invoke(template = template, variables = mapOf("text" to "hello world"))
+        agent.invoke(template.render(mapOf("text" to "hello world")))
         assertEquals("Summarize: hello world", connector.lastMessage)
     }
 
@@ -106,7 +106,7 @@ class TemplateTest {
         val connector = EchoConnector()
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         val template = KernelPromptTemplate(template = "Ping {{x}}")
-        val response = agent.invoke(template = template, variables = mapOf("x" to "!"))
+        val response = agent.invoke(template.render(mapOf("x" to "!")))
         assertEquals("echo: Ping !", response.text)
     }
 
@@ -115,27 +115,28 @@ class TemplateTest {
         val connector = EchoConnector()
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         val template = KernelPromptTemplate(template = "Hello {{name}}")
-        agent.invoke(template = template)
+        agent.invoke(template.render())
         assertEquals("Hello {{name}}", connector.lastMessage)
     }
 
     @Test
     fun `agent invoke with template respects invoke options`() {
-        var capturedSettings: CoreExecutionSettings? = null
+        var capturedSettings: ExecutionSettings? = null
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(
                 messages: List<ChatMessage>,
-                settings: CoreExecutionSettings,
-            ): CoreInferenceResult {
+                settings: ExecutionSettings,
+            ): InferenceResult {
                 capturedSettings = settings
-                return InferenceResult(text = "ok")
+                return makeInferenceResult(text = "ok")
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
         }
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         val template = KernelPromptTemplate(template = "Test")
-        val options = AgentInvokeOptions(executionSettings = ExecutionSettings(maxTokens = 128))
-        agent.invoke(template = template, options = options)
+        val settings = defaultExecutionSettings().apply { maxTokens = 128 }
+        val options = AgentInvokeOptions(executionSettings = settings)
+        agent.invoke(template.render(), options)
         assertEquals(128, capturedSettings?.maxTokens)
     }
 
@@ -161,7 +162,7 @@ class TemplateTest {
     @Test
     fun `template to agent response`() {
         val connector = EchoConnector()
-        val kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        val kernel = CortexKernel.builder().withChatCompletion(connector).build()
         val agent = ChatCompletionAgent(
             kernel = kernel,
             instructions = "You are a helpful assistant.",
@@ -171,8 +172,7 @@ class TemplateTest {
             template = "Summarize the following text:\n\n{{text}}",
         )
         val response = agent.invoke(
-            template = template,
-            variables = mapOf("text" to "CortexKernel is an on-device AI SDK."),
+            template.render(mapOf("text" to "CortexKernel is an on-device AI SDK.")),
         )
         assertTrue(response.text.contains("CortexKernel"))
     }

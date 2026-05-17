@@ -1,192 +1,142 @@
 package com.cortexswarm.cortexkernel.planning
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.isFinal
-import com.cortexswarm.cortexkernel.connectors.hasToolCalls
-import com.cortexswarm.cortexkernel.connectors.plus
-import com.cortexswarm.cortexkernel.connectors.thinkingContent
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.history.ChatHistory
-import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import com.cortexswarm.cortexkernel.plugins.FunctionResult
+import kotlinx.coroutines.flow.*
 
-/**
- * Drives the automatic tool-call dispatch loop for [com.cortexswarm.cortexkernel.agents.ChatCompletionAgent].
- *
- * Uses canonical Core types for tool schemas and invocations.
- *
- * ### Loop behaviour
- *
- * 1. Derives [ToolDefinition]s from all registered plugins.
- * 2. Injects tool schemas into [ExecutionSettings] and submits to the connector.
- * 3. If the model returns tool calls ([FinishReason.TOOL_CALL]):
- *    - Appends an assistant-with-tool-calls message to [ChatHistory].
- *    - Invokes each requested function via [PluginRegistry].
- *    - Appends a Tool result message for each call.
- *    - Repeats from step 2.
- * 4. When the model returns a text response, the loop exits.
- * 5. If [maxIterations] is exhausted, one final call is made *without* tool schemas
- *    to force a plain text response.
- *
- * @param maxIterations Maximum number of connector round-trips before the loop is forced
- *                      to terminate. Prevents infinite loops when a model repeatedly
- *                      requests the same tool. Default is [DEFAULT_MAX_ITERATIONS].
- */
-class AutoFunctionCalling(
-    val maxIterations: Int = DEFAULT_MAX_ITERATIONS,
-) {
+class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
 
-    /**
-     * Executes the tool-call loop, mutating [history] in place.
-     *
-     * @param history  Conversation history; tool-call and tool-result messages are appended here.
-     * @param connector Backend connector used for each completion turn.
-     * @param plugins  Registry of callable plugins; functions are resolved by fully-qualified name.
-     * @param settings Caller-supplied inference settings (tools are injected on top).
-     * @return [AutoFunctionCallingResult] with the final text, model ID, and audit log.
-     */
+    data class Outcome(
+        val text: String,
+        val usage: TokenUsage? = null,
+        val toolCallLog: List<ToolCallRecord> = emptyList(),
+        val iterationCount: Int = 0,
+        val thinkingContent: String? = null,
+    )
+
     fun execute(
         history: ChatHistory,
         connector: ChatCompletionConnector,
         plugins: PluginRegistry,
-        settings: ExecutionSettings = ExecutionSettings(0.0f, 0, 1.0f, emptyList(), 1, emptyList()),
-    ): AutoFunctionCallingResult {
-        val toolDefs = buildToolDefinitions(plugins)
-        val settingsWithTools = copySettingsWithTools(settings, toolDefs)
-        val toolCallLog = mutableListOf<ToolCallRecord>()
-        var accumulatedUsage: TokenUsage? = null
+        settings: ExecutionSettings,
+    ): Outcome {
+        var totalUsage: TokenUsage? = null
+        val toolLog = mutableListOf<ToolCallRecord>()
+        val settingsWithTools = copySettingsWithTools(settings, buildToolDefinitions(plugins))
 
-        repeat(maxIterations) { iteration ->
+        for (iteration in 0 until maxIterations) {
             val result = connector.runCompletion(history.messages, settingsWithTools)
-            accumulatedUsage = accumulatedUsage
-                ?.let { it + (result.usage ?: TokenUsage(0, 0, 0)) }
-                ?: result.usage
+            
+            val iterationUsage = result.usage
+            if (iterationUsage != null) {
+                totalUsage = if (totalUsage == null) {
+                    iterationUsage
+                } else {
+                    TokenUsage(
+                        totalUsage.promptTokens + iterationUsage.promptTokens,
+                        totalUsage.completionTokens + iterationUsage.completionTokens,
+                        totalUsage.totalTokens + iterationUsage.totalTokens
+                    )
+                }
+            }
 
-            if (!result.hasToolCalls) {
-                return AutoFunctionCallingResult(
-                    text = result.text,
-                    toolCallLog = toolCallLog,
-                    iterationCount = iteration + 1,
-                    usage = accumulatedUsage,
-                    thinkingContent = result.thinkingContent,
-                )
+            if (result.finishReason != FinishReason.TOOL_CALL && result.toolCalls.isEmpty()) {
+                return Outcome(result.text, totalUsage, toolLog, iteration + 1, result.metadata["thinking"])
             }
 
             history.addAssistantWithToolCallsMessage(result.toolCalls)
 
             for (call in result.toolCalls) {
-                val (pluginName, functionName) = parseToolName(call.name)
-                val fnResult = try {
-                    plugins.getFunction(pluginName, functionName)
-                        ?.invoke(call.arguments)
-                        ?: FunctionResult.Error("Function '${call.name}' not found in registry.")
+                val functionResult = try {
+                    val (pluginName, functionName) = parseToolName(call.name)
+                    plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(call.arguments)
+                        ?: FunctionResult.Error("Plugin '$pluginName' not found")
                 } catch (e: Exception) {
-                    FunctionResult.Error("Invocation of '${call.name}' failed: ${e.message}", e)
+                    FunctionResult.Error(e.message ?: "Unknown error")
                 }
 
-                val resultText = fnResult.toString()
-                history.addToolResultMessage(call.id, call.name, resultText, fnResult is FunctionResult.Error)
-                toolCallLog += ToolCallRecord(call, resultText)
+                val resultText = when (functionResult) {
+                    is FunctionResult.Success -> functionResult.value
+                    is FunctionResult.Error -> "Error: ${functionResult.message}"
+                    else -> "Unknown error"
+                }
+
+                toolLog += ToolCallRecord(call, resultText)
+                history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)
             }
         }
 
-        // Max iterations reached — strip tool schemas so the model must produce text.
-        val finalResult = connector.runCompletion(history.messages, settings)
-        accumulatedUsage = accumulatedUsage
-            ?.let { it + (finalResult.usage ?: TokenUsage(0, 0, 0)) }
-            ?: finalResult.usage
-        return AutoFunctionCallingResult(
-            text = finalResult.text.ifBlank { "Max iterations reached without a final text response." },
-            toolCallLog = toolCallLog,
-            iterationCount = maxIterations,
-            usage = accumulatedUsage,
-            thinkingContent = finalResult.thinkingContent,
-        )
+        return Outcome("Maximum tool iterations ($maxIterations) reached.", totalUsage, toolLog, maxIterations)
     }
 
-    /**
-     * Executes the tool-call loop with streaming on the final text turn.
-     *
-     * Tool-call iterations run non-streaming (responses are structural JSON).
-     * Once the model is ready to emit a final text response, that turn is
-     * streamed via [ChatCompletionConnector.runCompletionStreaming].
-     *
-     * @return [Flow] of [StreamChunk]s for the final assistant response.
-     *         The final chunk has [StreamChunk.finishReason] set; use [isFinal] to detect it.
-     */
     fun executeStreaming(
         history: ChatHistory,
         connector: ChatCompletionConnector,
         plugins: PluginRegistry,
-        settings: ExecutionSettings = ExecutionSettings(0.0f, 0, 1.0f, emptyList(), 1, emptyList()),
+        settings: ExecutionSettings,
         outLog: MutableList<ToolCallRecord>? = null,
     ): Flow<StreamChunk> = flow {
-        val toolDefs = buildToolDefinitions(plugins)
-        val settingsWithTools = copySettingsWithTools(settings, toolDefs)
-        val toolCallLog = outLog ?: mutableListOf<ToolCallRecord>()
-        var chunkIndex = 0
+        val toolDefinitions = buildToolDefinitions(plugins)
+        val settingsWithTools = copySettingsWithTools(settings, toolDefinitions)
 
         for (iteration in 0 until maxIterations) {
-            val result = connector.runCompletion(history.messages, settingsWithTools)
+            val toolAssembler = ToolCallChunkAssembler()
+            var lastFinishReason: FinishReason? = null
 
-            if (!result.hasToolCalls) {
-                // No tool calls — emit the already-obtained result as a synthetic stream
-                // to avoid a second connector round-trip for text-only turns.
-                if (result.text.isNotEmpty()) {
-                    emit(StreamChunk(result.text, chunkIndex++, emptyMap()))
-                }
-                val finalChunk = StreamChunk("", chunkIndex, emptyMap())
-                finalChunk.finishReason = result.finishReason
-                emit(finalChunk)
+            connector.runCompletionStreaming(history.messages, settingsWithTools).collect { chunk ->
+                emit(chunk)
+                chunk.toolCallChunk?.let { toolAssembler.processChunk(it) }
+                if (chunk.finishReason != null) lastFinishReason = chunk.finishReason
+            }
+
+            if (lastFinishReason != FinishReason.TOOL_CALL) {
                 return@flow
             }
 
-            history.addAssistantWithToolCallsMessage(result.toolCalls)
+            val toolCalls = toolAssembler.finalizeInference()
+            history.addAssistantWithToolCallsMessage(toolCalls)
 
-            for (call in result.toolCalls) {
-                val (pluginName, functionName) = parseToolName(call.name)
-                val fnResult = try {
-                    plugins.getFunction(pluginName, functionName)
-                        ?.invoke(call.arguments)
-                        ?: FunctionResult.Error("Function '${call.name}' not found in registry.")
+            for (call in toolCalls) {
+                val functionResult = try {
+                    val (pluginName, functionName) = parseToolName(call.name)
+                    plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(call.arguments)
+                        ?: FunctionResult.Error("Plugin '$pluginName' not found")
                 } catch (e: Exception) {
-                    FunctionResult.Error("Invocation of '${call.name}' failed: ${e.message}", e)
+                    FunctionResult.Error(e.message ?: "Unknown error")
                 }
-                val resultText = fnResult.toString()
-                history.addToolResultMessage(call.id, call.name, resultText, fnResult is FunctionResult.Error)
-                toolCallLog += ToolCallRecord(call, resultText)
+
+                val resultText = when (functionResult) {
+                    is FunctionResult.Success -> functionResult.value
+                    is FunctionResult.Error -> "Error: ${functionResult.message}"
+                    else -> "Unknown error"
+                }
+
+                val record = ToolCallRecord(call, resultText)
+                outLog?.add(record)
+                history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)
             }
         }
-
-        // Max iterations — strip tool schemas, stream the forced final turn.
-        connector.runCompletionStreaming(history.messages, settings).collect { emit(it) }
     }
-
-    // ── Private helpers ───────────────────────────────────────────────────
 
     private fun buildToolDefinitions(plugins: PluginRegistry): List<ToolDefinition> =
         plugins.allFunctions().map { meta ->
-            ToolDefinition(
-                name = meta.fullyQualifiedName,
-                description = meta.description,
-                parameters = meta.parameters.map { p ->
+            val def = ToolDefinition(
+                meta.fullyQualifiedName,
+                meta.description,
+                meta.parameters.map { p ->
                     ToolParameter(
-                        name = p.name,
-                        description = p.description,
-                        type = ToolParameterType.STRING,
-                        required = p.isRequired,
-                        enumValues = emptyList(),
+                        p.name,
+                        p.description,
+                        ToolParameterType.STRING,
+                        p.isRequired,
+                        p.enumValues
                     )
-                },
+                }
             )
+            def.returnDescription = meta.returnDescription
+            def
         }
 
     private fun copySettingsWithTools(
@@ -199,7 +149,7 @@ class AutoFunctionCalling(
             settings.topP,
             settings.stopSequences,
             settings.candidateCount,
-            tools,
+            tools
         )
         copy.toolChoice = settings.toolChoice
         copy.constrainedDecoding = settings.constrainedDecoding
@@ -207,13 +157,9 @@ class AutoFunctionCalling(
         return copy
     }
 
-    /**
-     * Splits a fully-qualified tool name into (pluginName, functionName).
-     * Falls back to (name, name) for unqualified names.
-     */
     private fun parseToolName(name: String): Pair<String, String> {
         val dot = name.indexOf('.')
-        return if (dot >= 0) {
+        return if (dot > 0) {
             name.substring(0, dot) to name.substring(dot + 1)
         } else {
             name to name
@@ -221,7 +167,6 @@ class AutoFunctionCalling(
     }
 
     companion object {
-        /** Default cap on connector round-trips per [execute] call. */
         const val DEFAULT_MAX_ITERATIONS = 10
     }
 }

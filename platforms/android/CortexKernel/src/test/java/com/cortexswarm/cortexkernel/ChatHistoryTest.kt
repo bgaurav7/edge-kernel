@@ -1,9 +1,6 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ImageDetail
-import com.cortexswarm.cortexkernel.connectors.textContent
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,7 +49,7 @@ class ChatHistoryTest {
     @Test
     fun `addAssistantWithToolCallsMessage encodes tool calls in metadata`() {
         val history = ChatHistory()
-        val toolCall = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall(
+        val toolCall = ToolCall(
             "c1", "Calc.add", mapOf("a" to "2", "b" to "3"),
         )
         history.addAssistantWithToolCallsMessage(listOf(toolCall))
@@ -89,13 +86,14 @@ class ChatHistoryTest {
     }
 
     @Test
-    fun `addUserAudio stores audio URL`() {
+    fun `addUserAudio stores audio bytes`() {
         val history = ChatHistory()
-        history.addUserAudio("file:///path/to/audio.wav")
+        val bytes = byteArrayOf(1, 2, 3)
+        history.addUserAudio(bytes)
 
         val msg = history.messages[0]
         val part = msg.parts[0]
         assertEquals(ContentPartType.AUDIO, part.type)
-        assertEquals("file:///path/to/audio.wav", part.audioUrl)
+        assertEquals(bytes.toList(), part.audioBytes)
     }
 }

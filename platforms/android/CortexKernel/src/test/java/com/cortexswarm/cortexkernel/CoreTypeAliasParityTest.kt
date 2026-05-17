@@ -22,6 +22,7 @@ import com.cortexswarm.cortexkernel.connectors.ToolParameter
 import com.cortexswarm.cortexkernel.connectors.ToolParameterType
 import com.cortexswarm.cortexkernel.connectors.ToolResult
 import com.cortexswarm.cortexkernel.connectors.TokenUsage
+import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -85,7 +86,7 @@ class CoreTypeAliasParityTest {
 
     @Test
     fun `ExecutionSettings alias constructs`() {
-        val settings = ExecutionSettings()
+        val settings = defaultExecutionSettings()
         assertNotNull(settings)
     }
 

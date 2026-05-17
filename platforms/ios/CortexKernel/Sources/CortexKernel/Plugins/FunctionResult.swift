@@ -3,7 +3,7 @@
 /// Use `.success(value)` for a successful result and `.failure(message)` for a
 /// logical error that the caller should surface (e.g. invalid argument).
 /// Unexpected throws from handlers are caught by
-/// ``CortexKernel/invokeFunction(_:_:arguments:)`` and wrapped in
+/// direct ``KernelFunctionDefinition/invoke(arguments:)`` and wrapped in
 /// ``FunctionInvocationError`` instead.
 public enum FunctionResult: Sendable {
     /// Successful invocation; `value` is the string output (injected into the LLM turn).

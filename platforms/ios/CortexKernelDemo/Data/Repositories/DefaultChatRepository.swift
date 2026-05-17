@@ -381,7 +381,14 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
             return FunctionInvocationResult(success: false, value: nil, errorMessage: "Missing: \(missing.joined(separator: ", "))")
         }
         do {
-            let result = try kernel.invokeFunction(pluginName, functionName, arguments: arguments)
+            let fn = kernel.plugins.getFunction(pluginName: pluginName, functionName: functionName)
+            guard let fn else {
+                if kernel.plugins.getPlugin(named: pluginName) == nil {
+                    throw PluginNotFoundError(pluginName: pluginName)
+                }
+                throw FunctionNotFoundError(pluginName: pluginName, functionName: functionName)
+            }
+            let result = try fn.invoke(arguments: arguments)
             switch result {
             case .success(let value): return FunctionInvocationResult(success: true, value: value, errorMessage: nil)
             case .failure(let message): return FunctionInvocationResult(success: false, value: nil, errorMessage: message)
