@@ -334,8 +334,8 @@ struct StreamingAfcCancellationTests {
         let kernel = buildKernel(connector)
         let agent = ChatCompletionAgent(kernel: kernel)
 
-        let task = Task<[AgentStreamingChunk], Error> {
-            var result: [AgentStreamingChunk] = []
+        let task = Task<[StreamChunk], Error> {
+            var result: [StreamChunk] = []
             for try await chunk in try agent.invokeStreaming("go") {
                 result.append(chunk)
                 if result.count >= 1 { break }

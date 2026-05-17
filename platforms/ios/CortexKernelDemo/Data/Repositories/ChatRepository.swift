@@ -2,15 +2,15 @@ import Foundation
 
 @MainActor
 protocol ChatRepository: AnyObject {
-    var messages: [ConversationMessage] { get }
+    var messages: [ChatMessage] { get }
     var isLoading: Bool { get }
     var error: String? { get }
     var instructions: String { get }
     var selectedTemplate: PromptTemplateSummary? { get }
     var templateVariables: [String: String] { get }
     var activeTemplate: PromptTemplateSummary? { get }
-    var executionPreferences: ExecutionPreferences { get }
-    var latestDiagnostics: TurnDiagnostics? { get }
+    var executionPreferences: ExecutionSettings { get }
+    var latestDiagnostics: AgentDiagnostics? { get }
 
     func sendMessage(_ text: String) async
     func stopGeneration()
@@ -20,9 +20,9 @@ protocol ChatRepository: AnyObject {
     func setShowDiagnostics(_ enabled: Bool)
     func clear()
     func updateInstructions(_ text: String)
-    func getModelInfo() -> ModelInfo
-    func getLatestDiagnostics() -> TurnDiagnostics?
-    func getToolCallTimeline() -> [ToolCallTimelineEntry]
+    func getCortexKernelCore.ModelInfo() -> CortexKernelCore.ModelInfo
+    func getLatestDiagnostics() -> AgentDiagnostics?
+    func getToolCallTimeline() -> [ToolCallRecord]
     func dismissError()
 
     func getAvailableTemplates() -> [PromptTemplateSummary]

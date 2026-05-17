@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.presentation.info
 
-import com.cortexswarm.cortexkernel.demo.domain.models.ModelInfo
-import com.cortexswarm.cortexkernel.demo.domain.models.TurnDiagnostics
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ToolCallUiModel
 import com.cortexswarm.cortexkernel.demo.presentation.chat.toUiModel
 

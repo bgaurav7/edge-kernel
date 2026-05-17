@@ -4,15 +4,15 @@ import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.isFinal
 import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
-import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
-import com.cortexswarm.cortexkernel.demo.domain.models.ExecutionPreferences
+import ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
-import com.cortexswarm.cortexkernel.demo.domain.models.MessageRole
-import com.cortexswarm.cortexkernel.demo.domain.models.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.RenderedTemplatePreview
-import com.cortexswarm.cortexkernel.demo.domain.models.TurnDiagnostics
+import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.demo.domain.templates.BuiltInTemplates
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.plugins.FunctionInvocationException
@@ -244,7 +244,7 @@ class ChatRepositoryImpl(
     private fun recordDiagnostics(
         prompt: String,
         text: String,
-        timeline: List<com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry>,
+        timeline: List<com.cortexswarm.cortexkernel.planning.ToolCallRecord>,
         thinking: String?,
         elapsedMs: Long,
         modelId: String?,
@@ -323,7 +323,7 @@ class ChatRepositoryImpl(
 
     override fun getLatestDiagnostics(): TurnDiagnostics? = _latestDiagnostics.value
 
-    override fun getToolCallTimeline(): List<com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry> =
+    override fun getToolCallTimeline(): List<com.cortexswarm.cortexkernel.planning.ToolCallRecord> =
         _latestDiagnostics.value?.toolCalls
             ?: _messages.value.lastOrNull { it.role == MessageRole.Assistant }?.toolCalls
             ?: emptyList()

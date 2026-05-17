@@ -191,7 +191,7 @@ class DiagnosticsTest {
         assertEquals(2, diag.timings!!.iterationCount)
     }
 
-    // ── ModelInfo (replaces ModelMetadata) ────────────────────────────────
+    // ── ModelInfo (replaces ModelInfo) ────────────────────────────────
 
     @Test
     fun `diagnostics modelInfo populated from fetchModelInfo`() {

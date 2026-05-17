@@ -1,14 +1,14 @@
 package com.cortexswarm.cortexkernel.demo.data.repository
 
-import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
-import com.cortexswarm.cortexkernel.demo.domain.models.ExecutionPreferences
+import ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
-import com.cortexswarm.cortexkernel.demo.domain.models.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 import com.cortexswarm.cortexkernel.demo.domain.models.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.demo.domain.models.RenderedTemplatePreview
-import com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry
-import com.cortexswarm.cortexkernel.demo.domain.models.TurnDiagnostics
+import com.cortexswarm.cortexkernel.planning.ToolCallRecord
+import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import kotlinx.coroutines.flow.StateFlow
 
 interface ChatRepository {

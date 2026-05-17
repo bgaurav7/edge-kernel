@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.domain.usecases
 
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
-import com.cortexswarm.cortexkernel.demo.domain.models.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 
 class FetchModelInfoUseCase(
     private val repository: ChatRepository,

@@ -32,12 +32,12 @@ final class InfoViewModel {
         self.repository = repository
     }
 
-    var modelInfo: ModelInfo {
+    var modelInfo: CortexKernelCore.ModelInfo {
         _ = refreshToken
         return fetchModelInfo()
     }
 
-    var diagnostics: TurnDiagnostics? {
+    var diagnostics: AgentDiagnostics? {
         _ = refreshToken
         guard repository.executionPreferences.showDiagnostics else { return nil }
         return getDiagnostics()

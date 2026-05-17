@@ -7,15 +7,15 @@ import Observation
 final class DefaultChatRepository: ChatRepository {
     static let defaultInstructions = "You are a helpful assistant."
 
-    private(set) var messages: [ConversationMessage] = []
+    private(set) var messages: [ChatMessage] = []
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var instructions: String = defaultInstructions
     private(set) var selectedTemplate: PromptTemplateSummary?
     private(set) var templateVariables: [String: String] = [:]
     private(set) var activeTemplate: PromptTemplateSummary?
-    private(set) var executionPreferences = ExecutionPreferences()
-    private(set) var latestDiagnostics: TurnDiagnostics?
+    private(set) var executionPreferences = ExecutionSettings()
+    private(set) var latestDiagnostics: AgentDiagnostics?
 
     private let kernel: CortexKernel
     private let connector: StubConnector
@@ -38,7 +38,7 @@ final class DefaultChatRepository: ChatRepository {
 
         isLoading = true
         error = nil
-        messages.append(ConversationMessage(role: .user, text: prompt))
+        messages.append(ChatMessage(role: .user, text: prompt))
 
         streamingTask = Task {
             if executionPreferences.isStreamingEnabled {
@@ -54,7 +54,7 @@ final class DefaultChatRepository: ChatRepository {
         streamingTask?.cancel()
         streamingTask = nil
         messages = messages.map { msg in
-            msg.isStreaming ? ConversationMessage(
+            msg.isStreaming ? ChatMessage(
                 id: msg.id, role: msg.role, text: msg.text,
                 isError: msg.isError, isStreaming: false,
                 toolCalls: msg.toolCalls, thinkingContent: msg.thinkingContent
@@ -98,7 +98,7 @@ final class DefaultChatRepository: ChatRepository {
         } catch {
             if !Task.isCancelled {
                 let message = error.localizedDescription
-                messages.append(ConversationMessage(role: .assistant, text: "Error: \(message)", isError: true))
+                messages.append(ChatMessage(role: .assistant, text: "Error: \(message)", isError: true))
                 self.error = message
             }
         }
@@ -108,7 +108,7 @@ final class DefaultChatRepository: ChatRepository {
 
     private func sendMessageStreaming(_ prompt: String) async {
         let streamingId = UUID()
-        messages.append(ConversationMessage(id: streamingId, role: .assistant, text: "", isStreaming: true))
+        messages.append(ChatMessage(id: streamingId, role: .assistant, text: "", isStreaming: true))
         let started = Date()
 
         do {
@@ -122,14 +122,14 @@ final class DefaultChatRepository: ChatRepository {
                 guard let idx = messages.firstIndex(where: { $0.id == streamingId }) else { continue }
                 if !chunk.isFinal {
                     let current = messages[idx]
-                    messages[idx] = ConversationMessage(
+                    messages[idx] = ChatMessage(
                         id: streamingId,
                         role: .assistant,
-                        text: current.text + chunk.textDelta,
+                        text: current.text + chunk.text,
                         isStreaming: true
                     )
                 } else {
-                    lastModelId = chunk.modelId
+                    lastModelId = chunk.modelInfo?.modelId
                 }
             }
             guard let idx = messages.firstIndex(where: { $0.id == streamingId }) else { return }
@@ -137,7 +137,7 @@ final class DefaultChatRepository: ChatRepository {
             let elapsed = Int64(Date().timeIntervalSince(started) * 1000)
             let timeline = ToolCallMapper.map(agent.lastToolCallLog, totalMs: elapsed)
             let parsed = ResponseParser.extractThinking(from: raw)
-            messages[idx] = ConversationMessage(
+            messages[idx] = ChatMessage(
                 id: streamingId,
                 role: .assistant,
                 text: parsed.visible,
@@ -149,7 +149,7 @@ final class DefaultChatRepository: ChatRepository {
         } catch {
             if !Task.isCancelled, let idx = messages.firstIndex(where: { $0.id == streamingId }) {
                 let existing = messages[idx].text
-                messages[idx] = ConversationMessage(
+                messages[idx] = ChatMessage(
                     id: streamingId,
                     role: .assistant,
                     text: existing.isEmpty ? "Error: \(error.localizedDescription)" : existing,
@@ -173,7 +173,7 @@ final class DefaultChatRepository: ChatRepository {
         lastModelId = modelId
         let timeline = ToolCallMapper.map(toolLog, totalMs: elapsedMs)
         let parsed = ResponseParser.extractThinking(from: rawText)
-        latestDiagnostics = TurnDiagnostics(
+        latestDiagnostics = AgentDiagnostics(
             promptTokens: ResponseParser.estimateTokens(prompt),
             completionTokens: ResponseParser.estimateTokens(rawText),
             totalTokens: ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(rawText),
@@ -182,7 +182,7 @@ final class DefaultChatRepository: ChatRepository {
             toolCalls: timeline,
             modelId: modelId
         )
-        messages.append(ConversationMessage(
+        messages.append(ChatMessage(
             role: .assistant,
             text: parsed.visible,
             toolCalls: timeline,
@@ -193,12 +193,12 @@ final class DefaultChatRepository: ChatRepository {
     private func recordDiagnostics(
         prompt: String,
         text: String,
-        timeline: [ToolCallTimelineEntry],
+        timeline: [ToolCallRecord],
         thinking: String?,
         elapsedMs: Int64,
         modelId: String?
     ) {
-        latestDiagnostics = TurnDiagnostics(
+        latestDiagnostics = AgentDiagnostics(
             promptTokens: ResponseParser.estimateTokens(prompt),
             completionTokens: ResponseParser.estimateTokens(text),
             totalTokens: ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(text),
@@ -224,8 +224,8 @@ final class DefaultChatRepository: ChatRepository {
         clear()
     }
 
-    func getModelInfo() -> ModelInfo {
-        ModelInfo(
+    func getCortexKernelCore.ModelInfo() -> CortexKernelCore.ModelInfo {
+        CortexKernelCore.ModelInfo(
             connectorName: StubConnector.connectorName,
             modelId: lastModelId ?? StubConnector.modelId,
             turnCount: messages.filter { $0.role == .assistant && !$0.isError }.count,
@@ -237,9 +237,9 @@ final class DefaultChatRepository: ChatRepository {
         )
     }
 
-    func getLatestDiagnostics() -> TurnDiagnostics? { latestDiagnostics }
+    func getLatestDiagnostics() -> AgentDiagnostics? { latestDiagnostics }
 
-    func getToolCallTimeline() -> [ToolCallTimelineEntry] {
+    func getToolCallTimeline() -> [ToolCallRecord] {
         latestDiagnostics?.toolCalls ?? messages.last(where: { $0.role == .assistant })?.toolCalls ?? []
     }
 

@@ -216,7 +216,7 @@ struct EmptyStreamResponseTests {
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "empty", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(EmptyStreamConnector()).build())
-        var chunks: [AgentStreamingChunk] = []
+        var chunks: [StreamChunk] = []
         for try await chunk in try agent.invokeStreaming("empty") {
             chunks.append(chunk)
             if chunk.isFinal { break }

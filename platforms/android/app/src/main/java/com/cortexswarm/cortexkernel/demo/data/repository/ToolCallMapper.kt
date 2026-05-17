@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.demo.data.repository
 
-import com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry
+import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 
 internal object ToolCallMapper {

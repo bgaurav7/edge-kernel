@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.demo.presentation.chat
 
-import com.cortexswarm.cortexkernel.demo.domain.models.ToolCallTimelineEntry
+import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 
 data class ToolCallUiModel(
     val id: String,

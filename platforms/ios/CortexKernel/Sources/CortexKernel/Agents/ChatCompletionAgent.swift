@@ -102,7 +102,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         _ userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
-    ) throws -> AsyncThrowingStream<AgentStreamingChunk, Error> {
+    ) throws -> AsyncThrowingStream<StreamChunk, Error> {
         if history.messages.isEmpty && !instructions.isEmpty {
             history.addSystemMessage(instructions)
         }
@@ -114,7 +114,6 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         let settings = options.executionSettings
         let history = self.history
         let maxToolIterations = options.maxToolIterations
-        let modelId = resolveModelInfo(connector: connector)?.modelId
 
         return AsyncThrowingStream { continuation in
             Task {
@@ -136,13 +135,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
                     }
                     for try await chunk in chunkStream {
                         assembled += chunk.text
-                        continuation.yield(
-                            AgentStreamingChunk(
-                                textDelta: chunk.text,
-                                isFinal: chunk.isFinal,
-                                modelId: chunk.isFinal ? modelId : nil
-                            )
-                        )
+                        continuation.yield(chunk)
                         if chunk.isFinal { break }
                     }
                     self.lastToolCallLog = registry.isEmpty ? [] : logAccumulator.records
@@ -162,7 +155,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         variables: [String: Any] = [:],
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
-    ) throws -> AsyncThrowingStream<AgentStreamingChunk, Error> {
+    ) throws -> AsyncThrowingStream<StreamChunk, Error> {
         try invokeStreaming(template.render(variables), options: options, plugins: plugins)
     }
 

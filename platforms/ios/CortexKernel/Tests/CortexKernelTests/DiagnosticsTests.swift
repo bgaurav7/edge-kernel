@@ -203,7 +203,7 @@ struct ToolLoopDiagnosticsTests {
     }
 }
 
-// MARK: - ModelInfo (replaces ModelMetadata)
+// MARK: - ModelInfo (replaces ModelInfo)
 
 @Suite("ModelInfo")
 struct ModelInfoTests {

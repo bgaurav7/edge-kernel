@@ -1,3 +1,4 @@
+import CortexKernel
 import Foundation
 
 struct ToolCallViewData: Identifiable, Sendable {
@@ -12,7 +13,7 @@ struct ToolCallViewData: Identifiable, Sendable {
 
 struct ChatMessageViewData: Identifiable, Sendable {
     let id: UUID
-    let role: MessageRole
+    let role: ChatRole
     let text: String
     let isError: Bool
     let isStreaming: Bool
@@ -20,25 +21,15 @@ struct ChatMessageViewData: Identifiable, Sendable {
     let thinkingContent: String?
 }
 
-extension ConversationMessage {
+extension ChatMessage {
     func toViewData(showThinking: Bool) -> ChatMessageViewData {
         ChatMessageViewData(
-            id: id,
+            id: UUID(), // ChatMessage doesn't have ID, using transient UUID
             role: role,
-            text: text,
-            isError: isError,
-            isStreaming: isStreaming,
-            toolCalls: toolCalls.map {
-                ToolCallViewData(
-                    id: $0.id,
-                    pluginName: $0.pluginName,
-                    functionName: $0.functionName,
-                    arguments: $0.arguments,
-                    result: $0.result,
-                    durationMs: $0.durationMs,
-                    success: $0.success
-                )
-            },
+            text: textContent,
+            isError: false, 
+            isStreaming: false,
+            toolCalls: [], 
             thinkingContent: showThinking ? thinkingContent : nil
         )
     }

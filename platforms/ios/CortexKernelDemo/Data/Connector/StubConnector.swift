@@ -5,7 +5,9 @@ import Foundation
 /// Simulated connector for demo builds.
 ///
 /// Uses `CortexKernelCore` types (`ChatMessage`, `InferenceResult`, `StreamChunk`) directly.
-final class StubConnector: ChatCompletionConnector, @unchecked Sendable {
+/// Conformance to `ChatCompletionConnector` is declared in `StubConnector+ChatCompletion.swift`
+/// to avoid ambiguity with `CortexKernelCore.ChatCompletionConnector`.
+nonisolated final class StubConnector: @unchecked Sendable {
     static let modelId = "stub-v1"
     static let connectorName = "StubConnector (demo)"
     static let modelName = "CortexKernel Stub"
@@ -72,8 +74,8 @@ final class StubConnector: ChatCompletionConnector, @unchecked Sendable {
         }
     }
 
-    func fetchModelInfo() -> ModelInfo {
-        ModelInfo(
+    func fetchModelInfo() -> CortexKernelCore.ModelInfo {
+        CortexKernelCore.ModelInfo(
             modelId: Self.modelId,
             displayName: Self.modelName,
             attributes: [

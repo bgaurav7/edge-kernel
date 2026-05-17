@@ -1,13 +1,14 @@
 import CortexKernel
+import CortexKernelCore
 import Foundation
 
 enum ToolCallMapper {
-    static func map(_ records: [ToolCallRecord], totalMs: Int64) -> [ToolCallTimelineEntry] {
+    static func map(_ records: [ToolCallRecord], totalMs: Int64) -> [ToolCallRecord] {
         guard !records.isEmpty else { return [] }
         let perCall = max(totalMs / Int64(records.count), 1)
         return records.map { record in
             let parts = parseName(record.call.name)
-            return ToolCallTimelineEntry(
+            return ToolCallRecord(
                 id: record.call.id,
                 pluginName: parts.plugin,
                 functionName: parts.function,

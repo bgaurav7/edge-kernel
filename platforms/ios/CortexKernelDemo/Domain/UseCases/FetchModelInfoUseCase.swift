@@ -5,7 +5,7 @@ struct FetchModelInfoUseCase: Sendable {
         self.repository = repository
     }
 
-    func callAsFunction() -> ModelInfo {
+    func callAsFunction() -> CortexKernelCore.ModelInfo {
         repository.getModelInfo()
     }
 }

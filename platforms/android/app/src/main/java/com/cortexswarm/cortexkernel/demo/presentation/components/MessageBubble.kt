@@ -18,7 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.cortexkernel.demo.domain.models.MessageRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatMessageUiModel
 
 @Composable

@@ -7,7 +7,7 @@ struct GetDiagnosticsUseCase {
         self.repository = repository
     }
 
-    func callAsFunction() -> TurnDiagnostics? {
+    func callAsFunction() -> AgentDiagnostics? {
         repository.getLatestDiagnostics()
     }
 }

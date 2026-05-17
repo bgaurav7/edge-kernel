@@ -102,7 +102,7 @@ struct StreamChunkOrderTests {
         fakeChunks.append(StreamChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
 
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
-        var collected: [AgentStreamingChunk] = []
+        var collected: [StreamChunk] = []
         for try await chunk in try agent.invokeStreaming("hi") {
             collected.append(chunk)
             if chunk.isFinal { break }
@@ -140,7 +140,7 @@ struct StreamChunkOrderTests {
         ]
         let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
 
-        var collected: [AgentStreamingChunk] = []
+        var collected: [StreamChunk] = []
         for try await chunk in try agent.invokeStreaming("empty") {
             collected.append(chunk)
             if chunk.isFinal { break }
