@@ -15,6 +15,7 @@ class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
     private val chatConnector = LiteRtLmChatCompletionConnector(appContext)
+
     private val kernel = CortexKernel.builder()
         .withChatCompletion(chatConnector)
         .withEmbeddings(LiteRtLmEmbeddingConnector(appContext))

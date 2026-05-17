@@ -4,7 +4,8 @@ import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 
 class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
 
@@ -77,7 +78,7 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
         plugins: PluginRegistry,
         settings: ExecutionSettings,
         outLog: MutableList<ToolCallRecord>? = null,
-    ): Flow<StreamChunk> = flow {
+    ): Flow<StreamChunk> = channelFlow {
         val toolDefinitions = buildToolDefinitions(plugins)
         val settingsWithTools = copySettingsWithTools(settings, toolDefinitions)
 
@@ -86,13 +87,13 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             var lastFinishReason: FinishReason? = null
 
             connector.runCompletionStreaming(history.messages, settingsWithTools).collect { chunk ->
-                emit(chunk)
+                send(chunk)
                 chunk.toolCallChunk?.let { toolAssembler.processChunk(it) }
                 if (chunk.finishReason != null) lastFinishReason = chunk.finishReason
             }
 
             if (lastFinishReason != FinishReason.TOOL_CALL) {
-                return@flow
+                return@channelFlow
             }
 
             val toolCalls = toolAssembler.finalizeInference()

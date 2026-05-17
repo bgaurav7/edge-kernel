@@ -13,9 +13,11 @@ import com.cortexswarm.cortexkernel.plugins.Plugin
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.plugins.kernelFunction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import com.cortexswarm.cortexkernel.connectors.isFinal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -85,6 +87,44 @@ class AutoFunctionCallingTest {
 
         assertEquals(2, outcome.iterationCount)
         assertTrue(outcome.text.contains("Maximum tool iterations"))
+    }
+
+    @Test
+    fun `executeStreaming forwards chunks from channelFlow connector`() = runBlocking {
+        val deltas = listOf("hello", " world")
+        val connector = object : ChatCompletionConnector {
+            override fun runCompletion(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+            ): InferenceResult = makeInferenceResult(text = deltas.joinToString(""))
+
+            override fun runCompletionStreaming(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+            ): Flow<StreamChunk> = channelFlow {
+                deltas.forEachIndexed { index, text ->
+                    send(StreamChunk(text, index, emptyMap()))
+                }
+                val final = StreamChunk("", deltas.size, emptyMap())
+                final.finishReason = FinishReason.STOP
+                send(final)
+            }
+
+            override fun fetchModelInfo(): ModelInfo = ModelInfo("test", emptyMap())
+        }
+        val plugins = PluginRegistry().apply {
+            add(
+                Plugin.builder("Echo")
+                    .addFunction(kernelFunction("echo") { FunctionResult.Success("ok") })
+                    .build(),
+            )
+        }
+        val collected = AutoFunctionCalling()
+            .executeStreaming(ChatHistory(), connector, plugins, defaultExecutionSettings())
+            .toList()
+
+        assertEquals(deltas, collected.filter { !it.isFinal }.map { it.text })
+        assertTrue(collected.last().isFinal)
     }
 
     @Test

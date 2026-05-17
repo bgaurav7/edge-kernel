@@ -30,15 +30,12 @@ import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 import kotlin.system.measureTimeMillis
 
 class ChatRepositoryImpl(
@@ -92,19 +89,15 @@ class ChatRepositoryImpl(
         _error.value = null
         appendMessage(ChatMessage(role = ChatRole.USER, text = prompt))
 
-        coroutineScope {
-            streamingJob = launch {
-                if (_executionPreferences.value.isStreamingEnabled) {
-                    sendMessageStreaming(prompt)
-                } else {
-                    sendMessageBlocking(prompt)
-                }
+        try {
+            if (_executionPreferences.value.isStreamingEnabled) {
+                sendMessageStreaming(prompt)
+            } else {
+                sendMessageBlocking(prompt)
             }
-            try {
-                streamingJob?.join()
-            } catch (_: CancellationException) {
-                finalizeCancelledStream()
-            }
+        } catch (e: CancellationException) {
+            finalizeCancelledStream()
+            throw e
         }
     }
 
@@ -123,19 +116,15 @@ class ChatRepositoryImpl(
                  ChatMessage(role = ChatRole.USER, text = prompt)
         }
 
-        coroutineScope {
-            streamingJob = launch {
-                if (_executionPreferences.value.isStreamingEnabled) {
-                    sendMessageStreaming(prompt)
-                } else {
-                    sendMessageBlocking(prompt)
-                }
+        try {
+            if (_executionPreferences.value.isStreamingEnabled) {
+                sendMessageStreaming(prompt)
+            } else {
+                sendMessageBlocking(prompt)
             }
-            try {
-                streamingJob?.join()
-            } catch (_: CancellationException) {
-                finalizeCancelledStream()
-            }
+        } catch (e: CancellationException) {
+            finalizeCancelledStream()
+            throw e
         }
     }
 
@@ -168,8 +157,12 @@ class ChatRepositoryImpl(
     }
 
     private suspend fun sendMessageStreaming(prompt: String) {
-        appendMessage(ChatMessage(role = ChatRole.ASSISTANT, text = "", isStreaming = true))
-        val streamingIdx = _messages.value.size - 1
+        streamingJob = currentCoroutineContext()[Job]
+        var streamingIdx = -1
+        _messages.update { list ->
+            streamingIdx = list.size
+            list + ChatMessage(role = ChatRole.ASSISTANT, text = "", isStreaming = true)
+        }
         val startedAt = System.currentTimeMillis()
 
         try {
@@ -180,11 +173,14 @@ class ChatRepositoryImpl(
                     prompt,
                     invokeOptions(),
                     activePlugins(),
-                ).flowOn(Dispatchers.Default).collect { chunk ->
+                ).collect { chunk ->
+                    if (chunk.text.isEmpty()) return@collect
+                    val idx = streamingIdx
                     _messages.update { list ->
+                        if (idx !in list.indices) return@update list
                         val updated = list.toMutableList()
-                        val current = updated[streamingIdx]
-                        updated[streamingIdx] = current.copy(text = current.text + chunk.text)
+                        val current = updated[idx]
+                        updated[idx] = current.copy(text = current.text + chunk.text)
                         updated
                     }
                 }
@@ -423,19 +419,15 @@ class ChatRepositoryImpl(
             it + ChatMessage(role = ChatRole.USER, text = "[Audio attached]") +
                 ChatMessage(role = ChatRole.USER, text = prompt)
         }
-        coroutineScope {
-            streamingJob = launch {
-                if (_executionPreferences.value.isStreamingEnabled) {
-                    sendMessageStreaming(prompt)
-                } else {
-                    sendMessageBlocking(prompt)
-                }
+        try {
+            if (_executionPreferences.value.isStreamingEnabled) {
+                sendMessageStreaming(prompt)
+            } else {
+                sendMessageBlocking(prompt)
             }
-            try {
-                streamingJob?.join()
-            } catch (_: CancellationException) {
-                finalizeCancelledStream()
-            }
+        } catch (e: CancellationException) {
+            finalizeCancelledStream()
+            throw e
         }
     }
 
