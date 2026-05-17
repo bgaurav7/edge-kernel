@@ -1,3 +1,6 @@
+import CortexKernel
+import CortexKernelCore
+
 struct ChatViewState: Sendable {
     var messages: [ChatMessageViewData] = []
     var isLoading = false

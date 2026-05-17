@@ -24,6 +24,8 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
  * @param maxTokens    Max completion tokens; null or 0 means backend default.
  * @param topP         Nucleus-sampling cutoff (1.0 = disabled).
  * @param tools        Tool schemas injected by AutoFunctionCalling.
+ * @param toolChoice   Constraints on tool selection (e.g. force specific tool).
+ * @param constrainedDecoding JSON schema or regex constraints for the output.
  * @param enableThinking Request chain-of-thought reasoning when the model supports it.
  * @param stopSequences Sequences that terminate generation early.
  * @param candidateCount Number of completion candidates (most on-device backends require 1).
@@ -33,6 +35,8 @@ fun ExecutionSettings(
     maxTokens: Int? = null,
     topP: Double = 1.0,
     tools: List<ToolDefinition> = emptyList(),
+    toolChoice: ToolChoice? = null,
+    constrainedDecoding: ConstrainedDecoding? = null,
     enableThinking: Boolean = false,
     stopSequences: List<String> = emptyList(),
     candidateCount: Int = 1,
@@ -45,6 +49,8 @@ fun ExecutionSettings(
         candidateCount,
         tools,
     )
+    s.toolChoice = toolChoice
+    s.constrainedDecoding = constrainedDecoding
     s.enableThinking = enableThinking
     return s
 }
@@ -112,6 +118,39 @@ operator fun TokenUsage.plus(other: TokenUsage): TokenUsage =
         completionTokens = this.completionTokens + other.completionTokens,
         totalTokens = this.totalTokens + other.totalTokens,
     )
+
+// ── ChatMessage factory ───────────────────────────────────────────────────────
+
+/**
+ * Ergonomic factory for [ChatMessage] with SDK-friendly defaults.
+ *
+ * @param role The role of the message author (System, User, Assistant, Tool).
+ * @param text The plain text content of the message.
+ * @param toolResults Optional results for a TOOL-role message.
+ * @param metadata Optional metadata map.
+ * @param thinkingContent Optional chain-of-thought content (stored in metadata["thinking"]).
+ */
+fun ChatMessage(
+    role: ChatRole,
+    text: String = "",
+    toolResults: List<ToolResult> = emptyList(),
+    metadata: Map<String, String> = emptyMap(),
+    thinkingContent: String? = null,
+): ChatMessage {
+    val parts = if (text.isNotEmpty()) {
+        val part = ContentPart(ContentPartType.TEXT, emptyMap())
+        part.text = text
+        listOf(part)
+    } else {
+        emptyList()
+    }
+    val effectiveMetadata = if (thinkingContent != null) {
+        metadata + ("thinking" to thinkingContent)
+    } else {
+        metadata
+    }
+    return ChatMessage(role, parts, toolResults, effectiveMetadata)
+}
 
 // ── ChatMessage helpers ───────────────────────────────────────────────────────
 

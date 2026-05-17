@@ -59,17 +59,16 @@ fun InfoScreen(
         ) {
             uiState.modelInfo?.let { model ->
                 InfoCard(title = "Model") {
-                    Text("Connector: ${model.connectorName}")
+                    Text("Connector: ${model.attributes["connector_name"] ?: "Unknown"}")
                     Text("Model: ${model.modelName}", modifier = Modifier.padding(top = 4.dp))
                     Text("ID: ${model.modelId}", modifier = Modifier.padding(top = 4.dp))
-                    Text("Family: ${model.modelFamily}", modifier = Modifier.padding(top = 4.dp))
-                    Text("Backend: ${model.backend}", modifier = Modifier.padding(top = 4.dp))
-                    Text("Context: ${model.contextWindow} tokens", modifier = Modifier.padding(top = 4.dp))
+                    Text("Family: ${model.attributes["model_family"] ?: "N/A"}", modifier = Modifier.padding(top = 4.dp))
+                    Text("Backend: ${model.attributes["backend"] ?: "N/A"}", modifier = Modifier.padding(top = 4.dp))
+                    Text("Context: ${model.attributes["context_window"] ?: "Unknown"} tokens", modifier = Modifier.padding(top = 4.dp))
                     Text(
-                        "Modalities: ${model.supportedModalities.joinToString()}",
+                        "Modalities: ${model.attributes["supported_modalities"] ?: "text"}",
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                    Text("Turns: ${model.turnCount}", modifier = Modifier.padding(top = 4.dp))
                 }
             }
 

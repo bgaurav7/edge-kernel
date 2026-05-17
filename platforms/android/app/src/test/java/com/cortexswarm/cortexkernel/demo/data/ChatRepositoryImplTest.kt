@@ -57,13 +57,13 @@ class ChatRepositoryImplTest {
         connectorOverride: ChatCompletionConnector? = null,
     ): ChatRepositoryImpl {
         val inferenceConnector = connectorOverride ?: FastConnector()
-        val kernel = CortexKernel.builder().addConnector(inferenceConnector).build()
+        val kernel = CortexKernel.builder().addChatCompletionConnector(inferenceConnector).build()
         return ChatRepositoryImpl(kernel, StubConnector())
     }
 
     private fun buildRepoWithPlugin(): ChatRepositoryImpl {
         val kernel = CortexKernel.builder()
-            .addConnector(FastConnector())
+            .addChatCompletionConnector(FastConnector())
             .addPlugin(echoPlugin())
             .build()
         return ChatRepositoryImpl(kernel, StubConnector())

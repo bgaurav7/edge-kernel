@@ -11,11 +11,13 @@ public func makeExecutionSettings(
     maxTokens: Int? = nil,
     topP: Double = 1.0,
     tools: [ToolDefinition] = [],
+    toolChoice: ToolChoice? = nil,
+    constrainedDecoding: ConstrainedDecoding? = nil,
     enableThinking: Bool = false,
     stopSequences: [String] = [],
     candidateCount: Int = 1
 ) -> ExecutionSettings {
-    ExecutionSettings(
+    var s = ExecutionSettings(
         temperature: Float(temperature),
         maxTokens: Int32(maxTokens ?? 0),
         topP: Float(topP),
@@ -24,6 +26,9 @@ public func makeExecutionSettings(
         tools: tools,
         enableThinking: enableThinking
     )
+    s.toolChoice = toolChoice
+    s.constrainedDecoding = constrainedDecoding
+    return s
 }
 
 // MARK: - InferenceResult factory
@@ -87,6 +92,48 @@ public extension TokenUsage {
             promptTokens: lhs.promptTokens + rhs.promptTokens,
             completionTokens: lhs.completionTokens + rhs.completionTokens,
             totalTokens: lhs.totalTokens + rhs.totalTokens
+        )
+    }
+}
+
+// MARK: - ChatMessage factory
+
+/// Ergonomic factory for `CortexKernelCore.ChatMessage` with SDK-friendly defaults.
+public func makeChatMessage(
+    role: ChatRole,
+    text: String = "",
+    toolResults: [ToolResult] = [],
+    metadata: [String: String] = [:],
+    thinkingContent: String? = nil
+) -> ChatMessage {
+    ChatMessage(
+        role: role,
+        text: text,
+        toolResults: toolResults,
+        metadata: metadata,
+        thinkingContent: thinkingContent
+    )
+}
+
+public extension ChatMessage {
+    /// Ergonomic initializer with SDK-friendly defaults.
+    init(
+        role: ChatRole,
+        text: String = "",
+        toolResults: [ToolResult] = [],
+        metadata: [String: String] = [:],
+        thinkingContent: String? = nil
+    ) {
+        let parts: [ContentPart] = text.isEmpty ? [] : [.text(text)]
+        var effectiveMetadata = metadata
+        if let thinking = thinkingContent {
+            effectiveMetadata["thinking"] = thinking
+        }
+        self.init(
+            role: role,
+            parts: parts,
+            toolResults: toolResults,
+            metadata: effectiveMetadata
         )
     }
 }

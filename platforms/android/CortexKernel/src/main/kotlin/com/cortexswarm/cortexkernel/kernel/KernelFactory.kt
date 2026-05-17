@@ -11,5 +11,5 @@ import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 object KernelFactory {
 
     fun createWithConnector(connector: ChatCompletionConnector): CortexKernel =
-        KernelBuilder().addConnector(connector).build()
+        KernelBuilder().addChatCompletionConnector(connector).build()
 }

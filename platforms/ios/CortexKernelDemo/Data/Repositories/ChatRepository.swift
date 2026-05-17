@@ -1,15 +1,18 @@
+import CortexKernel
+import CortexKernelCore
+
 import Foundation
 
 @MainActor
 protocol ChatRepository: AnyObject {
-    var messages: [ChatMessage] { get }
+    var messages: [ConversationMessage] { get }
     var isLoading: Bool { get }
     var error: String? { get }
     var instructions: String { get }
     var selectedTemplate: PromptTemplateSummary? { get }
     var templateVariables: [String: String] { get }
     var activeTemplate: PromptTemplateSummary? { get }
-    var executionPreferences: ExecutionSettings { get }
+    var executionPreferences: ExecutionPreferences { get }
     var latestDiagnostics: AgentDiagnostics? { get }
 
     func sendMessage(_ text: String) async
@@ -20,7 +23,7 @@ protocol ChatRepository: AnyObject {
     func setShowDiagnostics(_ enabled: Bool)
     func clear()
     func updateInstructions(_ text: String)
-    func getCortexKernelCore.ModelInfo() -> CortexKernelCore.ModelInfo
+    func getModelInfo() -> CortexKernelCore.ModelInfo
     func getLatestDiagnostics() -> AgentDiagnostics?
     func getToolCallTimeline() -> [ToolCallRecord]
     func dismissError()

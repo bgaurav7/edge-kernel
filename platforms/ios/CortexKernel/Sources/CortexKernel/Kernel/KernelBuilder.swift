@@ -8,9 +8,19 @@ public final class KernelBuilder {
     public init() {}
 
     @discardableResult
-    public func addConnector(_ connector: any ChatCompletionConnector, id: String = "") -> KernelBuilder {
+    public func addChatCompletionConnector(_ connector: any ChatCompletionConnector, id: String = "") -> KernelBuilder {
         serviceRegistry.register(
             (any ChatCompletionConnector).self,
+            instance: connector,
+            id: id
+        )
+        return self
+    }
+
+    @discardableResult
+    public func addEmbeddingConnector(_ connector: any EmbeddingConnector, id: String = "") -> KernelBuilder {
+        serviceRegistry.register(
+            (any EmbeddingConnector).self,
             instance: connector,
             id: id
         )

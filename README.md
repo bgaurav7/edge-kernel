@@ -100,7 +100,8 @@ val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
 
 // 2. Build the kernel
 val kernel = CortexKernel.builder()
-    .addConnector(connector)      // ChatCompletionConnector from cortexkernel-core
+    .addChatCompletionConnector(connector)      // ChatCompletionConnector from cortexkernel-core
+    .addEmbeddingConnector(embeddingConnector)  // Optional EmbeddingConnector
     .addPlugin(weatherPlugin)
     .build()
 
@@ -140,7 +141,8 @@ let weatherPlugin = Plugin(name: "Weather", description: "Provides weather data"
 
 // 2. Build the kernel
 let kernel = CortexKernel.builder()
-    .addConnector(connector)      // ChatCompletionConnector from cortexkernel-core
+    .addChatCompletionConnector(connector)      // ChatCompletionConnector from cortexkernel-core
+    .addEmbeddingConnector(embeddingConnector)  // Optional EmbeddingConnector
     .addPlugin(weatherPlugin)
     .build()
 
@@ -297,10 +299,10 @@ Task {
 | Concept | Android | iOS |
 |---|---|---|
 | Chunk type (connector) | `StreamChunk` (CortexKernelCore) | `StreamChunk` (CortexKernelCore) |
-| Chunk type (agent) | `StreamChunk` (Core) | `AgentStreamingChunk` |
-| Stream container | `Flow<StreamChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` |
+| Chunk type (agent) | `StreamChunk` (Core) | `StreamChunk` (Core) |
+| Stream container | `Flow<StreamChunk>` | `AsyncThrowingStream<StreamChunk, Error>` |
 
-Both agent chunk types expose `textDelta` and `isFinal` for UI consumption.
+Both platform SDKs expose `textDelta` and `isFinal` as extension properties on `StreamChunk` for UI consumption.
 
 > See [`docs/streaming.md`](docs/streaming.md) for UI integration patterns and stop-generation support.
 

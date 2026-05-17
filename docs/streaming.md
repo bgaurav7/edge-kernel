@@ -2,7 +2,7 @@
 
 `ChatCompletionAgent.invokeStreaming` emits tokens as they are generated so your UI can
 update in real time. On Android the result is a Kotlin `Flow<StreamChunk>`; on iOS it
-is an `AsyncThrowingStream<AgentStreamingChunk, Error>`.
+is an `AsyncThrowingStream<StreamChunk, Error>`.
 
 Streaming chunks are based on the `StreamChunk` type from `CortexKernelCore`.
 
@@ -24,14 +24,6 @@ SDK extension properties added by `CoreExtensions`:
 |---|---|
 | `isFinal` | `true` when `finishReason != null`. |
 | `textDelta` | Convenience alias for `text` on streaming chunks. |
-
-## AgentStreamingChunk (iOS agent layer)
-
-| Field | Type | Description |
-|---|---|---|
-| `textDelta` | `String` | Partial text for this chunk. |
-| `isFinal` | `Bool` | `true` on the sentinel chunk. |
-| `modelId` | `String?` | Model identifier from `fetchModelInfo()`, populated on the final chunk. |
 
 ---
 

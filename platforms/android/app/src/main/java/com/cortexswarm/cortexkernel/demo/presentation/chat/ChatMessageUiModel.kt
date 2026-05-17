@@ -1,11 +1,11 @@
 package com.cortexswarm.cortexkernel.demo.presentation.chat
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 
 data class ChatMessageUiModel(
     val id: String,
-    val role: MessageRole,
+    val role: ChatRole,
     val text: String,
     val isError: Boolean,
     val isStreaming: Boolean,

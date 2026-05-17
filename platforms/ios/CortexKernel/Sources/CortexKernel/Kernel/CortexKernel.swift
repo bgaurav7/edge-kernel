@@ -22,6 +22,16 @@ public final class CortexKernel {
         services.getOrNil(type, id: id)
     }
 
+    /// Returns the primary embedding connector, if registered.
+    public func getEmbeddingConnector(id: String = "") -> (any EmbeddingConnector)? {
+        getService((any EmbeddingConnector).self, id: id)
+    }
+
+    /// Returns the primary embedding connector or throws if not found.
+    public func getRequiredEmbeddingConnector(id: String = "") throws -> any EmbeddingConnector {
+        try getRequiredService((any EmbeddingConnector).self, id: id)
+    }
+
     /// Looks up and invokes `pluginName.functionName` with `arguments`.
     ///
     /// - Throws: ``PluginNotFoundError`` if no plugin with `pluginName` is registered.

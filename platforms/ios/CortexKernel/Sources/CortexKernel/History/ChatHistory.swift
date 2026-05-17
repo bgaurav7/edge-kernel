@@ -1,9 +1,6 @@
 @preconcurrency import CortexKernelCore
 import Foundation
 
-// Backward-compatible typealias so existing call sites that reference `AuthorRole` continue
-// to compile without changes.
-public typealias AuthorRole = ChatRole
 
 /// Ordered list of `ChatMessage`s representing the full conversation context.
 ///

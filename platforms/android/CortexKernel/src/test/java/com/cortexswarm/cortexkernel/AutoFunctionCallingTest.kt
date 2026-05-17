@@ -105,7 +105,7 @@ class AutoFunctionCallingTest {
             InferenceResult(text = "It is Sunny, 30°C in Mumbai."),
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel, instructions = "You are a weather assistant.")
@@ -124,7 +124,7 @@ class AutoFunctionCallingTest {
             InferenceResult(text = "No tools needed."),
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
@@ -141,7 +141,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `no tool schemas sent when no plugins registered`() {
         val connector = ScriptedConnector(InferenceResult(text = "Hello!"))
-        val kernel = CortexKernel.builder().addConnector(connector).build()
+        val kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
         val agent = ChatCompletionAgent(kernel = kernel)
 
         agent.invoke("Hello")
@@ -159,7 +159,7 @@ class AutoFunctionCallingTest {
             InferenceResult(text = "Delhi: Sunny; Bangalore: Cloudy."),
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
@@ -184,7 +184,7 @@ class AutoFunctionCallingTest {
             InferenceResult(text = "First sum is 5.0, second sum is 30.0."),
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(calcPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
@@ -212,7 +212,7 @@ class AutoFunctionCallingTest {
             forcedFinalText,
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
@@ -237,7 +237,7 @@ class AutoFunctionCallingTest {
             InferenceResult(text = "I could not find that function."),
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
@@ -253,7 +253,7 @@ class AutoFunctionCallingTest {
     fun `toolCallLog empty when model returns text directly`() {
         val connector = ScriptedConnector(InferenceResult(text = "No tools needed."))
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val agent = ChatCompletionAgent(kernel = kernel)
@@ -283,7 +283,7 @@ class AutoFunctionCallingTest {
     fun `executeStreaming — plugins enabled, no tool calls — exactly one connector invocation`() = runTest {
         val connector = ScriptedConnector(InferenceResult(text = "Direct text response."))
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val afc = AutoFunctionCalling()
@@ -311,7 +311,7 @@ class AutoFunctionCallingTest {
             InferenceResult(text = "Delhi is Sunny."),
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val afc = AutoFunctionCalling()
@@ -335,7 +335,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `executeStreaming — no plugins — delegates to connector streaming`() = runTest {
         val connector = ScriptedConnector(InferenceResult(text = "ignored"))
-        val kernel = CortexKernel.builder().addConnector(connector).build()
+        val kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
         val agent = ChatCompletionAgent(kernel = kernel)
 
         val chunks = agent.invokeStreaming("hello").toList()
@@ -352,7 +352,7 @@ class AutoFunctionCallingTest {
             InferenceResult(text = "The weather in Mumbai is Sunny, 30°C."),
         )
         val kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(weatherPlugin())
             .build()
         val agent = ChatCompletionAgent(

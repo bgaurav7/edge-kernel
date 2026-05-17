@@ -1,3 +1,5 @@
+import CortexKernelCore
+
 import CortexKernel
 import Foundation
 import Observation
@@ -7,14 +9,14 @@ import Observation
 final class DefaultChatRepository: ChatRepository {
     static let defaultInstructions = "You are a helpful assistant."
 
-    private(set) var messages: [ChatMessage] = []
+    private(set) var messages: [ConversationMessage] = []
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var instructions: String = defaultInstructions
     private(set) var selectedTemplate: PromptTemplateSummary?
     private(set) var templateVariables: [String: String] = [:]
     private(set) var activeTemplate: PromptTemplateSummary?
-    private(set) var executionPreferences = ExecutionSettings()
+    private(set) var executionPreferences = ExecutionPreferences()
     private(set) var latestDiagnostics: AgentDiagnostics?
 
     private let kernel: CortexKernel
@@ -38,7 +40,7 @@ final class DefaultChatRepository: ChatRepository {
 
         isLoading = true
         error = nil
-        messages.append(ChatMessage(role: .user, text: prompt))
+        messages.append(ConversationMessage(role: .user, text: prompt))
 
         streamingTask = Task {
             if executionPreferences.isStreamingEnabled {
@@ -54,7 +56,7 @@ final class DefaultChatRepository: ChatRepository {
         streamingTask?.cancel()
         streamingTask = nil
         messages = messages.map { msg in
-            msg.isStreaming ? ChatMessage(
+            msg.isStreaming ? ConversationMessage(
                 id: msg.id, role: msg.role, text: msg.text,
                 isError: msg.isError, isStreaming: false,
                 toolCalls: msg.toolCalls, thinkingContent: msg.thinkingContent
@@ -98,7 +100,7 @@ final class DefaultChatRepository: ChatRepository {
         } catch {
             if !Task.isCancelled {
                 let message = error.localizedDescription
-                messages.append(ChatMessage(role: .assistant, text: "Error: \(message)", isError: true))
+                messages.append(ConversationMessage(role: .assistant, text: "Error: \(message)", isError: true))
                 self.error = message
             }
         }
@@ -108,7 +110,7 @@ final class DefaultChatRepository: ChatRepository {
 
     private func sendMessageStreaming(_ prompt: String) async {
         let streamingId = UUID()
-        messages.append(ChatMessage(id: streamingId, role: .assistant, text: "", isStreaming: true))
+        messages.append(ConversationMessage(id: streamingId, role: .assistant, text: "", isStreaming: true))
         let started = Date()
 
         do {
@@ -122,22 +124,22 @@ final class DefaultChatRepository: ChatRepository {
                 guard let idx = messages.firstIndex(where: { $0.id == streamingId }) else { continue }
                 if !chunk.isFinal {
                     let current = messages[idx]
-                    messages[idx] = ChatMessage(
+                    messages[idx] = ConversationMessage(
                         id: streamingId,
                         role: .assistant,
                         text: current.text + chunk.text,
                         isStreaming: true
                     )
                 } else {
-                    lastModelId = chunk.modelInfo?.modelId
+                    lastModelId = lastModelId
                 }
             }
             guard let idx = messages.firstIndex(where: { $0.id == streamingId }) else { return }
             let raw = messages[idx].text
             let elapsed = Int64(Date().timeIntervalSince(started) * 1000)
             let timeline = ToolCallMapper.map(agent.lastToolCallLog, totalMs: elapsed)
-            let parsed = ResponseParser.extractThinking(from: raw)
-            messages[idx] = ChatMessage(
+            let parsed = ToolCallMapper.extractThinking(raw)
+            messages[idx] = ConversationMessage(
                 id: streamingId,
                 role: .assistant,
                 text: parsed.visible,
@@ -149,7 +151,7 @@ final class DefaultChatRepository: ChatRepository {
         } catch {
             if !Task.isCancelled, let idx = messages.firstIndex(where: { $0.id == streamingId }) {
                 let existing = messages[idx].text
-                messages[idx] = ChatMessage(
+                messages[idx] = ConversationMessage(
                     id: streamingId,
                     role: .assistant,
                     text: existing.isEmpty ? "Error: \(error.localizedDescription)" : existing,
@@ -172,17 +174,20 @@ final class DefaultChatRepository: ChatRepository {
     ) {
         lastModelId = modelId
         let timeline = ToolCallMapper.map(toolLog, totalMs: elapsedMs)
-        let parsed = ResponseParser.extractThinking(from: rawText)
-        latestDiagnostics = AgentDiagnostics(
-            promptTokens: ResponseParser.estimateTokens(prompt),
-            completionTokens: ResponseParser.estimateTokens(rawText),
-            totalTokens: ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(rawText),
-            thinkingContent: parsed.thinking,
-            executionMs: elapsedMs,
-            toolCalls: timeline,
-            modelId: modelId
+        let parsed = ToolCallMapper.extractThinking(rawText)
+        let usage = TokenUsage(
+            promptTokens: Int32(ToolCallMapper.estimateTokens(prompt)),
+            completionTokens: Int32(ToolCallMapper.estimateTokens(rawText)),
+            totalTokens: Int32(ToolCallMapper.estimateTokens(prompt) + ToolCallMapper.estimateTokens(rawText))
         )
-        messages.append(ChatMessage(
+        latestDiagnostics = AgentDiagnostics(
+            usage: usage,
+            toolCalls: timeline,
+            thinking: parsed.thinking,
+            timings: ExecutionTimings(totalMs: elapsedMs, iterationCount: 1),
+            modelInfo: modelId.map { ModelInfo(modelId: $0, attributes: [:]) }
+        )
+        messages.append(ConversationMessage(
             role: .assistant,
             text: parsed.visible,
             toolCalls: timeline,
@@ -198,14 +203,17 @@ final class DefaultChatRepository: ChatRepository {
         elapsedMs: Int64,
         modelId: String?
     ) {
+        let usage = TokenUsage(
+            promptTokens: Int32(ToolCallMapper.estimateTokens(prompt)),
+            completionTokens: Int32(ToolCallMapper.estimateTokens(text)),
+            totalTokens: Int32(ToolCallMapper.estimateTokens(prompt) + ToolCallMapper.estimateTokens(text))
+        )
         latestDiagnostics = AgentDiagnostics(
-            promptTokens: ResponseParser.estimateTokens(prompt),
-            completionTokens: ResponseParser.estimateTokens(text),
-            totalTokens: ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(text),
-            thinkingContent: thinking,
-            executionMs: elapsedMs,
+            usage: usage,
             toolCalls: timeline,
-            modelId: modelId
+            thinking: thinking,
+            timings: ExecutionTimings(totalMs: elapsedMs, iterationCount: 1),
+            modelInfo: modelId.map { ModelInfo(modelId: $0, attributes: [:]) }
         )
     }
 
@@ -224,16 +232,17 @@ final class DefaultChatRepository: ChatRepository {
         clear()
     }
 
-    func getCortexKernelCore.ModelInfo() -> CortexKernelCore.ModelInfo {
+    func getModelInfo() -> CortexKernelCore.ModelInfo {
         CortexKernelCore.ModelInfo(
-            connectorName: StubConnector.connectorName,
             modelId: lastModelId ?? StubConnector.modelId,
-            turnCount: messages.filter { $0.role == .assistant && !$0.isError }.count,
-            modelName: StubConnector.modelName,
-            modelFamily: StubConnector.modelFamily,
-            backend: StubConnector.backend,
-            contextWindow: StubConnector.contextWindow,
-            supportedModalities: ["text"]
+            attributes: [
+                "connector_name": StubConnector.connectorName,
+                "model_name": StubConnector.modelName,
+                "model_family": StubConnector.modelFamily,
+                "backend": StubConnector.backend,
+                "context_window": String(StubConnector.contextWindow),
+                "supported_modalities": "text"
+            ]
         )
     }
 

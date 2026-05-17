@@ -31,7 +31,7 @@ private final class FakeStreamingConnector: ChatCompletionConnector, @unchecked 
 }
 
 private func buildKernel(_ connector: any ChatCompletionConnector) -> CortexKernel {
-    CortexKernel.builder().addConnector(connector).build()
+    CortexKernel.builder().addChatCompletionConnector(connector).build()
 }
 
 // MARK: - StreamChunk model

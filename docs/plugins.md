@@ -67,7 +67,7 @@ let weatherPlugin = Plugin(name: "Weather", description: "Provides current weath
 
 ```kotlin
 val kernel = CortexKernel.builder()
-    .addConnector(connector)
+    .addChatCompletionConnector(connector)
     .addPlugin(weatherPlugin)
     .addPlugin(calendarPlugin)
     .build()
@@ -77,7 +77,7 @@ val kernel = CortexKernel.builder()
 
 ```swift
 let kernel = CortexKernel.builder()
-    .addConnector(connector)
+    .addChatCompletionConnector(connector)
     .addPlugin(weatherPlugin)
     .addPlugin(calendarPlugin)
     .build()

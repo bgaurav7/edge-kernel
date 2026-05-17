@@ -84,7 +84,7 @@ class DiagnosticsTest {
         .build()
 
     private fun buildKernel(connector: ChatCompletionConnector, plugin: Plugin? = null): CortexKernel {
-        val builder = CortexKernel.builder().addConnector(connector)
+        val builder = CortexKernel.builder().addChatCompletionConnector(connector)
         if (plugin != null) builder.addPlugin(plugin)
         return builder.build()
     }

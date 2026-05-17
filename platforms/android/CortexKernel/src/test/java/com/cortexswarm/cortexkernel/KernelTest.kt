@@ -85,8 +85,8 @@ class KernelTest {
     // ── KernelBuilder / CortexKernel ───────────────────────────────────────
 
     @Test
-    fun `addConnector registers connector retrievable via getRequiredService`() {
-        val kernel = CortexKernel.builder().addConnector(fakeConnector).build()
+    fun `addChatCompletionConnector registers connector retrievable via getRequiredService`() {
+        val kernel = CortexKernel.builder().addChatCompletionConnector(fakeConnector).build()
         assertSame(fakeConnector, kernel.getRequiredService<ChatCompletionConnector>())
     }
 
@@ -104,7 +104,7 @@ class KernelTest {
 
     @Test
     fun `Kernel DSL shorthand wires connector`() {
-        val kernel = Kernel { addConnector(fakeConnector) }
+        val kernel = Kernel { addChatCompletionConnector(fakeConnector) }
         assertSame(fakeConnector, kernel.getRequiredService<ChatCompletionConnector>())
     }
 
@@ -112,7 +112,7 @@ class KernelTest {
 
     @Test
     fun `connector completion flow returns response`() {
-        val kernel = CortexKernel.builder().addConnector(fakeConnector).build()
+        val kernel = CortexKernel.builder().addChatCompletionConnector(fakeConnector).build()
         val history = ChatHistory()
         history.addUserMessage("Hello")
 

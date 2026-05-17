@@ -59,7 +59,7 @@ private func buildKernel(
     _ connector: any ChatCompletionConnector,
     plugin: Plugin? = nil
 ) -> CortexKernel {
-    let b = CortexKernel.builder().addConnector(connector)
+    let b = CortexKernel.builder().addChatCompletionConnector(connector)
     if let plugin { b.addPlugin(plugin) }
     return b.build()
 }

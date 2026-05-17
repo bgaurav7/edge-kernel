@@ -36,7 +36,7 @@ class TemplateTest {
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
-        CortexKernel.builder().addConnector(connector).build()
+        CortexKernel.builder().addChatCompletionConnector(connector).build()
 
     // ── KernelPromptTemplate — construction ────────────────────────────────
 
@@ -161,7 +161,7 @@ class TemplateTest {
     @Test
     fun `template to agent response`() {
         val connector = EchoConnector()
-        val kernel = CortexKernel.builder().addConnector(connector).build()
+        val kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
         val agent = ChatCompletionAgent(
             kernel = kernel,
             instructions = "You are a helpful assistant.",

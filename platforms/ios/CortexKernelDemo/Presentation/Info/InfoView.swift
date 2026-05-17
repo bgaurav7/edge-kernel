@@ -1,4 +1,6 @@
 import SwiftUI
+import CortexKernel
+import CortexKernelCore
 
 struct InfoView: View {
     @Bindable var viewModel: InfoViewModel
@@ -8,26 +10,29 @@ struct InfoView: View {
             List {
                 Section("Model") {
                     let model = viewModel.modelInfo
-                    LabeledContent("Connector", value: model.connectorName)
-                    LabeledContent("Model", value: model.modelName)
                     LabeledContent("ID", value: model.modelId)
-                    LabeledContent("Family", value: model.modelFamily)
-                    LabeledContent("Backend", value: model.backend)
-                    LabeledContent("Context", value: "\(model.contextWindow) tokens")
-                    LabeledContent("Modalities", value: model.supportedModalities.joined(separator: ", "))
-                    LabeledContent("Turns", value: "\(model.turnCount)")
+                    LabeledContent("Name", value: model.displayName ?? model.modelId)
+                    LabeledContent("Connector", value: model.attributes["connector_name"] ?? "Unknown")
+                    LabeledContent("Family", value: model.attributes["model_family"] ?? "N/A")
+                    LabeledContent("Backend", value: model.attributes["backend"] ?? "N/A")
+                    LabeledContent("Context", value: "\(model.attributes["context_window"] ?? "Unknown") tokens")
+                    LabeledContent("Modalities", value: model.attributes["supported_modalities"] ?? "text")
                 }
 
                 if let diag = viewModel.diagnostics {
-                    Section("Token usage") {
-                        LabeledContent("Prompt", value: "\(diag.promptTokens)")
-                        LabeledContent("Completion", value: "\(diag.completionTokens)")
-                        LabeledContent("Total", value: "\(diag.totalTokens)")
+                    if let usage = diag.usage {
+                        Section("Token usage") {
+                            LabeledContent("Prompt", value: "\(usage.promptTokens)")
+                            LabeledContent("Completion", value: "\(usage.completionTokens)")
+                            LabeledContent("Total", value: "\(usage.totalTokens)")
+                        }
                     }
-                    Section("Execution") {
-                        LabeledContent("Duration", value: "\(diag.executionMs) ms")
+                    if let timings = diag.timings {
+                        Section("Execution") {
+                            LabeledContent("Duration", value: "\(timings.totalMs) ms")
+                        }
                     }
-                    if let thinking = diag.thinkingContent {
+                    if let thinking = diag.thinking {
                         Section("Thinking") {
                             Text(thinking)
                                 .font(.caption)
@@ -35,13 +40,11 @@ struct InfoView: View {
                     }
                     if !diag.toolCalls.isEmpty {
                         Section("Last tool calls") {
-                            ForEach(diag.toolCalls, id: \.id) { call in
+                            ForEach(diag.toolCalls, id: \.call.id) { record in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("\(call.pluginName).\(call.functionName)")
+                                    Text("\(record.call.name)")
                                         .font(.caption.weight(.semibold))
-                                    Text("\(call.success ? "success" : "failure") · \(call.durationMs) ms")
-                                        .font(.caption2)
-                                    Text(call.result)
+                                    Text(record.result)
                                         .font(.caption2.monospaced())
                                 }
                             }

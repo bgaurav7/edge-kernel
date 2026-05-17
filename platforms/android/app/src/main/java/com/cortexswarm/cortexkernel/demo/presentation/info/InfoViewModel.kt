@@ -49,7 +49,7 @@ class InfoViewModel(
             modelInfo = info.toUiModel(),
             usage = diag?.toUsageUiModel(),
             timing = diag?.toTimingUiModel(),
-            thinkingContent = diag?.thinkingContent,
+            thinkingContent = diag?.thinking,
             toolCalls = diag?.toolCallsUi() ?: emptyList(),
             showDiagnostics = prefs.showDiagnostics,
             plugins = getPlugins(),

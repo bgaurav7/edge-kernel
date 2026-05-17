@@ -47,7 +47,7 @@ class StreamingTest {
     }
 
     private fun buildKernel(connector: ChatCompletionConnector): CortexKernel =
-        CortexKernel.builder().addConnector(connector).build()
+        CortexKernel.builder().addChatCompletionConnector(connector).build()
 
     private fun textChunk(text: String, index: Int = 0): StreamChunk =
         StreamChunk(text, index, emptyMap())

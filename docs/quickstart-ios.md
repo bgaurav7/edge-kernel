@@ -104,7 +104,8 @@ final class StubConnector: ChatCompletionConnector, @unchecked Sendable {
 let connector: any ChatCompletionConnector = StubConnector()
 
 let kernel = CortexKernel.builder()
-    .addConnector(connector)
+    .addChatCompletionConnector(connector)
+    .addEmbeddingConnector(embeddingConnector) // Optional
     .build()
 ```
 
@@ -112,7 +113,7 @@ Or use the DSL shorthand:
 
 ```swift
 let kernel = Kernel { builder in
-    builder.addConnector(connector)
+    builder.addChatCompletionConnector(connector)
 }
 ```
 

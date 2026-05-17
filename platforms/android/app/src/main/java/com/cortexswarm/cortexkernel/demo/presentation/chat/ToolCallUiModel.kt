@@ -12,12 +12,12 @@ data class ToolCallUiModel(
     val success: Boolean,
 )
 
-fun ToolCallTimelineEntry.toUiModel() = ToolCallUiModel(
-    id = id,
-    pluginName = pluginName,
-    functionName = functionName,
-    arguments = arguments,
+fun ToolCallRecord.toUiModel() = ToolCallUiModel(
+    id = call.id,
+    pluginName = call.name.substringBefore('.', ""),
+    functionName = call.name.substringAfter('.', call.name),
+    arguments = call.arguments,
     result = result,
-    durationMs = durationMs,
-    success = success,
+    durationMs = 0, // Not available in SDK record
+    success = !result.startsWith("Error:"),
 )

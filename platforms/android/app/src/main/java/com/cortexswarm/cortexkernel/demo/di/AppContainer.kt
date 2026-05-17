@@ -25,7 +25,7 @@ class AppContainer {
 
     private val connector = StubConnector()
     private val kernel = CortexKernel.builder()
-        .addConnector(connector)
+        .addChatCompletionConnector(connector)
         .addPlugin(EchoPlugin.plugin)
         .build()
 

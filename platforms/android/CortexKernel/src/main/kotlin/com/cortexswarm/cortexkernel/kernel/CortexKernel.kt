@@ -1,5 +1,6 @@
 package com.cortexswarm.cortexkernel.kernel
 
+import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.FunctionInvocationException
 import com.cortexswarm.cortexkernel.plugins.FunctionNotFoundException
@@ -24,6 +25,14 @@ class CortexKernel internal constructor(
 
     inline fun <reified T : Any> getService(id: String = ""): T? =
         services.getOrNull(id)
+
+    /** Returns the primary embedding connector, if registered. */
+    fun getEmbeddingConnector(id: String = ""): EmbeddingConnector? =
+        getService<EmbeddingConnector>(id)
+
+    /** Returns the primary embedding connector or throws if not found. */
+    fun getRequiredEmbeddingConnector(id: String = ""): EmbeddingConnector =
+        getRequiredService<EmbeddingConnector>(id)
 
     /**
      * Looks up and invokes `pluginName.functionName` with [arguments].

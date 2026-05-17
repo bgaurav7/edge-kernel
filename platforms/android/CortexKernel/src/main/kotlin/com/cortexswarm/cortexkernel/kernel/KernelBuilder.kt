@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.kernel
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
 import com.cortexswarm.cortexkernel.plugins.Plugin
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 
@@ -13,8 +14,13 @@ class KernelBuilder {
     private val pluginRegistry = PluginRegistry()
     private val serviceRegistry = ServiceRegistry()
 
-    fun addConnector(connector: ChatCompletionConnector, id: String = ""): KernelBuilder {
+    fun addChatCompletionConnector(connector: ChatCompletionConnector, id: String = ""): KernelBuilder {
         serviceRegistry.register(ChatCompletionConnector::class.java, connector, id)
+        return this
+    }
+
+    fun addEmbeddingConnector(connector: EmbeddingConnector, id: String = ""): KernelBuilder {
+        serviceRegistry.register(EmbeddingConnector::class.java, connector, id)
         return this
     }
 

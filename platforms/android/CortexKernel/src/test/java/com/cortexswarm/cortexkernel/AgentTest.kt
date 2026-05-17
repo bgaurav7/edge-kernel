@@ -42,7 +42,7 @@ class AgentTest {
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
-        CortexKernel.builder().addConnector(connector).build()
+        CortexKernel.builder().addChatCompletionConnector(connector).build()
 
     // ── System instructions ────────────────────────────────────────────────
 
@@ -218,7 +218,7 @@ class AgentTest {
     @Test
     fun `kernel builder to agent response`() {
         val connector = RecordingConnector("World")
-        val kernel = CortexKernel.builder().addConnector(connector).build()
+        val kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
         val agent = ChatCompletionAgent(
             kernel = kernel,
             instructions = "You are a helpful assistant.",

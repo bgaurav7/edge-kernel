@@ -40,7 +40,7 @@ struct MaxToolIterationsEdgeCaseTests {
     @Test("maxToolIterations = 0 exits with empty toolCallLog")
     func zeroIterations() throws {
         let connector = AlwaysToolConnector()
-        let kernel = CortexKernel.builder().addConnector(connector).addPlugin(echoPlugin()).build()
+        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).addPlugin(echoPlugin()).build()
         let agent = ChatCompletionAgent(kernel: kernel)
 
         let response = try agent.invoke("go", options: AgentInvokeOptions(maxToolIterations: 0))
@@ -107,7 +107,7 @@ struct PluginVisibilityTests {
         }
         let connector = CapturingConnector()
         let kernel = CortexKernel.builder()
-            .addConnector(connector)
+            .addChatCompletionConnector(connector)
             .addPlugin(echoPlugin())
             .build()
         let emptyRegistry = PluginRegistry()
@@ -132,7 +132,7 @@ struct EmptyPromptEdgeCaseTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(OkConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(OkConnector()).build())
         let response = try agent.invoke("")
         #expect(response.text == "")
     }
@@ -145,7 +145,7 @@ struct EmptyPromptEdgeCaseTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(OkConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(OkConnector()).build())
         let response = try agent.invoke("   \t\n")
         #expect(!response.text.isEmpty || response.text.isEmpty)
     }
@@ -166,7 +166,7 @@ struct ConnectorErrorEdgeCaseTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(BrokenConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(BrokenConnector()).build())
         #expect(throws: ConnectorError.self) {
             _ = try agent.invoke("trigger")
         }
@@ -185,7 +185,7 @@ struct ConnectorErrorEdgeCaseTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(BrokenConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(BrokenConnector()).build())
         var caught = false
         do {
             for try await _ in try agent.invokeStreaming("trigger") {}
@@ -215,7 +215,7 @@ struct EmptyStreamResponseTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "empty", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(EmptyStreamConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(EmptyStreamConnector()).build())
         var chunks: [StreamChunk] = []
         for try await chunk in try agent.invokeStreaming("empty") {
             chunks.append(chunk)
@@ -252,7 +252,7 @@ struct EmptyToolResultTests {
         }
 
         let agent = ChatCompletionAgent(
-            kernel: CortexKernel.builder().addConnector(TwoTurnConnector()).addPlugin(emptyPlugin).build()
+            kernel: CortexKernel.builder().addChatCompletionConnector(TwoTurnConnector()).addPlugin(emptyPlugin).build()
         )
         let response = try agent.invoke("call fn")
 
@@ -277,7 +277,7 @@ struct SequentialInvocationTests {
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "counting", attributes: [:]) }
         }
-        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addConnector(CountingConnector()).build())
+        let agent = ChatCompletionAgent(kernel: CortexKernel.builder().addChatCompletionConnector(CountingConnector()).build())
 
         let r1 = try agent.invoke("first")
         let r2 = try agent.invoke("second")
@@ -315,7 +315,7 @@ struct FunctionResultFailureTests {
         }
 
         let kernel = CortexKernel.builder()
-            .addConnector(TwoTurnConnector())
+            .addChatCompletionConnector(TwoTurnConnector())
             .addPlugin(failPlugin)
             .build()
         let agent = ChatCompletionAgent(kernel: kernel)

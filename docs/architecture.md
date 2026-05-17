@@ -56,7 +56,6 @@ through Gluecodium-generated Kotlin and Swift bindings.
 | `ChatCompletionAgent` | Stateful conversation loop. Maintains internal `ChatHistory`. Delegates inference to the `ChatCompletionConnector` resolved from `ServiceRegistry`. Drives the tool-call loop via `AutoFunctionCalling` when plugins are registered. |
 | `AgentResponse` | Return value of `invoke`: final text, tool-call log, optional diagnostics. |
 | `AgentInvokeOptions` | Per-call settings: `ExecutionSettings`, `maxToolIterations`. |
-| `AgentStreamingChunk` (iOS) | Streaming return type for `invokeStreaming`. |
 
 ### `plugins/`
 
@@ -75,7 +74,6 @@ through Gluecodium-generated Kotlin and Swift bindings.
 |------|----------------|
 | `ChatHistory` | Ordered list of `ChatMessage`s (from `CortexKernelCore`). Mutated by `ChatCompletionAgent` across turns. Provides ergonomic helpers (`addUserMessage`, `addAssistantMessage`, etc.). |
 | `ChatMessage` | Canonical type from `CortexKernelCore`. Holds `role: ChatRole`, `parts: [ContentPart]`, `toolResults`, and `metadata`. |
-| `AuthorRole` | Typealias for `CortexKernelCore.ChatRole`. Kept for backward compatibility. |
 
 ### `templates/`
 
@@ -95,7 +93,7 @@ ergonomic extensions via `CoreExtensions.kt` / `CoreExtensions.swift`.
 |------|--------|----------------|
 | `ChatCompletionConnector` | `CortexKernelCore` (re-declared as SDK protocol on iOS) | Platform-neutral interface: `runCompletion`, `runCompletionStreaming`, `fetchModelInfo`. |
 | `EmbeddingConnector` | `CortexKernelCore` | Embedding generation interface. |
-| `ExecutionSettings` | `CortexKernelCore` | Inference parameters: temperature, maxTokens, topP, tools, stopSequences. |
+| `ExecutionSettings` | `CortexKernelCore` | Inference parameters: temperature, maxTokens, topP, tools, toolChoice, constrainedDecoding, enableThinking, stopSequences. |
 | `InferenceResult` | `CortexKernelCore` | Single-turn result: text, finishReason, toolCalls, usage, metadata. |
 | `StreamChunk` | `CortexKernelCore` | Streaming token chunk: text, index, finishReason. Extensions add `isFinal`, `textDelta`. |
 | `ChatMessage` | `CortexKernelCore` | Message with role, ContentPart list, toolResults, metadata. |
@@ -109,20 +107,31 @@ ergonomic extensions via `CoreExtensions.kt` / `CoreExtensions.swift`.
 | Concept | Android | iOS |
 |---------|---------|-----|
 | Connector-level chunk | `StreamChunk` (Core) | `StreamChunk` (Core) |
-| Agent-level chunk | `StreamChunk` (Core) | `AgentStreamingChunk` |
-| Agent stream return type | `Flow<StreamChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` |
+| Agent-level chunk | `StreamChunk` (Core) | `StreamChunk` (Core) |
+| Agent stream return type | `Flow<StreamChunk>` | `AsyncThrowingStream<StreamChunk, Error>` |
 
-`AgentStreamingChunk` (iOS) is a thin wrapper over `StreamChunk` at the agent boundary,
-adding `textDelta` and `modelId` for UI convenience.
+`StreamChunk` (Core) is used directly at all layers. Extensions in `CortexKernel` add `isFinal` and `textDelta` (iOS) for UI convenience.
 
-### `planning/`
+### Connector Interfaces
 
-| Type | Responsibility |
-|------|----------------|
-| `AutoFunctionCalling` | Drives the model ↔ tool dispatch loop. Calls `runCompletion` in a loop, dispatches tool calls via `PluginRegistry`, feeds results back as `tool` messages, and stops when the model returns a text response or the iteration cap is hit. |
-| `AutoFunctionCallingResult` | Result of a completed tool loop: text, tool-call log, usage, iteration count. |
-| `ToolCallRecord` | Single tool invocation record: `ToolCall` + result string. |
-| `Planner` | Interface for future goal-decomposition planners (MVP+; not implemented). |
+CortexKernel maintains two distinct connector interfaces to balance cross-platform implementation with platform-native ergonomics:
+
+1. **Core Connector (`ChatCompletionConnector` in Core)**:
+   - **Mechanism**: Callback/Listener-based (`StreamingListener`).
+   - **Purpose**: Implemented by native runtimes (like LiteRT-LM) and third-party C++ backends. It provides a stable, platform-neutral contract.
+2. **SDK Connector (`ChatCompletionConnector` in SDK)**:
+   - **Mechanism**: `Flow` (Android) / `AsyncThrowingStream` (iOS).
+   - **Purpose**: Used by agents and applications. It wraps the Core interface to provide a natural developer experience using modern concurrency primitives.
+
+### ChatHistory Tool Call Metadata Convention
+
+The `ChatHistory` stores canonical `ChatMessage` objects. To preserve tool-call intent across turns without modifying the provider-agnostic Core `ChatMessage` structure, CortexKernel uses a metadata convention:
+
+- **Metadata Key**: `__tool_calls`
+- **Format**: A compact JSON array of tool requests.
+- **Role**: Attached to `.assistant` messages that requested tools.
+
+This allows connectors to reconstruct the full multi-turn context (including tool results) when building native prompt payloads for on-device or remote backends.
 
 ### `diagnostics/`
 
@@ -132,6 +141,24 @@ adding `textDelta` and `modelId` for UI convenience.
 | `TokenUsage` | `CortexKernelCore` | Prompt / completion / total tokens. Supports accumulation via `+` (defined in `CoreExtensions`). |
 | `ModelInfo` | `CortexKernelCore` | Model identifier, display name, and connector attributes. |
 | `ExecutionTimings` | `CortexKernel` | Total wall-clock ms and iteration count for an invocation. |
+
+### Registration
+
+```kotlin
+// Android
+val kernel = CortexKernel.builder()
+    .addChatCompletionConnector(chatConnector)
+    .addEmbeddingConnector(embeddingConnector)
+    .build()
+```
+
+```swift
+// iOS
+let kernel = Kernel { builder in
+    builder.addChatCompletionConnector(chatConnector)
+    builder.addEmbeddingConnector(embeddingConnector)
+}
+```
 
 ---
 

@@ -4,8 +4,8 @@ import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.isFinal
 import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
-import ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.demo.domain.models.ChatMessage
+import com.cortexswarm.cortexkernel.demo.domain.models.ExecutionPreferences
 import com.cortexswarm.cortexkernel.demo.domain.models.FunctionInvocationResult
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
@@ -64,8 +64,8 @@ class ChatRepositoryImpl(
     private val _executionPreferences = MutableStateFlow(ExecutionPreferences())
     override val executionPreferences: StateFlow<ExecutionPreferences> = _executionPreferences.asStateFlow()
 
-    private val _latestDiagnostics = MutableStateFlow<TurnDiagnostics?>(null)
-    override val latestDiagnostics: StateFlow<TurnDiagnostics?> = _latestDiagnostics.asStateFlow()
+    private val _latestDiagnostics = MutableStateFlow<AgentDiagnostics?>(null)
+    override val latestDiagnostics: StateFlow<AgentDiagnostics?> = _latestDiagnostics.asStateFlow()
 
     private val disabledPlugins = mutableSetOf<String>()
     private var agent: ChatCompletionAgent = buildAgent()
@@ -81,7 +81,7 @@ class ChatRepositoryImpl(
 
         _isLoading.value = true
         _error.value = null
-        appendMessage(ChatMessage(role = MessageRole.User, text = prompt))
+        appendMessage(ChatMessage(role = ChatRole.USER, text = prompt))
 
         coroutineScope {
             streamingJob = launch {
@@ -149,7 +149,7 @@ class ChatRepositoryImpl(
 
     private suspend fun sendMessageStreaming(prompt: String) {
         val streamingId = UUID.randomUUID().toString()
-        appendMessage(ChatMessage(id = streamingId, role = MessageRole.Assistant, text = "", isStreaming = true))
+        appendMessage(ChatMessage(id = streamingId, role = ChatRole.ASSISTANT, text = "", isStreaming = true))
         // Cache the index once — O(1) per-chunk updates instead of O(n) list.map.
         val streamingIdx = _messages.value.size - 1
         val startedAt = System.currentTimeMillis()
@@ -221,19 +221,22 @@ class ChatRepositoryImpl(
     ) {
         lastModelId = modelId
         val timeline = ToolCallMapper.map(toolLog, elapsedMs)
-        _latestDiagnostics.value = TurnDiagnostics(
+        val usage = com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage(
             promptTokens = ResponseParser.estimateTokens(prompt),
             completionTokens = ResponseParser.estimateTokens(rawText),
             totalTokens = ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(rawText),
-            thinkingContent = ResponseParser.extractThinking(rawText).second,
-            executionMs = elapsedMs,
+        )
+        _latestDiagnostics.value = AgentDiagnostics(
+            usage = usage,
+            thinking = ResponseParser.extractThinking(rawText).second,
+            timings = com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings(elapsedMs, 1),
             toolCalls = timeline,
-            modelId = modelId,
+            modelInfo = modelId?.let { ModelInfo(it, emptyMap()) },
         )
         val (visible, thinking) = ResponseParser.extractThinking(rawText)
         appendMessage(
             ChatMessage(
-                role = MessageRole.Assistant,
+                role = ChatRole.ASSISTANT,
                 text = visible,
                 toolCalls = timeline,
                 thinkingContent = thinking,
@@ -249,14 +252,17 @@ class ChatRepositoryImpl(
         elapsedMs: Long,
         modelId: String?,
     ) {
-        _latestDiagnostics.value = TurnDiagnostics(
+        val usage = com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage(
             promptTokens = ResponseParser.estimateTokens(prompt),
             completionTokens = ResponseParser.estimateTokens(text),
             totalTokens = ResponseParser.estimateTokens(prompt) + ResponseParser.estimateTokens(text),
-            thinkingContent = thinking,
-            executionMs = elapsedMs,
+        )
+        _latestDiagnostics.value = AgentDiagnostics(
+            usage = usage,
+            thinking = thinking,
+            timings = com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings(elapsedMs, 1),
             toolCalls = timeline,
-            modelId = modelId,
+            modelInfo = modelId?.let { ModelInfo(it, emptyMap()) },
         )
     }
 
@@ -272,7 +278,7 @@ class ChatRepositoryImpl(
 
     private fun handleSendError(e: Exception) {
         val message = e.message ?: "Unknown error"
-        appendMessage(ChatMessage(role = MessageRole.Assistant, text = "Error: $message", isError = true))
+        appendMessage(ChatMessage(role = ChatRole.ASSISTANT, text = "Error: $message", isError = true))
         _error.value = message
     }
 
@@ -311,21 +317,22 @@ class ChatRepositoryImpl(
     }
 
     override fun getModelInfo(): ModelInfo = ModelInfo(
-        connectorName = StubConnector.CONNECTOR_NAME,
         modelId = lastModelId ?: StubConnector.MODEL_ID,
-        turnCount = _messages.value.count { it.role == MessageRole.Assistant && !it.isError },
-        modelName = StubConnector.MODEL_NAME,
-        modelFamily = StubConnector.MODEL_FAMILY,
-        backend = StubConnector.BACKEND,
-        contextWindow = StubConnector.CONTEXT_WINDOW,
-        supportedModalities = listOf("text"),
+        attributes = mapOf(
+            "connector_name" to StubConnector.CONNECTOR_NAME,
+            "model_name" to StubConnector.MODEL_NAME,
+            "model_family" to StubConnector.MODEL_FAMILY,
+            "backend" to StubConnector.BACKEND,
+            "context_window" to StubConnector.CONTEXT_WINDOW.toString(),
+            "supported_modalities" to "text"
+        )
     )
 
-    override fun getLatestDiagnostics(): TurnDiagnostics? = _latestDiagnostics.value
+    override fun getLatestDiagnostics(): AgentDiagnostics? = _latestDiagnostics.value
 
     override fun getToolCallTimeline(): List<com.cortexswarm.cortexkernel.planning.ToolCallRecord> =
         _latestDiagnostics.value?.toolCalls
-            ?: _messages.value.lastOrNull { it.role == MessageRole.Assistant }?.toolCalls
+            ?: _messages.value.lastOrNull { it.role == ChatRole.ASSISTANT }?.toolCalls
             ?: emptyList()
 
     override fun dismissError() {

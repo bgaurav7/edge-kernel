@@ -101,7 +101,8 @@ In a real app, replace `StubConnector` with the `LiteRtLmConnector` from
 val connector: ChatCompletionConnector = StubConnector()
 
 val kernel = CortexKernel.builder()
-    .addConnector(connector)
+    .addChatCompletionConnector(connector)
+    .addEmbeddingConnector(embeddingConnector) // Optional
     .build()
 ```
 

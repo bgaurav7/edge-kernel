@@ -7,8 +7,6 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolResult
 
-// Re-export Core types at the history package level for convenience.
-typealias AuthorRole = ChatRole
 
 /**
  * Ordered list of [ChatMessage]s representing the full conversation context.

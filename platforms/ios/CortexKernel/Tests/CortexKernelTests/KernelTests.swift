@@ -67,7 +67,7 @@ struct KernelBuilderTests {
     @Test("builder() static method works")
     func builderStatic() throws {
         let connector = FakeConnector()
-        let kernel = CortexKernel.builder().addConnector(connector).build()
+        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
         let retrieved = try kernel.getRequiredService((any ChatCompletionConnector).self)
         #expect(retrieved === connector)
     }
@@ -90,14 +90,14 @@ struct KernelBuilderTests {
     @Test("Kernel DSL shorthand wires connector")
     func kernelDSL() throws {
         let connector = FakeConnector()
-        let kernel = Kernel { $0.addConnector(connector) }
+        let kernel = Kernel { $0.addChatCompletionConnector(connector) }
         let retrieved = try kernel.getRequiredService((any ChatCompletionConnector).self)
         #expect(retrieved === connector)
     }
 
     @Test("connector completion flow returns response with Core InferenceResult")
     func connectorCompletionFlow() throws {
-        let kernel = CortexKernel.builder().addConnector(FakeConnector()).build()
+        let kernel = CortexKernel.builder().addChatCompletionConnector(FakeConnector()).build()
         let history = ChatHistory()
         history.addUserMessage("Hello")
 

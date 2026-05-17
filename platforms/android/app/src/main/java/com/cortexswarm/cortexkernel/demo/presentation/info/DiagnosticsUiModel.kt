@@ -16,33 +16,23 @@ data class TimingUiModel(
 )
 
 data class ModelInfoUiModel(
-    val connectorName: String,
     val modelId: String,
     val modelName: String,
-    val modelFamily: String,
-    val backend: String,
-    val contextWindow: Int,
-    val supportedModalities: List<String>,
-    val turnCount: Int,
+    val attributes: Map<String, String>,
 )
 
 fun ModelInfo.toUiModel() = ModelInfoUiModel(
-    connectorName = connectorName,
     modelId = modelId,
-    modelName = modelName,
-    modelFamily = modelFamily,
-    backend = backend,
-    contextWindow = contextWindow,
-    supportedModalities = supportedModalities,
-    turnCount = turnCount,
+    modelName = displayName ?: modelId,
+    attributes = attributes,
 )
 
-fun TurnDiagnostics.toUsageUiModel() = UsageUiModel(
-    promptTokens = promptTokens,
-    completionTokens = completionTokens,
-    totalTokens = totalTokens,
+fun AgentDiagnostics.toUsageUiModel() = UsageUiModel(
+    promptTokens = usage?.promptTokens ?: 0,
+    completionTokens = usage?.completionTokens ?: 0,
+    totalTokens = usage?.totalTokens ?: 0,
 )
 
-fun TurnDiagnostics.toTimingUiModel() = TimingUiModel(executionMs = executionMs)
+fun AgentDiagnostics.toTimingUiModel() = TimingUiModel(executionMs = timings?.totalMs ?: 0L)
 
-fun TurnDiagnostics.toolCallsUi(): List<ToolCallUiModel> = toolCalls.map { it.toUiModel() }
+fun AgentDiagnostics.toolCallsUi(): List<ToolCallUiModel> = toolCalls.map { it.toUiModel() }

@@ -72,7 +72,7 @@ private func makeEchoPlugin() -> Plugin {
 }
 
 private func buildKernel(_ connector: any ChatCompletionConnector, plugin: Plugin? = nil) -> CortexKernel {
-    let builder = CortexKernel.builder().addConnector(connector)
+    let builder = CortexKernel.builder().addChatCompletionConnector(connector)
     if let plugin { builder.addPlugin(plugin) }
     return builder.build()
 }

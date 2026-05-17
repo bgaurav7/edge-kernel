@@ -1,3 +1,6 @@
+import CortexKernel
+import CortexKernelCore
+
 import SwiftUI
 
 struct MessageBubble: View {

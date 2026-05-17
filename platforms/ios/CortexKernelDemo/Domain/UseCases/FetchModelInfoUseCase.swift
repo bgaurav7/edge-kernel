@@ -1,3 +1,6 @@
+import CortexKernel
+import CortexKernelCore
+
 struct FetchModelInfoUseCase: Sendable {
     private let repository: ChatRepository
 

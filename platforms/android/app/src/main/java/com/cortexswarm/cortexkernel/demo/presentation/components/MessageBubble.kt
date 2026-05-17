@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatMessageUiModel
 
 @Composable
@@ -26,7 +28,7 @@ fun MessageBubble(
     message: ChatMessageUiModel,
     modifier: Modifier = Modifier,
 ) {
-    val isUser = message.role == MessageRole.User
+    val isUser = message.role == ChatRole.USER
     val horizontalAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
     val containerColor = when {
         message.isError -> MaterialTheme.colorScheme.errorContainer
