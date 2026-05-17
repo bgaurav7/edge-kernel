@@ -181,4 +181,20 @@ class AgentTest {
         agent.history.addUserImage(byteArrayOf(0), "image/png")
         agent.validateCapabilities() // should not throw
     }
+
+    @Test(expected = IllegalStateException::class)
+    fun `validateCapabilities throws when history has audio but model lacks audio`() {
+        val connector = RecordingConnector(attributes = emptyMap())
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        agent.history.addUserAudio(byteArrayOf(1, 2, 3))
+        agent.validateCapabilities()
+    }
+
+    @Test
+    fun `validateCapabilities succeeds when history has audio and model supports audio`() {
+        val connector = RecordingConnector(attributes = mapOf("supports_audio" to "true"))
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        agent.history.addUserAudio(byteArrayOf(1, 2, 3))
+        agent.validateCapabilities()
+    }
 }

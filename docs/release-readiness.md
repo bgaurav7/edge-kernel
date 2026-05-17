@@ -36,14 +36,15 @@ aligned. `CHANGELOG.md` added.
 | API | Android | iOS | Consistent |
 |---|---|---|---|
 | `CortexKernel.builder()` | ✅ | ✅ | ✅ |
-| `KernelBuilder.addConnector(…)` | ✅ | ✅ | ✅ |
-| `KernelBuilder.addPlugin(…)` | ✅ | ✅ | ✅ |
+| `KernelBuilder.withChatCompletion(…)` | ✅ | ✅ | ✅ |
+| `KernelBuilder.withEmbeddings(…)` | ✅ | ✅ | ✅ |
+| `KernelBuilder.withPlugin(…)` | ✅ | ✅ | ✅ |
 | `KernelFactory.createWithConnector(…)` | ✅ | ✅ | ✅ |
 | `Kernel { }` DSL shorthand | ✅ | ✅ | ✅ |
 | `ChatCompletionAgent(kernel, name, instructions)` | ✅ | ✅ | ✅ |
 | `agent.invoke(userMessage, options, plugins)` | ✅ | ✅ | ✅ |
 | `agent.invoke(template, variables, options)` | ✅ | ✅ | ✅ |
-| `agent.invokeStreaming(userMessage, options, plugins)` | `Flow<StreamChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` | ✅ (idiomatic per platform) |
+| `agent.invokeStreaming(userMessage, options, plugins)` | `Flow<StreamChunk>` | `AsyncThrowingStream<StreamChunk, Error>` | ✅ (idiomatic per platform) |
 | `agent.invokeStreaming(template, variables, options)` | ✅ | ✅ | ✅ |
 | `agent.lastToolCallLog` | ✅ | ✅ | ✅ |
 | `Plugin.builder` / `Plugin(name:)` | ✅ | ✅ | ✅ |
@@ -59,7 +60,7 @@ aligned. `CHANGELOG.md` added.
 
 | Item | Android | iOS | Notes |
 |---|---|---|---|
-| Streaming return type | `Flow<StreamChunk>` | `AsyncThrowingStream<AgentStreamingChunk, Error>` | Idiomatic per platform; semantically identical |
+| Streaming return type | `Flow<StreamChunk>` | `AsyncThrowingStream<StreamChunk, Error>` | Idiomatic per platform; semantically identical |
 | Kotlin DSL `kernelFunction { }` builder | ✅ | Uses `KernelFunctionDefinition` directly | Swift idiom is more explicit; parity is conceptual |
 | `throws` on `invoke` | No (returns directly) | Yes (`throws`) | Swift error handling requires `throws` |
 
@@ -67,14 +68,9 @@ No blocking API changes are required before v0.1.0.
 
 ---
 
-## Deprecated API
+## Historical migrations (completed)
 
-| Symbol | Since | Replacement | Planned removal |
-|---|---|---|---|
-| `ChatMessageContent` (Android) | Phase 5 | `InferenceResult` | v0.2.0 |
-| `ChatMessageContent` (iOS) | Phase 8 | `InferenceResult` | v0.2.0 |
-
-Both platforms now carry `@Deprecated` / `@available(*, deprecated)` annotations.
+Legacy SDK types (`ChatMessageContent`, `StreamingChunk`, `ModelMetadata`) were removed in favor of Core `InferenceResult` and `StreamChunk`. No deprecated aliases remain in the platform SDK sources.
 
 ---
 
@@ -113,9 +109,7 @@ Both platforms now carry `@Deprecated` / `@available(*, deprecated)` annotations
 
 | Fix | Details |
 |---|---|
-| `FakeConnector.runCompletion` return type | `[ChatMessageContent]` → `InferenceResult` |
-| `RecordingConnector.runCompletion` return type | `[ChatMessageContent]` → `InferenceResult` |
-| `EchoConnector.runCompletion` return type | `[ChatMessageContent]` → `InferenceResult` |
+| Test connector return types | Migrated to `InferenceResult` |
 | `RecordingConnector` Sendable | Added `@unchecked Sendable`, `nonisolated(unsafe)` on mutable vars |
 | `EchoConnector` Sendable | Added `@unchecked Sendable`, `nonisolated(unsafe)` on `lastMessage` |
 | `ToolThenTextConnector` Sendable | Added `@unchecked Sendable`, `nonisolated(unsafe)` on `callCount` |
@@ -188,7 +182,7 @@ All pre-conditions met:
 - [x] `./gradlew :app:assembleRelease` succeeds (with consumer-rules.pro)
 - [x] Xcode archive succeeds for iOS (Swift 6, iOS 17+ target)
 - [x] No `TODO` or `FIXME` comments in public API source files
-- [x] Deprecated `ChatMessageContent` is annotated but not removed
+- [x] Legacy `ChatMessageContent` removed; tests use `InferenceResult`
 - [x] `README.md` quick-start code snippet verified to compile and run
 - [x] `CHANGELOG.md` exists
 - [x] AFC streaming performs exactly one connector call on text-only turns

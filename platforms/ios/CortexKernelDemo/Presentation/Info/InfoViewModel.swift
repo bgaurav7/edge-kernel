@@ -14,6 +14,10 @@ final class InfoViewModel {
     var lastInvoked: String?
     var pluginError: String?
     var isInvoking = false
+    var embeddingSampleText = "CortexKernel semantic search"
+    var embeddingPreview: String?
+    var embeddingError: String?
+    var isGeneratingEmbedding = false
     private var refreshToken = 0
 
     init(repository: ChatRepository) {
@@ -62,6 +66,20 @@ final class InfoViewModel {
 
     func setArgument(_ key: String, value: String) {
         argumentValues[key] = value
+    }
+
+    func generateEmbedding() async {
+        embeddingError = nil
+        isGeneratingEmbedding = true
+        defer { isGeneratingEmbedding = false }
+        do {
+            let vector = try await repository.generateEmbedding(text: embeddingSampleText)
+            let head = vector.prefix(8).map { String(format: "%.3f", $0) }.joined(separator: ", ")
+            embeddingPreview = "dim=\(vector.count)\n[\(head)\(vector.count > 8 ? " …" : "")]"
+        } catch {
+            embeddingError = error.localizedDescription
+            embeddingPreview = nil
+        }
     }
 
     func invoke() async {

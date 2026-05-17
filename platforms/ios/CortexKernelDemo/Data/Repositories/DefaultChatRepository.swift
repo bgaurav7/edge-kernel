@@ -62,7 +62,7 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
     agent.history.addUserMessage(prompt)
 
     // Sync local demo messages
-    messages.append(ConversationMessage(role: .user, text: "[Image attached]"))
+    messages.append(ConversationMessage(role: .user, text: "[Image attached]", imageData: imageData))
     messages.append(ConversationMessage(role: .user, text: prompt))
 
     streamingTask = Task {
@@ -75,6 +75,27 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
     await streamingTask?.value
 }
 
+func sendAudio(_ audioData: Data, mimeType: String, prompt: String) async {
+    guard !isLoading else { return }
+    isLoading = true
+    error = nil
+    agent.history.addUserAudio(audioData: audioData)
+    agent.history.addUserMessage(prompt)
+    messages.append(ConversationMessage(role: .user, text: "[Audio attached]"))
+    messages.append(ConversationMessage(role: .user, text: prompt))
+    streamingTask = Task {
+        if executionPreferences.isStreamingEnabled {
+            await sendMessageStreaming(prompt)
+        } else {
+            await sendMessageBlocking(prompt)
+        }
+    }
+    await streamingTask?.value
+}
+
+func generateEmbedding(text: String) async throws -> [Float] {
+    try await kernel.generateEmbedding(text: text)
+}
 
     func stopGeneration() {
         streamingTask?.cancel()
@@ -276,7 +297,11 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
                 "model_family": StubConnector.modelFamily,
                 "backend": StubConnector.backend,
                 "context_window": String(StubConnector.contextWindow),
-                "supported_modalities": "text"
+                "supported_modalities": "text",
+                "supports_vision": "true",
+                "supports_audio": "true",
+                "supports_tool_calling": "true",
+                "supports_structured_output": "true",
             ]
         )
     }

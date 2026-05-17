@@ -77,28 +77,39 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         settings: ExecutionSettings,
         logAccumulator: ToolCallLogAccumulator? = nil
     ) -> AsyncThrowingStream<StreamChunk, Error> {
-        AsyncThrowingStream { continuation in
+        let settingsWithTools = copySettingsWithTools(
+            settings,
+            tools: buildToolDefinitions(plugins: plugins)
+        )
+        return AsyncThrowingStream { continuation in
             Task {
                 do {
-                    let settingsWithTools = copySettingsWithTools(
-                        settings,
-                        tools: buildToolDefinitions(plugins: plugins)
-                    )
-
                     for _ in 0..<maxIterations {
-                        let result = try connector.runCompletion(
+                        let toolAssembler = ToolCallChunkAssembler()
+                        var lastFinishReason: FinishReason?
+
+                        let stream = connector.runCompletionStreaming(
                             messages: history.messages,
                             settings: settingsWithTools
                         )
-                        yieldCompletionChunks(result, to: continuation)
+                        for try await chunk in stream {
+                            continuation.yield(chunk)
+                            if let tcChunk = chunk.toolCallChunk {
+                                _ = toolAssembler.processChunk(tcChunk)
+                            }
+                            if let fr = chunk.finishReason {
+                                lastFinishReason = fr
+                            }
+                        }
 
-                        if result.finishReason != .toolCall && result.toolCalls.isEmpty {
+                        if lastFinishReason != .toolCall {
                             continuation.finish()
                             return
                         }
 
+                        let toolCalls = toolAssembler.finalizeInference()
                         try processToolCalls(
-                            result.toolCalls,
+                            toolCalls,
                             plugins: plugins,
                             history: history,
                             logAccumulator: logAccumulator
@@ -110,25 +121,6 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                 }
             }
         }
-    }
-
-    private func yieldCompletionChunks(
-        _ result: InferenceResult,
-        to continuation: AsyncThrowingStream<StreamChunk, Error>.Continuation
-    ) {
-        var index: Int32 = 0
-        if !result.text.isEmpty {
-            continuation.yield(StreamChunk(text: result.text, index: index, metadata: result.metadata))
-            index += 1
-        }
-        continuation.yield(
-            StreamChunk(
-                text: "",
-                index: index,
-                finishReason: result.finishReason ?? .stop,
-                metadata: [:]
-            )
-        )
     }
 
     private func processToolCalls(
@@ -185,10 +177,11 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                         description: p.description,
                         type: .string,
                         required: p.isRequired,
-                        enumValues: []
+                        enumValues: p.enumValues
                     )
                 }
             )
+            def.returnDescription = meta.returnDescription
             return def
         }
     }

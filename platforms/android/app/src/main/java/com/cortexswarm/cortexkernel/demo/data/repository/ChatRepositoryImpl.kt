@@ -196,9 +196,15 @@ class ChatRepositoryImpl(
             val toolLog = agent.lastToolCallLog
             recordDiagnostics(prompt, finalMsg.text, toolLog, finalMsg.thinkingContent, elapsed, finalModelId)
 
+            val (visible, thinking) = ChatResponseParsing.extractThinking(finalMsg.text)
             _messages.update { list ->
                 val updated = list.toMutableList()
-                updated[streamingIdx] = updated[streamingIdx].copy(isStreaming = false)
+                updated[streamingIdx] = updated[streamingIdx].copy(
+                    isStreaming = false,
+                    text = visible,
+                    toolCalls = toolLog,
+                    thinkingContent = thinking,
+                )
                 updated
             }
         } catch (e: Exception) {
@@ -328,7 +334,7 @@ class ChatRepositoryImpl(
             "context_window" to StubConnector.CONTEXT_WINDOW.toString(),
             "supported_modalities" to "text",
             "supports_vision" to "true",
-            "supports_audio" to "false",
+            "supports_audio" to "true",
             "supports_tool_calling" to "true",
             "supports_structured_output" to "true"
         )
@@ -401,6 +407,34 @@ class ChatRepositoryImpl(
     override fun setPluginEnabled(pluginName: String, enabled: Boolean) {
         if (enabled) disabledPlugins.remove(pluginName)
         else disabledPlugins.add(pluginName)
+    }
+
+    override suspend fun generateEmbedding(text: String): List<Float> =
+        withContext(Dispatchers.IO) { kernel.generateEmbedding(text) }
+
+    override suspend fun sendAudio(audioData: ByteArray, mimeType: String, prompt: String) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
+        agent.history.addUserAudio(audioData)
+        _messages.update {
+            it + ChatMessage(role = ChatRole.USER, text = "[Audio attached]") +
+                ChatMessage(role = ChatRole.USER, text = prompt)
+        }
+        coroutineScope {
+            streamingJob = launch {
+                if (_executionPreferences.value.isStreamingEnabled) {
+                    sendMessageStreaming(prompt)
+                } else {
+                    sendMessageBlocking(prompt)
+                }
+            }
+            try {
+                streamingJob?.join()
+            } catch (_: CancellationException) {
+                finalizeCancelledStream()
+            }
+        }
     }
 
     override suspend fun invokePluginFunction(

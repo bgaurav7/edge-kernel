@@ -40,18 +40,21 @@ public struct KernelFunctionMetadata: Sendable {
     public let name: String
     public let description: String
     public let parameters: [KernelParameterMetadata]
+    public let returnDescription: String
 
     public init(
         pluginName: String,
         name: String,
         description: String = "",
-        parameters: [KernelParameterMetadata] = []
+        parameters: [KernelParameterMetadata] = [],
+        returnDescription: String = ""
     ) {
         self.pluginName = pluginName
         self.name = name
         self.fullyQualifiedName = "\(pluginName).\(name)"
         self.description = description
         self.parameters = parameters
+        self.returnDescription = returnDescription
     }
 }
 
@@ -60,11 +63,18 @@ public struct KernelParameterMetadata: Sendable {
     public let name: String
     public let description: String
     public let isRequired: Bool
+    public let enumValues: [String]
 
-    public init(name: String, description: String = "", isRequired: Bool = true) {
+    public init(
+        name: String,
+        description: String = "",
+        isRequired: Bool = true,
+        enumValues: [String] = []
+    ) {
         self.name = name
         self.description = description
         self.isRequired = isRequired
+        self.enumValues = enumValues
     }
 }
 

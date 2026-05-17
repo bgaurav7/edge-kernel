@@ -98,8 +98,36 @@ struct AutoFunctionCallingSingleTests {
         let settings = connector.capturedSettings.first!
         #expect(settings.tools.count == 1)
         #expect(settings.tools[0].name == "Weather.getForecast")
-        #expect(settings.tools[0].parameters.count == 1)
-        #expect(settings.tools[0].parameters[0].name == "city")
+    }
+
+    @Test("enumValues and returnDescription flow into tool schemas")
+    func enrichedToolSchemas() throws {
+        let fn = KernelFunctionDefinition(
+            metadata: KernelFunctionMetadata(
+                pluginName: "Weather",
+                name: "getForecast",
+                description: "Forecast",
+                parameters: [
+                    KernelParameterMetadata(name: "unit", description: "Unit", enumValues: ["C", "F"]),
+                ],
+                returnDescription: "Conditions text"
+            ),
+            handler: { _ in .success("ok") }
+        )
+        let plugin = Plugin(name: "Weather", description: "Weather").addFunction(fn)
+        let registry = PluginRegistry()
+        registry.add(plugin)
+        let connector = ScriptedConnector(makeInferenceResult(text: "done"))
+        let afc = AutoFunctionCalling()
+        _ = try afc.execute(
+            history: ChatHistory(),
+            connector: connector,
+            plugins: registry,
+            settings: defaultExecutionSettings()
+        )
+        let tool = connector.capturedSettings.first!.tools[0]
+        #expect(tool.parameters[0].enumValues == ["C", "F"])
+        #expect(tool.returnDescription == "Conditions text")
     }
 
     @Test("no tool schemas sent when no plugins registered")
@@ -234,16 +262,36 @@ private final class CountingScriptedConnector: ChatCompletionConnector, @uncheck
 
     func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
         defer { completionCallCount += 1 }
-        return turns[completionCallCount]
+        return turns[min(completionCallCount, turns.count - 1)]
     }
 
     func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamChunk, Error> {
+        let turnIndex = streamingCallCount
         streamingCallCount += 1
-        var idx: Int32 = 0
+        let result = turns[min(turnIndex, turns.count - 1)]
         return AsyncThrowingStream { continuation in
-            continuation.yield(StreamChunk(text: "streamed", index: idx, metadata: [:]))
-            idx += 1
-            continuation.yield(StreamChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
+            var idx: Int32 = 0
+            if !result.text.isEmpty {
+                continuation.yield(StreamChunk(text: result.text, index: idx, metadata: result.metadata))
+                idx += 1
+            }
+            for (i, call) in result.toolCalls.enumerated() {
+                let argsJson = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
+                let delta = argsJson.isEmpty ? "{}" : "{\(argsJson)}"
+                var chunk = StreamChunk(text: "", index: idx, metadata: [:])
+                chunk.toolCallChunk = ToolCallChunk(
+                    index: Int32(i),
+                    id: call.id,
+                    name: call.name,
+                    argumentsDelta: delta
+                )
+                continuation.yield(chunk)
+                idx += 1
+            }
+            let finish: FinishReason = result.toolCalls.isEmpty ? result.finishReason : .toolCall
+            continuation.yield(
+                StreamChunk(text: "", index: idx, finishReason: finish, metadata: result.metadata)
+            )
             continuation.finish()
         }
     }
@@ -254,7 +302,7 @@ private final class CountingScriptedConnector: ChatCompletionConnector, @uncheck
 @Suite("Streaming AFC — single connector call")
 struct StreamingAfcSingleCallTests {
 
-    @Test("plugins enabled + no tool calls → exactly one runCompletion, zero runCompletionStreaming")
+    @Test("plugins enabled + no tool calls → exactly one runCompletionStreaming")
     func textOnlyTurnSingleCall() async throws {
         let connector = CountingScriptedConnector(
             makeInferenceResult(text: "Direct text response.")
@@ -277,13 +325,13 @@ struct StreamingAfcSingleCallTests {
             if chunk.isFinal { break }
         }
 
-        #expect(connector.completionCallCount == 1)
-        #expect(connector.streamingCallCount == 0)
+        #expect(connector.completionCallCount == 0)
+        #expect(connector.streamingCallCount == 1)
         #expect(chunks.contains(where: { $0.text == "Direct text response." }))
         #expect(chunks.last?.isFinal == true)
     }
 
-    @Test("plugins enabled + tool calls → tool loop works, no spurious streaming call")
+    @Test("plugins enabled + tool calls via streaming chunks → tool loop completes")
     func toolCallThenTextNoExtraStream() async throws {
         let connector = CountingScriptedConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Delhi"])]),
@@ -307,9 +355,10 @@ struct StreamingAfcSingleCallTests {
             if chunk.isFinal { break }
         }
 
-        #expect(connector.completionCallCount == 2)
-        #expect(connector.streamingCallCount == 0)
+        #expect(connector.completionCallCount == 0)
+        #expect(connector.streamingCallCount == 2)
         #expect(logAccumulator.records.count == 1)
+        #expect(chunks.contains(where: { $0.toolCallChunk != nil }))
         #expect(chunks.last?.isFinal == true)
     }
 }

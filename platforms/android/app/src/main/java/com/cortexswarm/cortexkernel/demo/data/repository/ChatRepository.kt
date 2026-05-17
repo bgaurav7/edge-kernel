@@ -24,6 +24,7 @@ interface ChatRepository {
 
     suspend fun sendMessage(text: String)
     suspend fun sendImage(imageData: ByteArray, mimeType: String, prompt: String)
+    suspend fun sendAudio(audioData: ByteArray, mimeType: String, prompt: String)
     fun stopGeneration()
     fun setStreamingEnabled(enabled: Boolean)
     fun setMaxToolIterations(value: Int)
@@ -52,4 +53,6 @@ interface ChatRepository {
         functionName: String,
         arguments: Map<String, String>,
     ): FunctionInvocationResult
+
+    suspend fun generateEmbedding(text: String): List<Float>
 }

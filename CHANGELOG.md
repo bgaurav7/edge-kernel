@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Embedding docs**: New [docs/embeddings.md](docs/embeddings.md) and demo Info-tab embedding smoke test.
+- **Streaming metadata convention**: Final `StreamChunk` metadata carries token usage (`usage.*` keys) and tool-call fragments for `InferenceResult` reconstruction.
+- **ToolCallChunkAssembler tests**: Dedicated Android/iOS unit suites for incremental tool-call assembly.
+- **Audio capability tests**: `validateCapabilities()` coverage for unsupported/supported audio histories.
 - **Multimodal Support**: Added `addUserImage` and `addUserAudio` to `ChatHistory` for vision and audio capabilities.
 - **Streaming Tool-Call Assembly**: Introduced `ToolCallChunkAssembler` to correctly merge partial tool-call tokens during streaming.
 - **Structured Output APIs**: Added `invokeJson`, `invokeWithSchema`, and `invokeWithRegex` to `ChatCompletionAgent` for constrained decoding.
@@ -17,11 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **KernelBuilder Extensions**: Added `withEmbeddings` to `KernelBuilder` for easy registration of embedding connectors.
 
 ### Changed
+- **Documentation**: Builder examples now use `withChatCompletion`, `withEmbeddings`, and `withPlugin`.
+- **iOS AFC streaming**: `executeStreaming` uses true `runCompletionStreaming` + `ToolCallChunkAssembler` (Android parity).
+- **iOS plugin schemas**: `enumValues` and `returnDescription` flow from plugin metadata into `ToolDefinition`.
+- **Default streaming adapter**: `runCompletionStreaming` fallback preserves metadata, tool-call chunks, and usage.
 - Refactored `AutoFunctionCalling` to handle streaming tool calls using the new assembler.
 - Standardized `ExecutionSettings` to include `enableThinking` and `constrainedDecoding`.
 - Updated `ChatHistory` to persist tool calls in assistant messages via metadata (`__tool_calls`).
 
 ### Fixed
+- **Demo apps**: Streaming chat bubbles now show tool timelines; iOS shows image thumbnails; audio attach + embedding demo on Info tab.
 - Fixed streaming tool-call logic where partial arguments were not being concatenated correctly.
 - Fixed `ChatMessage` role for tool results to correctly use the `tool` role.
 - Fixed Swift multi-line string literal errors in `ChatHistory.swift`.

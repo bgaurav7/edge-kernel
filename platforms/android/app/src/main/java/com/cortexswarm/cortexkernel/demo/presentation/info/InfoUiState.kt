@@ -22,6 +22,10 @@ data class InfoUiState(
     val lastInvoked: String? = null,
     val pluginError: String? = null,
     val isInvoking: Boolean = false,
+    val embeddingSampleText: String = "CortexKernel semantic search",
+    val embeddingPreview: String? = null,
+    val isGeneratingEmbedding: Boolean = false,
+    val embeddingError: String? = null,
 )
 
 data class UsageUi(

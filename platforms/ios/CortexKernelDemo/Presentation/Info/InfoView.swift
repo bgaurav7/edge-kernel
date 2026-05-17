@@ -52,6 +52,20 @@ struct InfoView: View {
                     }
                 }
 
+                Section("Embedding") {
+                    TextField("Sample text", text: $viewModel.embeddingSampleText)
+                    Button(viewModel.isGeneratingEmbedding ? "Generating…" : "Generate embedding") {
+                        Task { await viewModel.generateEmbedding() }
+                    }
+                    .disabled(viewModel.isGeneratingEmbedding)
+                    if let err = viewModel.embeddingError {
+                        Text(err).font(.caption).foregroundStyle(.red)
+                    }
+                    if let preview = viewModel.embeddingPreview {
+                        Text(preview).font(.caption.monospaced())
+                    }
+                }
+
                 Section("SDK") {
                     LabeledContent("Phase", value: "1–7 — through Diagnostics")
                     LabeledContent("Components") {

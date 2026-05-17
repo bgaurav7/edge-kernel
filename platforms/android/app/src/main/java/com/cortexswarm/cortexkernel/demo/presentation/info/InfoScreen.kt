@@ -112,6 +112,38 @@ fun InfoScreen(
                 }
             }
 
+            InfoCard(title = "Embedding", modifier = Modifier.padding(top = 12.dp)) {
+                OutlinedTextField(
+                    value = uiState.embeddingSampleText,
+                    onValueChange = viewModel::setEmbeddingSampleText,
+                    label = { Text("Sample text") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = viewModel::generateEmbedding,
+                    enabled = !uiState.isGeneratingEmbedding,
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    Text(if (uiState.isGeneratingEmbedding) "Generating…" else "Generate embedding")
+                }
+                uiState.embeddingError?.let { err ->
+                    Text(
+                        err,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                uiState.embeddingPreview?.let { preview ->
+                    Text(
+                        preview,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+
             InfoCard(title = "SDK", modifier = Modifier.padding(top = 12.dp)) {
                 Text("Phases 1–7 — Kernel through Diagnostics")
                 Text(

@@ -40,6 +40,9 @@ class ChatViewModel(
             is ChatIntent.SendImage -> viewModelScope.launch {
                 repository.sendImage(intent.imageData, intent.mimeType, intent.prompt)
             }
+            is ChatIntent.SendAudio -> viewModelScope.launch {
+                repository.sendAudio(intent.audioData, intent.mimeType, intent.prompt)
+            }
             ChatIntent.Clear -> repository.clear()
             ChatIntent.StopGeneration -> repository.stopGeneration()
             ChatIntent.DismissError -> repository.dismissError()

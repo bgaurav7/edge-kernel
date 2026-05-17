@@ -90,6 +90,11 @@ private struct ToolCallRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(call.pluginName).\(call.functionName)")
                 .font(.caption.weight(.semibold))
+            if !call.arguments.isEmpty {
+                Text("Args: \(call.arguments.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             Text("\(call.success ? "success" : "failure") · \(call.durationMs) ms")
                 .font(.caption2)
                 .foregroundStyle(call.success ? Color.secondary : Color.red)

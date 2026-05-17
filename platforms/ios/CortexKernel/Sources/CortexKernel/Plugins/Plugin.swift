@@ -51,7 +51,8 @@ public final class Plugin {
                 pluginName: name,
                 name: fn.metadata.name,
                 description: fn.metadata.description,
-                parameters: fn.metadata.parameters
+                parameters: fn.metadata.parameters,
+                returnDescription: fn.metadata.returnDescription
             ),
             handler: fn.invoke
         )

@@ -147,16 +147,16 @@ This allows connectors to reconstruct the full multi-turn context (including too
 ```kotlin
 // Android
 val kernel = CortexKernel.builder()
-    .addChatCompletionConnector(chatConnector)
-    .addEmbeddingConnector(embeddingConnector)
+    .withChatCompletion(chatConnector)
+    .withEmbeddings(embeddingConnector)
     .build()
 ```
 
 ```swift
 // iOS
 let kernel = Kernel { builder in
-    builder.addChatCompletionConnector(chatConnector)
-    builder.addEmbeddingConnector(embeddingConnector)
+    builder.withChatCompletion(chatConnector)
+    builder.withEmbeddings(embeddingConnector)
 }
 ```
 
@@ -189,7 +189,7 @@ agent.invoke("What's the weather in Mumbai?")
 ```
 agent.invokeStreaming("Tell me a story.")
   │
-  ├── [returns Flow<StreamChunk> (Kotlin) or AsyncThrowingStream<AgentStreamingChunk, Error> (Swift)]
+  ├── [returns Flow<StreamChunk> (Kotlin) or AsyncThrowingStream<StreamChunk, Error> (Swift)]
   │
   ├── connector.runCompletionStreaming(messages, settings)
   │       emits StreamChunk(text=…, isFinal=false) × N
@@ -259,9 +259,8 @@ cd cortexkernel-core && make ios
 3. **Platform parity** — Kotlin and Swift APIs mirror each other's shape so documentation
    and samples stay consistent across platforms.
 4. **No blocking calls in async pipelines** — streaming inference uses `Flow<StreamChunk>`
-   (Kotlin) and `AsyncThrowingStream<AgentStreamingChunk, Error>` (Swift).
+   (Kotlin) and `AsyncThrowingStream<StreamChunk, Error>` (Swift).
 5. **Plugin isolation** — plugins are invoked through a narrow
    `KernelFunction → FunctionResult` boundary; they never hold kernel references.
-6. **Clean canonical types** — deprecated compatibility stubs (`ModelMetadata`, `StreamingChunk`)
-   have been removed. All code uses Core-generated types directly. `AuthorRole` remains as a
-   convenience alias for `ChatRole` in `ChatHistory`.
+6. **Clean canonical types** — legacy compatibility stubs (`ModelMetadata`, `StreamingChunk`)
+   were removed; all SDK code uses Core-generated types directly.

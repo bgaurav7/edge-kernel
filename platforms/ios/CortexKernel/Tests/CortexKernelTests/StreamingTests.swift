@@ -83,6 +83,34 @@ struct StreamingFallbackTests {
         #expect(collected[0].text == "full text")
         #expect(collected[1].isFinal == true)
     }
+
+    @Test("default runCompletionStreaming emits tool chunks metadata and usage")
+    func toolChunksAndUsageMetadata() async throws {
+        final class ToolConnector: ChatCompletionConnector {
+            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+                makeInferenceResult(
+                    finishReason: .toolCall,
+                    toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Mumbai"])],
+                    usage: TokenUsage(promptTokens: 10, completionTokens: 5, totalTokens: 15),
+                    metadata: ["model_id": "m1"]
+                )
+            }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "m1", attributes: [:]) }
+        }
+        var collected: [StreamChunk] = []
+        for try await chunk in ToolConnector().runCompletionStreaming(
+            messages: [],
+            settings: defaultExecutionSettings()
+        ) {
+            collected.append(chunk)
+        }
+        #expect(collected.contains(where: { $0.toolCallChunk != nil }))
+        let final = try #require(collected.last)
+        #expect(final.finishReason == .toolCall)
+        #expect(final.metadata["model_id"] == "m1")
+        #expect(final.metadata[StreamingMetadataKeys.usagePrompt] == "10")
+        #expect(final.metadata.usageFromStreamingMetadata()?.promptTokens == 10)
+    }
 }
 
 // MARK: - Ordered chunks + assembly

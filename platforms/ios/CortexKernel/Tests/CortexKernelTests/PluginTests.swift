@@ -22,10 +22,16 @@ struct PluginTests {
 
     @Test("KernelParameterMetadata stores fields")
     func paramMetadataFields() {
-        let p = KernelParameterMetadata(name: "text", description: "Some text", isRequired: false)
+        let p = KernelParameterMetadata(
+            name: "text",
+            description: "Some text",
+            isRequired: false,
+            enumValues: ["a", "b"]
+        )
         #expect(p.name == "text")
         #expect(p.description == "Some text")
         #expect(p.isRequired == false)
+        #expect(p.enumValues == ["a", "b"])
     }
 
     @Test("KernelParameterMetadata defaults isRequired to true")

@@ -101,8 +101,8 @@ In a real app, replace `StubConnector` with the `LiteRtLmConnector` from
 val connector: ChatCompletionConnector = StubConnector()
 
 val kernel = CortexKernel.builder()
-    .addChatCompletionConnector(connector)
-    .addEmbeddingConnector(embeddingConnector) // Optional
+    .withChatCompletion(connector)
+    .withEmbeddings(embeddingConnector) // Optional
     .build()
 ```
 
@@ -154,7 +154,7 @@ val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
 
 val kernelWithPlugins = CortexKernel.builder()
     .addConnector(connector)
-    .addPlugin(weatherPlugin)
+    .withPlugin(weatherPlugin)
     .build()
 
 val agentWithPlugins = ChatCompletionAgent(

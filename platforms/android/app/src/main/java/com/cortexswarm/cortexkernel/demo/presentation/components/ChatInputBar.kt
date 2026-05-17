@@ -29,6 +29,7 @@ fun ChatInputBar(
     canSend: Boolean,
     onSend: (String) -> Unit,
     onSendImage: (ByteArray, String, String) -> Unit,
+    onSendAudio: (ByteArray, String, String) -> Unit = { _, _, _ -> },
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     canStop: Boolean = false,
@@ -49,6 +50,18 @@ fun ChatInputBar(
         }
     }
 
+    val audioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            val bytes = context.contentResolver.openInputStream(it)?.use { stream -> stream.readBytes() }
+            if (bytes != null) {
+                onSendAudio(bytes, context.contentResolver.getType(it) ?: "audio/mpeg", text)
+                text = ""
+            }
+        }
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -61,6 +74,13 @@ fun ChatInputBar(
             modifier = Modifier.padding(bottom = 4.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = "Attach image")
+        }
+        TextButton(
+            onClick = { audioLauncher.launch("audio/*") },
+            enabled = canSend,
+            modifier = Modifier.padding(bottom = 4.dp),
+        ) {
+            Text("Audio")
         }
         OutlinedTextField(
             value = text,

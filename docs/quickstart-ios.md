@@ -104,8 +104,8 @@ final class StubConnector: ChatCompletionConnector, @unchecked Sendable {
 let connector: any ChatCompletionConnector = StubConnector()
 
 let kernel = CortexKernel.builder()
-    .addChatCompletionConnector(connector)
-    .addEmbeddingConnector(embeddingConnector) // Optional
+    .withChatCompletion(connector)
+    .withEmbeddings(embeddingConnector) // Optional
     .build()
 ```
 
@@ -113,7 +113,7 @@ Or use the DSL shorthand:
 
 ```swift
 let kernel = Kernel { builder in
-    builder.addChatCompletionConnector(connector)
+    builder.withChatCompletion(connector)
 }
 ```
 
@@ -161,7 +161,7 @@ let weatherPlugin = Plugin(name: "Weather", description: "Provides weather data"
 
 let kernelWithPlugins = CortexKernel.builder()
     .addConnector(connector)
-    .addPlugin(weatherPlugin)
+    .withPlugin(weatherPlugin)
     .build()
 
 let agentWithPlugins = ChatCompletionAgent(

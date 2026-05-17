@@ -13,6 +13,7 @@ final class AppContainer {
     init() {
         kernel = CortexKernel.builder()
             .withChatCompletion(connector)
+            .withEmbeddings(StubEmbeddingConnector())
             .withPlugin(EchoPlugin.plugin)
             .build()
         let repository = DefaultChatRepository(kernel: kernel, connector: connector)

@@ -60,14 +60,9 @@ public extension ChatCompletionConnector {
         return AsyncThrowingStream { continuation in
             do {
                 let result = try self_.runCompletion(messages: messages, settings: settings)
-                var index: Int32 = 0
-                if !result.text.isEmpty {
-                    continuation.yield(StreamChunk(text: result.text, index: index, metadata: [:]))
-                    index += 1
+                for chunk in inferenceResultToStreamChunks(result) {
+                    continuation.yield(chunk)
                 }
-                continuation.yield(
-                    StreamChunk(text: "", index: index, finishReason: result.finishReason, metadata: [:])
-                )
                 continuation.finish()
             } catch {
                 continuation.finish(throwing: error)

@@ -53,14 +53,7 @@ interface ChatCompletionConnector {
         messages: List<ChatMessage>,
         settings: ExecutionSettings = defaultExecutionSettings(),
     ): Flow<StreamChunk> = flow {
-        val result = runCompletion(messages, settings)
-        var index = 0
-        if (result.text.isNotEmpty()) {
-            emit(StreamChunk(result.text, index++, emptyMap()))
-        }
-        val finalChunk = StreamChunk("", index, emptyMap())
-        finalChunk.finishReason = result.finishReason
-        emit(finalChunk)
+        inferenceResultToStreamChunks(runCompletion(messages, settings)).forEach { emit(it) }
     }
 
     /**

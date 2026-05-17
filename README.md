@@ -71,9 +71,9 @@ dependencies {
 ```kotlin
 // 1. Build the kernel
 val kernel = CortexKernel.builder()
-    .addChatCompletionConnector(connector)
-    .addEmbeddingConnector(embeddingConnector) // Optional
-    .addPlugin(weatherPlugin)
+    .withChatCompletion(connector)
+    .withEmbeddings(embeddingConnector) // Optional
+    .withPlugin(weatherPlugin)
     .build()
 
 // 2. Create the agent
@@ -92,9 +92,9 @@ println(response.text)
 ```swift
 // 1. Build the kernel
 let kernel = Kernel { builder in
-    builder.addChatCompletionConnector(connector)
-    builder.addEmbeddingConnector(embeddingConnector)
-    builder.addPlugin(weatherPlugin)
+    builder.withChatCompletion(connector)
+    builder.withEmbeddings(embeddingConnector)
+    builder.withPlugin(weatherPlugin)
 }
 
 // 2. Create the agent
@@ -104,6 +104,17 @@ let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful
 let response = try await agent.invokeJson("Generate a user profile")
 print(response.text)
 ```
+
+---
+
+## Documentation
+
+- [Embeddings](docs/embeddings.md)
+- [Streaming](docs/streaming.md)
+- [Plugins](docs/plugins.md)
+- [Multimodal](docs/multimodal.md)
+- [Structured output](docs/structured-output.md)
+- [Capability checks](docs/capability-checks.md)
 
 ---
 

@@ -33,6 +33,14 @@ final class ChatViewModel {
             Task { await repository.sendMessage(text) }
         case .sendImage(let data, let mime, let prompt):
             Task { await repository.sendImage(data, mimeType: mime, prompt: prompt) }
+        case .sendAudio(let data, let mime, let prompt):
+            Task {
+                await repository.sendAudio(
+                    data,
+                    mimeType: mime,
+                    prompt: prompt.isEmpty ? "Describe this audio." : prompt
+                )
+            }
         case .clear:
             repository.clear()
         case .stopGeneration:

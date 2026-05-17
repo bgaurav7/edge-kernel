@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.di
 
 import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
+import com.cortexswarm.cortexkernel.demo.data.connector.StubEmbeddingConnector
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepositoryImpl
 import com.cortexswarm.cortexkernel.demo.domain.plugins.EchoPlugin
@@ -14,6 +15,7 @@ class AppContainer {
     private val connector = StubConnector()
     private val kernel = CortexKernel.builder()
         .withChatCompletion(connector)
+        .withEmbeddings(StubEmbeddingConnector())
         .withPlugin(EchoPlugin.plugin)
         .build()
 

@@ -1,5 +1,8 @@
 package com.cortexswarm.cortexkernel.connectors
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCallChunk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -66,4 +69,67 @@ fun makeInferenceResult(
     val res = InferenceResult(text, finishReason, toolCalls, metadata)
     res.usage = usage
     return res
+}
+
+/** Metadata keys for reconstructing [TokenUsage] from a final [StreamChunk]. */
+object StreamingMetadataKeys {
+    const val USAGE_PROMPT = "usage.prompt_tokens"
+    const val USAGE_COMPLETION = "usage.completion_tokens"
+    const val USAGE_TOTAL = "usage.total_tokens"
+}
+
+fun TokenUsage.toStreamingMetadata(): Map<String, String> = mapOf(
+    StreamingMetadataKeys.USAGE_PROMPT to promptTokens.toString(),
+    StreamingMetadataKeys.USAGE_COMPLETION to completionTokens.toString(),
+    StreamingMetadataKeys.USAGE_TOTAL to totalTokens.toString(),
+)
+
+fun Map<String, String>.usageFromStreamingMetadata(): TokenUsage? {
+    val prompt = this[StreamingMetadataKeys.USAGE_PROMPT]?.toIntOrNull() ?: return null
+    val completion = this[StreamingMetadataKeys.USAGE_COMPLETION]?.toIntOrNull() ?: return null
+    val total = this[StreamingMetadataKeys.USAGE_TOTAL]?.toIntOrNull() ?: return null
+    return TokenUsage(prompt, completion, total)
+}
+
+fun assembleInferenceResult(
+    text: String,
+    toolCalls: List<ToolCall>,
+    finishReason: FinishReason,
+    metadata: Map<String, String> = emptyMap(),
+    usage: TokenUsage? = metadata.usageFromStreamingMetadata(),
+): InferenceResult = makeInferenceResult(
+    text = text,
+    finishReason = finishReason,
+    toolCalls = toolCalls,
+    usage = usage,
+    metadata = metadata.filterKeys { !it.startsWith("usage.") },
+)
+
+internal fun toolCallArgumentsJson(arguments: Map<String, String>): String {
+    if (arguments.isEmpty()) return "{}"
+    return arguments.entries.joinToString(",", prefix = "{", postfix = "}") {
+        "\"${it.key}\":\"${it.value}\""
+    }
+}
+
+/** Emits [StreamChunk]s from a blocking [InferenceResult] including tool-call fragments. */
+fun inferenceResultToStreamChunks(result: InferenceResult): List<StreamChunk> {
+    val chunks = mutableListOf<StreamChunk>()
+    var index = 0
+    if (result.text.isNotEmpty()) {
+        chunks.add(StreamChunk(result.text, index++, result.metadata))
+    }
+    result.toolCalls.forEachIndexed { i, call ->
+        val chunk = StreamChunk("", index++, emptyMap())
+        val tcc = ToolCallChunk(i, toolCallArgumentsJson(call.arguments))
+        tcc.id = call.id
+        tcc.name = call.name
+        chunk.toolCallChunk = tcc
+        chunks.add(chunk)
+    }
+    val finalMeta = result.metadata + (result.usage?.toStreamingMetadata() ?: emptyMap())
+    val final = StreamChunk("", index, finalMeta)
+    final.finishReason = result.finishReason
+    chunks.add(final)
+    return chunks
 }

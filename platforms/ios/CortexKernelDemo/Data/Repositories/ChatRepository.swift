@@ -17,6 +17,8 @@ protocol ChatRepository: AnyObject {
 
     func sendMessage(_ text: String) async
     func sendImage(_ imageData: Data, mimeType: String, prompt: String) async
+    func sendAudio(_ audioData: Data, mimeType: String, prompt: String) async
+    func generateEmbedding(text: String) async throws -> [Float]
     func stopGeneration()
     func setStreamingEnabled(_ enabled: Bool)
     func setMaxToolIterations(_ value: Int)

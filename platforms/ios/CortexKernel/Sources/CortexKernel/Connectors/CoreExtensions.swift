@@ -124,4 +124,79 @@ extension TokenUsage {
             totalTokens: lhs.totalTokens + rhs.totalTokens
         )
     }
+
+    public func toStreamingMetadata() -> [String: String] {
+        [
+            StreamingMetadataKeys.usagePrompt: String(promptTokens),
+            StreamingMetadataKeys.usageCompletion: String(completionTokens),
+            StreamingMetadataKeys.usageTotal: String(totalTokens),
+        ]
+    }
+}
+
+public enum StreamingMetadataKeys {
+    public static let usagePrompt = "usage.prompt_tokens"
+    public static let usageCompletion = "usage.completion_tokens"
+    public static let usageTotal = "usage.total_tokens"
+}
+
+extension Dictionary where Key == String, Value == String {
+    public func usageFromStreamingMetadata() -> TokenUsage? {
+        guard let prompt = Int32(self[StreamingMetadataKeys.usagePrompt] ?? ""),
+              let completion = Int32(self[StreamingMetadataKeys.usageCompletion] ?? ""),
+              let total = Int32(self[StreamingMetadataKeys.usageTotal] ?? "") else {
+            return nil
+        }
+        return TokenUsage(promptTokens: prompt, completionTokens: completion, totalTokens: total)
+    }
+}
+
+public func assembleInferenceResult(
+    text: String,
+    toolCalls: [ToolCall],
+    finishReason: FinishReason,
+    metadata: [String: String] = [:],
+    usage: TokenUsage? = nil
+) -> InferenceResult {
+    let resolvedUsage = usage ?? metadata.usageFromStreamingMetadata()
+    let filteredMeta = metadata.filter { !$0.key.hasPrefix("usage.") }
+    return makeInferenceResult(
+        text: text,
+        finishReason: finishReason,
+        toolCalls: toolCalls,
+        usage: resolvedUsage,
+        metadata: filteredMeta
+    )
+}
+
+func toolCallArgumentsJson(_ arguments: [String: String]) -> String {
+    guard !arguments.isEmpty else { return "{}" }
+    let body = arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
+    return "{\(body)}"
+}
+
+func inferenceResultToStreamChunks(_ result: InferenceResult) -> [StreamChunk] {
+    var chunks: [StreamChunk] = []
+    var index: Int32 = 0
+    if !result.text.isEmpty {
+        chunks.append(StreamChunk(text: result.text, index: index, metadata: result.metadata))
+        index += 1
+    }
+    for (i, call) in result.toolCalls.enumerated() {
+        var chunk = StreamChunk(text: "", index: index, metadata: [:])
+        chunk.toolCallChunk = ToolCallChunk(
+            index: Int32(i),
+            id: call.id,
+            name: call.name,
+            argumentsDelta: toolCallArgumentsJson(call.arguments)
+        )
+        chunks.append(chunk)
+        index += 1
+    }
+    var finalMeta = result.metadata
+    if let usage = result.usage {
+        for (k, v) in usage.toStreamingMetadata() { finalMeta[k] = v }
+    }
+    chunks.append(StreamChunk(text: "", index: index, finishReason: result.finishReason, metadata: finalMeta))
+    return chunks
 }

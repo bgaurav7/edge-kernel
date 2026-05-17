@@ -29,7 +29,7 @@ val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
 
 val kernel = CortexKernel.builder()
     .addConnector(connector)
-    .addPlugin(weatherPlugin)
+    .withPlugin(weatherPlugin)
     .build()
 
 val agent = ChatCompletionAgent(

@@ -17,6 +17,8 @@ The canonical streaming token from `CortexKernelCore`:
 | `text` | `String` | Partial text fragment for this chunk. Empty on the final sentinel. |
 | `index` | `Int32` | Zero-based chunk sequence number. |
 | `finishReason` | `FinishReason?` | Non-null on the last chunk — signals end-of-stream (`stop`, `length`, etc.). |
+| `toolCallChunk` | `ToolCallChunk?` | Partial tool-call fragment; concatenate per index before parsing JSON. |
+| `metadata` | `Map<String, String>` | Connector-specific key/value pairs; may include usage on the final chunk. |
 
 SDK extension properties added by `CoreExtensions`:
 
@@ -288,6 +290,56 @@ streamTask = Task {
     }
 }
 ```
+
+---
+
+## Incremental tool calls
+
+When the model streams tool requests, connectors emit `toolCallChunk` fragments. Use `ToolCallChunkAssembler` to merge fragments by `index`:
+
+### Android
+
+```kotlin
+val assembler = ToolCallChunkAssembler()
+agent.invokeStreaming("…").collect { chunk ->
+    chunk.toolCallChunk?.let { assembler.processChunk(it) }
+    if (chunk.isFinal) {
+        val toolCalls = assembler.finalizeInference()
+        // toolCalls ready for plugin dispatch or UI
+    }
+}
+```
+
+### iOS
+
+```swift
+let assembler = ToolCallChunkAssembler()
+for try await chunk in try agent.invokeStreaming("…") {
+    if let tc = chunk.toolCallChunk { _ = assembler.processChunk(tc) }
+    if chunk.isFinal {
+        let toolCalls = assembler.finalizeInference()
+    }
+}
+```
+
+`AutoFunctionCalling.executeStreaming` performs this assembly automatically when plugins are registered.
+
+---
+
+## Reconstructing `InferenceResult` from a stream
+
+`StreamChunk` does not carry a `usage` field. The default `runCompletionStreaming` adapter encodes token counts on the **final** chunk metadata:
+
+| Key | Meaning |
+|-----|---------|
+| `usage.prompt_tokens` | Prompt tokens |
+| `usage.completion_tokens` | Completion tokens |
+| `usage.total_tokens` | Total tokens |
+
+Helpers (Android `CoreExtensions.kt`, iOS `CoreExtensions.swift`):
+
+- `usageFromStreamingMetadata()` on the final chunk metadata map
+- `assembleInferenceResult(text:toolCalls:finishReason:metadata:)` to build an `InferenceResult` after the stream completes
 
 ---
 

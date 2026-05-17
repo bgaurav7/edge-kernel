@@ -86,4 +86,31 @@ class AutoFunctionCallingTest {
         assertEquals(2, outcome.iterationCount)
         assertTrue(outcome.text.contains("Maximum tool iterations"))
     }
+
+    @Test
+    fun `buildToolDefinitions populates enumValues and returnDescription`() {
+        val plugin = Plugin.builder("Weather", "Weather data")
+            .addFunction(
+                kernelFunction(
+                    name = "getForecast",
+                    description = "Forecast",
+                    parameters = listOf(
+                        KernelParameterMetadata(
+                            "unit",
+                            "Temperature unit",
+                            enumValues = listOf("C", "F"),
+                        ),
+                    ),
+                    returnDescription = "Current conditions string",
+                ) { FunctionResult.Success("ok") },
+            )
+            .build()
+        val registry = PluginRegistry().apply { add(plugin) }
+        val connector = ScriptedConnector(makeInferenceResult(text = "done"))
+        val afc = AutoFunctionCalling()
+        afc.execute(ChatHistory(), connector, registry, defaultExecutionSettings())
+        val tool = connector.lastSettings!!.tools.single()
+        assertEquals(listOf("C", "F"), tool.parameters.single().enumValues)
+        assertEquals("Current conditions string", tool.returnDescription)
+    }
 }

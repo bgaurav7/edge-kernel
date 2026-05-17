@@ -201,6 +201,26 @@ struct AgentTests {
         try agent.validateCapabilities() // should not throw
     }
 
+    @Test("validateCapabilities throws when history has audio but model lacks audio")
+    func validateAudioFailure() throws {
+        let connector = RecordingConnector(attributes: [:])
+        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        agent.history.addUserAudio(audioData: Data([1, 2, 3]))
+        #expect(throws: Error.self) {
+            try agent.validateCapabilities()
+        }
+    }
+
+    @Test("validateCapabilities succeeds when history has audio and model supports audio")
+    func validateAudioSuccess() throws {
+        let connector = RecordingConnector(attributes: ["supports_audio": "true"])
+        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        agent.history.addUserAudio(audioData: Data([1, 2, 3]))
+        try agent.validateCapabilities()
+    }
+
     // MARK: - reset()
 
     @Test("reset clears conversation history")

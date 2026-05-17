@@ -54,3 +54,23 @@ try {
     // Handle model limitation (e.g. show "Vision not supported" error)
 }
 ```
+
+### Audio validation
+
+`validateCapabilities()` also rejects histories that contain audio parts when `supportsAudio()` is false:
+
+```kotlin
+agent.history.addUserAudio(audioBytes, "audio/wav")
+try {
+    agent.validateCapabilities()
+    agent.invoke("Summarize this clip")
+} catch (e: IllegalStateException) {
+    // Model does not support audio
+}
+```
+
+```swift
+agent.history.addUserAudio(audioData: clipData)
+try agent.validateCapabilities()
+let response = try agent.invoke(userMessage: "Summarize this clip")
+```

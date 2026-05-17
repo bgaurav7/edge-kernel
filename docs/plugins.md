@@ -15,7 +15,7 @@ when to call your functions and assembles the final answer from their results.
 | `KernelFunctionMetadata` | Sent to the LLM as the tool schema (name, description, parameters) |
 | `KernelParameterMetadata` | Name and description of one function argument |
 | `FunctionResult` | Return type from a handler — `Success(value)` / `Error(message)` (Kotlin) or `.success(value)` / `.failure(message)` (Swift) |
-| `PluginRegistry` | Internal index; populated by `KernelBuilder.addPlugin(…)` |
+| `PluginRegistry` | Internal index; populated by `KernelBuilder.withPlugin(…)` |
 | `AutoFunctionCalling` | Drives the model ↔ tool loop inside `ChatCompletionAgent` |
 
 ---
@@ -61,15 +61,43 @@ let weatherPlugin = Plugin(name: "Weather", description: "Provides current weath
 
 ---
 
+## Rich tool schemas
+
+Plugin metadata can enrich the Core `ToolDefinition` sent to the model:
+
+| Metadata field | Maps to |
+|----------------|---------|
+| `KernelParameterMetadata.enumValues` | `ToolParameter.enumValues` |
+| `KernelFunctionMetadata.returnDescription` | `ToolDefinition.returnDescription` |
+
+### Example with enum parameter (Android)
+
+```kotlin
+kernelFunction(
+    name = "setMode",
+    description = "Sets display mode",
+    parameters = listOf(
+        KernelParameterMetadata(
+            name = "mode",
+            description = "Display mode",
+            enumValues = listOf("light", "dark", "auto"),
+        ),
+    ),
+    returnDescription = "Confirmation message",
+) { args -> FunctionResult.Success("Mode set") }
+```
+
+---
+
 ## Registering plugins with the kernel
 
 ### Android
 
 ```kotlin
 val kernel = CortexKernel.builder()
-    .addChatCompletionConnector(connector)
-    .addPlugin(weatherPlugin)
-    .addPlugin(calendarPlugin)
+    .withChatCompletion(connector)
+    .withPlugin(weatherPlugin)
+    .withPlugin(calendarPlugin)
     .build()
 ```
 
@@ -77,9 +105,9 @@ val kernel = CortexKernel.builder()
 
 ```swift
 let kernel = CortexKernel.builder()
-    .addChatCompletionConnector(connector)
-    .addPlugin(weatherPlugin)
-    .addPlugin(calendarPlugin)
+    .withChatCompletion(connector)
+    .withPlugin(weatherPlugin)
+    .withPlugin(calendarPlugin)
     .build()
 ```
 

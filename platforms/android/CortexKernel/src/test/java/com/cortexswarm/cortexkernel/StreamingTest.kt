@@ -8,8 +8,12 @@ import com.cortexswarm.cortexkernel.connectors.FinishReason
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.connectors.ModelInfo
 import com.cortexswarm.cortexkernel.connectors.StreamChunk
+import com.cortexswarm.cortexkernel.connectors.StreamingMetadataKeys
+import com.cortexswarm.cortexkernel.connectors.ToolCall
+import com.cortexswarm.cortexkernel.connectors.TokenUsage
 import com.cortexswarm.cortexkernel.connectors.isFinal
 import com.cortexswarm.cortexkernel.connectors.makeInferenceResult
+import com.cortexswarm.cortexkernel.connectors.usageFromStreamingMetadata
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -91,6 +95,32 @@ class StreamingTest {
         assertEquals(2, chunks.size)
         assertEquals("full text", chunks[0].text)
         assertTrue(chunks[1].isFinal)
+    }
+
+    @Test
+    fun `default runCompletionStreaming emits tool chunks metadata and usage`() = runTest {
+        val connector = object : ChatCompletionConnector {
+            override fun runCompletion(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+            ) = makeInferenceResult(
+                text = "",
+                finishReason = FinishReason.TOOL_CALL,
+                toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Mumbai"))),
+                usage = TokenUsage(10, 5, 15),
+                metadata = mapOf("model_id" to "m1"),
+            )
+
+            override fun fetchModelInfo(): ModelInfo =
+                ModelInfo("m1", attributes = emptyMap())
+        }
+        val chunks = connector.runCompletionStreaming(emptyList()).toList()
+        assertTrue(chunks.any { it.toolCallChunk != null })
+        val final = chunks.last()
+        assertEquals(FinishReason.TOOL_CALL, final.finishReason)
+        assertEquals("m1", final.metadata["model_id"])
+        assertEquals("10", final.metadata[StreamingMetadataKeys.USAGE_PROMPT])
+        assertEquals(10, final.metadata.usageFromStreamingMetadata()?.promptTokens)
     }
 
     // ── Ordered chunks + assembly ─────────────────────────────────────────

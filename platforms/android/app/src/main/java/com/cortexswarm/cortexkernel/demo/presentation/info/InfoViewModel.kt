@@ -19,16 +19,25 @@ class InfoViewModel(
     private val invocation = MutableStateFlow(InvocationState())
     private val pluginError = MutableStateFlow<String?>(null)
     private val refreshTick = MutableStateFlow(0)
+    private val embeddingSampleText = MutableStateFlow("CortexKernel semantic search")
+    private val embeddingPreview = MutableStateFlow<String?>(null)
+    private val isGeneratingEmbedding = MutableStateFlow(false)
+    private val embeddingError = MutableStateFlow<String?>(null)
 
     private val panelState = combine(selection, invocation, pluginError, refreshTick) { sel, inv, error, _ ->
         PanelState(sel, inv, error)
     }
 
     val uiState: StateFlow<InfoUiState> = combine(
-        panelState,
-        repository.latestDiagnostics,
-        repository.executionPreferences,
-    ) { panel, diagnostics, prefs ->
+        combine(panelState, repository.latestDiagnostics, repository.executionPreferences) { panel, diagnostics, prefs ->
+            Triple(panel, diagnostics, prefs)
+        },
+        embeddingSampleText,
+        embeddingPreview,
+        isGeneratingEmbedding,
+        embeddingError,
+    ) { triple, sample, preview, generating, embError ->
+        val (panel, diagnostics, prefs) = triple
         val sel = panel.selection
         val inv = panel.invocation
         val error = panel.pluginError
@@ -49,6 +58,10 @@ class InfoViewModel(
             lastInvoked = inv.lastInvoked,
             pluginError = error,
             isInvoking = inv.isInvoking,
+            embeddingSampleText = sample,
+            embeddingPreview = preview,
+            isGeneratingEmbedding = generating,
+            embeddingError = embError,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -80,6 +93,31 @@ class InfoViewModel(
 
     fun setArgument(key: String, value: String) {
         selection.update { it.copy(argumentValues = it.argumentValues + (key to value)) }
+    }
+
+    fun setEmbeddingSampleText(text: String) {
+        embeddingSampleText.value = text
+    }
+
+    fun generateEmbedding() {
+        embeddingError.value = null
+        isGeneratingEmbedding.value = true
+        viewModelScope.launch {
+            try {
+                val vector = repository.generateEmbedding(embeddingSampleText.value)
+                val preview = buildString {
+                    append("dim=${vector.size}\n")
+                    append(vector.take(8).joinToString(prefix = "[", postfix = "]") { "%.3f".format(it) })
+                    if (vector.size > 8) append(" …")
+                }
+                embeddingPreview.value = preview
+            } catch (e: Exception) {
+                embeddingError.value = e.message ?: "Embedding failed"
+                embeddingPreview.value = null
+            } finally {
+                isGeneratingEmbedding.value = false
+            }
+        }
     }
 
     fun invoke() {
