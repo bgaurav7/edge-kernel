@@ -57,9 +57,7 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
     isLoading = true
     error = nil
 
-    // Add to agent history
     agent.history.addUserImage(imageData: imageData, mimeType: mimeType)
-    agent.history.addUserMessage(prompt)
 
     // Sync local demo messages
     messages.append(ConversationMessage(role: .user, text: "[Image attached]", imageData: imageData))
@@ -80,7 +78,6 @@ func sendAudio(_ audioData: Data, mimeType: String, prompt: String) async {
     isLoading = true
     error = nil
     agent.history.addUserAudio(audioData: audioData)
-    agent.history.addUserMessage(prompt)
     messages.append(ConversationMessage(role: .user, text: "[Audio attached]"))
     messages.append(ConversationMessage(role: .user, text: prompt))
     streamingTask = Task {

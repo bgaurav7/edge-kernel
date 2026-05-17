@@ -71,9 +71,8 @@ targets: [
 
 ## Step 3 — Wire a connector
 
-The SDK defines `ChatCompletionConnector` in the `CortexKernel` module. On-device inference
-uses **CortexKernelAiLiteRtLm** (`LiteRtLmChatCompletion`), which implements the **Core**
-connector API (`history` + `StreamingListener`).
+`ChatCompletionConnector` is defined in **CortexKernelCore**. On-device inference uses
+**CortexKernelAiLiteRtLm** via `LiteRtLmConnectorFactory`, which returns Core connector implementations.
 
 Add optional SPM products to your app target (demo also links `CortexKernel`):
 
@@ -103,11 +102,10 @@ let modelPath = "/path/to/your/model.litertlm"
 let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
 ```
 
-Stage a model with `make dev i` (copies into `Documents/litertlm/`). See
-`CortexKernelDemo/Data/Connector/StreamingListenerBridge.swift` for Core
-`StreamingListener` → async bridging.
+Stage a model with `make dev i` (copies into `Documents/litertlm/`). Streaming uses SDK extensions on
+`ChatCompletionConnector` (`runCompletionStreaming` → `AsyncThrowingStream`).
 
-SDK unit tests use in-target fakes — no LiteRT-LM binary required.
+SDK unit tests use in-target fakes implementing Core `ChatCompletionConnector` — no LiteRT-LM binary required.
 
 ---
 
@@ -125,15 +123,8 @@ let kernel = CortexKernel.builder()
     .build()
 ```
 
-Or use the DSL shorthand:
-
-```swift
-let kernel = Kernel { builder in
-    builder.withChatCompletion(connector)
-}
-```
-
 ---
+
 
 ## Step 5 — Create an agent and chat
 
@@ -176,7 +167,7 @@ let weatherPlugin = Plugin(name: "Weather", description: "Provides weather data"
     ))
 
 let kernelWithPlugins = CortexKernel.builder()
-    .addConnector(connector)
+    .withChatCompletion(chatConnector)
     .withPlugin(weatherPlugin)
     .build()
 

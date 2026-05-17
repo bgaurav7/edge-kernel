@@ -16,10 +16,10 @@ data class SettingsUiState(
     val templateError: String? = null,
     val isStreamingEnabled: Boolean = true,
     val maxToolIterations: Int = 10,
-    val toolChoiceMode: com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode.AUTO,
+    val toolChoiceMode: com.cortexswarm.cortexkernel.connectors.ToolChoiceMode = com.cortexswarm.cortexkernel.connectors.ToolChoiceMode.AUTO,
     val isJsonModeEnabled: Boolean = false,
     val showThinking: Boolean = true,
     val showDiagnostics: Boolean = true,
-    val modelInfo: com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo? = null,
+    val modelInfo: com.cortexswarm.cortexkernel.connectors.ModelInfo? = null,
     val plugins: List<PluginSummary> = emptyList(),
 )

@@ -45,7 +45,7 @@ through Gluecodium-generated Kotlin and Swift bindings.
 | Type | Responsibility |
 |------|----------------|
 | `CortexKernel` | Execution context. Owns the plugin and service registries. Entry-point for function invocation. |
-| `KernelBuilder` | Fluent builder and DSL entry-point (`CortexKernel.builder()` / `Kernel { }` DSL). |
+| `KernelBuilder` | Fluent builder entry-point (`CortexKernel.builder()`). |
 | `ServiceRegistry` | Typed service locator. Resolves connectors and other infrastructure by type and optional id. |
 | `KernelFactory` | Convenience factory (`createWithConnector`) for single-connector kernels. |
 
@@ -91,7 +91,7 @@ ergonomic extensions via `CoreExtensions.kt` / `CoreExtensions.swift`.
 
 | Type | Origin | Responsibility |
 |------|--------|----------------|
-| `ChatCompletionConnector` | `CortexKernelCore` (re-declared as SDK protocol on iOS) | Platform-neutral interface: `runCompletion`, `runCompletionStreaming`, `fetchModelInfo`. |
+| `ChatCompletionConnector` | `CortexKernelCore` | Platform-neutral interface: `runCompletion`, `runCompletionStreaming`, `fetchModelInfo`. |
 | `EmbeddingConnector` | `CortexKernelCore` | Embedding generation interface. |
 | `ExecutionSettings` | `CortexKernelCore` | Inference parameters: temperature, maxTokens, topP, tools, toolChoice, constrainedDecoding, enableThinking, stopSequences. |
 | `InferenceResult` | `CortexKernelCore` | Single-turn result: text, finishReason, toolCalls, usage, metadata. |
@@ -112,16 +112,16 @@ ergonomic extensions via `CoreExtensions.kt` / `CoreExtensions.swift`.
 
 `StreamChunk` (Core) is used directly at all layers. Extensions in `CortexKernel` add `isFinal` and `textDelta` (iOS) for UI convenience.
 
-### Connector Interfaces
+### Connector interfaces and streaming extensions
 
-CortexKernel maintains two distinct connector interfaces to balance cross-platform implementation with platform-native ergonomics:
+`ChatCompletionConnector` and `EmbeddingConnector` are **defined in CortexKernelCore** (Gluecodium). The orchestration SDK does not redefine them.
 
-1. **Core Connector (`ChatCompletionConnector` in Core)**:
-   - **Mechanism**: Callback/Listener-based (`StreamingListener`).
-   - **Purpose**: Implemented by native runtimes (like LiteRT-LM) and third-party C++ backends. It provides a stable, platform-neutral contract.
-2. **SDK Connector (`ChatCompletionConnector` in SDK)**:
-   - **Mechanism**: `Flow` (Android) / `AsyncThrowingStream` (iOS).
-   - **Purpose**: Used by agents and applications. It wraps the Core interface to provide a natural developer experience using modern concurrency primitives.
+- **Registration**: Pass Core connector implementations directly to `KernelBuilder.withChatCompletion` / `withEmbeddings` (e.g. `LiteRtLmConnectorFactory.chatCompletion(modelPath)`).
+- **Android imports**: Re-exported typealiases under `com.cortexswarm.cortexkernel.connectors` for ergonomic imports.
+- **Streaming**: Core uses callback-based `StreamingListener`. The SDK adds extensions only:
+  - Android: `ChatCompletionConnector.runCompletionStreamingFlow()` → `Flow<StreamChunk>`
+  - iOS: `ChatCompletionConnector.runCompletionStreaming()` → `AsyncThrowingStream<StreamChunk, Error>`
+- **Native load**: Optional modules (LiteRT-LM) load JNI inside factory methods; apps must not call `System.loadLibrary` directly.
 
 ### ChatHistory Tool Call Metadata Convention
 
@@ -154,10 +154,10 @@ val kernel = CortexKernel.builder()
 
 ```swift
 // iOS
-let kernel = Kernel { builder in
-    builder.withChatCompletion(chatConnector)
-    builder.withEmbeddings(embeddingConnector)
-}
+let kernel = CortexKernel.builder()
+    .withChatCompletion(chatConnector)
+    .withEmbeddings(embeddingConnector)
+    .build()
 ```
 
 ---
@@ -228,12 +228,11 @@ implementations are optional dependencies of the consuming app:
 | Module | Role |
 |--------|------|
 | `CortexKernelCore` | Required — canonical AI types and Core connector interfaces |
-| `CortexKernelAiLiteRtLm` | Optional — on-device LiteRT-LM (`LiteRtLmChatCompletion`, `LiteRtLmEmbedding`) |
+| `CortexKernelAiLiteRtLm` | Optional — on-device LiteRT-LM via `LiteRtLmConnectorFactory` |
 | `CortexKernelMemory` | Optional — reserved for future `MemoryStore` implementations |
 
-Demo apps (`platforms/android/app`, `CortexKernelDemo`) depend on Core + LiteRT-LM and ship
-thin **adapters** that bridge Core connectors to the SDK `ChatCompletionConnector` /
-`EmbeddingConnector` protocols.
+Demo apps (`platforms/android/app`, `CortexKernelDemo`) depend on Core + LiteRT-LM and register
+**Core connector implementations** from `LiteRtLmConnectorFactory` directly on `KernelBuilder`.
 
 ### iOS — SPM binary package
 

@@ -1,9 +1,6 @@
 package com.cortexswarm.cortexkernel.agents
 
 import com.cortexswarm.cortexkernel.connectors.*
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings
 import com.cortexswarm.cortexkernel.history.ChatHistory
@@ -15,7 +12,6 @@ import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
-import java.lang.IllegalStateException
 
 class ChatCompletionAgent(
     val kernel: CortexKernel,
@@ -92,19 +88,22 @@ class ChatCompletionAgent(
         )
     }
 
-    private fun lastToolLog(log: List<ToolCallRecord>) {
-        lastToolCallLog = log
-    }
+    fun invoke(
+        template: KernelPromptTemplate,
+        variables: Map<String, Any> = emptyMap(),
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+        plugins: PluginRegistry? = null,
+    ): AgentResponse = invoke(template.render(variables), options, plugins)
 
     fun invokeJson(userMessage: String, options: AgentInvokeOptions = AgentInvokeOptions()): AgentResponse {
-        val settings = options.executionSettings
+        val settings = options.executionSettings.copy()
         settings.toolChoice = null
         settings.constrainedDecoding = jsonDecoding()
         return invoke(userMessage, options.copy(executionSettings = settings))
     }
 
     fun invokeWithSchema(userMessage: String, jsonSchema: String, options: AgentInvokeOptions = AgentInvokeOptions()): AgentResponse {
-        val settings = options.executionSettings
+        val settings = options.executionSettings.copy()
         settings.toolChoice = null
         settings.constrainedDecoding = schemaDecoding(jsonSchema)
         return invoke(userMessage, options.copy(executionSettings = settings))
@@ -134,28 +133,46 @@ class ChatCompletionAgent(
         val assembled = StringBuilder()
         val toolAssembler = ToolCallChunkAssembler()
         val streamLog = mutableListOf<ToolCallRecord>()
+        val pluginsEnabled = !registry.isEmpty
 
-        val source = if (registry.isEmpty) {
-            connector.runCompletionStreamingFlow(history.messages, options.executionSettings)
-        } else {
+        val source = if (pluginsEnabled) {
             val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
             afc.executeStreaming(history = history, connector = connector, plugins = registry, settings = options.executionSettings, outLog = streamLog)
+        } else {
+            connector.runCompletionStreamingFlow(history.messages, options.executionSettings)
         }
 
         return source.onEach { chunk ->
             if (chunk.text.isNotEmpty()) assembled.append(chunk.text)
-            chunk.toolCallChunk?.let { toolAssembler.processChunk(it) }
+            if (!pluginsEnabled) {
+                chunk.toolCallChunk?.let { toolAssembler.processChunk(it) }
+            }
 
             if (chunk.finishReason != null) {
-                val finalToolCalls = toolAssembler.finalizeInference()
-                if (finalToolCalls.isNotEmpty()) {
-                    history.addAssistantWithToolCallsMessage(finalToolCalls)
-                } else if (assembled.isNotEmpty()) {
-                    history.addAssistantMessage(assembled.toString())
+                if (pluginsEnabled) {
+                    if (chunk.finishReason != FinishReason.TOOL_CALL && assembled.isNotEmpty()) {
+                        history.addAssistantMessage(assembled.toString())
+                    }
+                } else {
+                    val finalToolCalls = toolAssembler.finalizeInference()
+                    if (finalToolCalls.isNotEmpty()) {
+                        history.addAssistantWithToolCallsMessage(finalToolCalls)
+                    } else if (assembled.isNotEmpty()) {
+                        history.addAssistantMessage(assembled.toString())
+                    }
                 }
                 lastToolLog(streamLog.toList())
             }
         }
+    }
+
+    fun reset() {
+        history.clear()
+        lastToolCallLog = emptyList()
+    }
+
+    private fun lastToolLog(log: List<ToolCallRecord>) {
+        lastToolCallLog = log
     }
 
     private fun resolveModelInfo(connector: ChatCompletionConnector): ModelInfo? {
@@ -165,3 +182,17 @@ class ChatCompletionAgent(
         return info
     }
 }
+
+private fun ExecutionSettings.copy(): ExecutionSettings =
+    ExecutionSettings(
+        temperature,
+        maxTokens,
+        topP,
+        stopSequences,
+        candidateCount,
+        tools,
+    ).also { copy ->
+        copy.toolChoice = toolChoice
+        copy.constrainedDecoding = constrainedDecoding
+        copy.enableThinking = enableThinking
+    }

@@ -40,12 +40,12 @@ aligned. `CHANGELOG.md` added.
 | `KernelBuilder.withEmbeddings(…)` | ✅ | ✅ | ✅ |
 | `KernelBuilder.withPlugin(…)` | ✅ | ✅ | ✅ |
 | `KernelFactory.createWithConnector(…)` | ✅ | ✅ | ✅ |
-| `Kernel { }` DSL shorthand | ✅ | ✅ | ✅ |
+| `CortexKernel.builder()` | ✅ | ✅ | ✅ |
 | `ChatCompletionAgent(kernel, name, instructions)` | ✅ | ✅ | ✅ |
 | `agent.invoke(userMessage, options, plugins)` | ✅ | ✅ | ✅ |
 | `agent.invoke(template, variables, options)` | ✅ | ✅ | ✅ |
 | `agent.invokeStreaming(userMessage, options, plugins)` | `Flow<StreamChunk>` | `AsyncThrowingStream<StreamChunk, Error>` | ✅ (idiomatic per platform) |
-| `agent.invokeStreaming(template, variables, options)` | ✅ | ✅ | ✅ |
+| `agent.invokeStreaming(renderedPrompt, options)` (render template first) | ✅ | ✅ | ✅ |
 | `agent.lastToolCallLog` | ✅ | ✅ | ✅ |
 | `Plugin.builder` / `Plugin(name:)` | ✅ | ✅ | ✅ |
 | `kernelFunction(name, description, parameters) { }` | ✅ | via `KernelFunctionDefinition` | ✅ |

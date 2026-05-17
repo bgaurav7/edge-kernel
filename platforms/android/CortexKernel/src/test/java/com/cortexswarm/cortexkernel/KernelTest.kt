@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel

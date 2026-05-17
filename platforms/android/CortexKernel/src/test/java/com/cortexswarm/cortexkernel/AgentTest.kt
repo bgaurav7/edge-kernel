@@ -1,12 +1,14 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.connectors.*
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
+import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentTest {
@@ -210,5 +212,39 @@ class AgentTest {
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         agent.history.addUserAudio(byteArrayOf(1, 2, 3))
         agent.validateCapabilities()
+    }
+
+    // ── reset() ──────────────────────────────────────────────────────────
+
+    @Test
+    fun `reset clears conversation history`() {
+        val connector = RecordingConnector(reply = "reply")
+        val agent = ChatCompletionAgent(kernel = kernel(connector), instructions = "Be terse.")
+        agent.invoke("Turn 1")
+        agent.reset()
+        agent.invoke("After reset")
+        val afterReset = connector.calls[1]
+        assertEquals(2, afterReset.size)
+        assertEquals(ChatRole.SYSTEM, afterReset[0].role)
+        assertEquals(ChatRole.USER, afterReset[1].role)
+    }
+
+    @Test
+    fun `reset clears lastToolCallLog`() {
+        val connector = RecordingConnector()
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        agent.invoke("hello")
+        agent.reset()
+        assertTrue(agent.lastToolCallLog.isEmpty())
+    }
+
+    @Test
+    fun `invoke with template renders variables`() {
+        val connector = RecordingConnector(reply = "ok")
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        val template = KernelPromptTemplate("t", "Say {{word}}")
+        agent.invoke(template, mapOf("word" to "hi"))
+        val userMessage = connector.calls.last().last { it.role == ChatRole.USER }
+        assertTrue(userMessage.parts.any { it.text?.contains("hi") == true })
     }
 }

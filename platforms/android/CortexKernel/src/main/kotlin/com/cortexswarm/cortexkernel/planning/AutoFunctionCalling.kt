@@ -1,9 +1,9 @@
 package com.cortexswarm.cortexkernel.planning
 
 import com.cortexswarm.cortexkernel.connectors.*
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
+import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.plugins.FunctionResult

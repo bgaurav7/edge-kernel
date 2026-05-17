@@ -136,13 +136,14 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         let assembled = Locked("")
         let toolAssembler = ToolCallChunkAssembler()
         let streamLog = ToolCallLogAccumulator()
+        let pluginsEnabled = !registry.isEmpty
 
         let source: AsyncThrowingStream<StreamChunk, Error>
-        if registry.isEmpty {
-            source = try connector.runCompletionStreaming(history: history.messages, settings: options.executionSettings)
-        } else {
+        if pluginsEnabled {
             let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
             source = afc.executeStreaming(history: history, connector: connector, plugins: registry, settings: options.executionSettings, logAccumulator: streamLog)
+        } else {
+            source = try connector.runCompletionStreaming(history: history.messages, settings: options.executionSettings)
         }
 
         return AsyncThrowingStream { continuation in
@@ -151,16 +152,22 @@ public final class ChatCompletionAgent: @unchecked Sendable {
                     for try await chunk in source {
                         continuation.yield(chunk)
                         if !chunk.text.isEmpty { assembled.value += chunk.text }
-                        if let tcChunk = chunk.toolCallChunk {
+                        if !pluginsEnabled, let tcChunk = chunk.toolCallChunk {
                             _ = toolAssembler.processChunk(tcChunk)
                         }
 
                         if chunk.finishReason != nil {
-                            let finalToolCalls = toolAssembler.finalizeInference()
-                            if !finalToolCalls.isEmpty {
-                                history.addAssistantWithToolCallsMessage(finalToolCalls)
-                            } else if !assembled.value.isEmpty {
-                                history.addAssistantMessage(assembled.value)
+                            if pluginsEnabled {
+                                if chunk.finishReason != .toolCall, !assembled.value.isEmpty {
+                                    history.addAssistantMessage(assembled.value)
+                                }
+                            } else {
+                                let finalToolCalls = toolAssembler.finalizeInference()
+                                if !finalToolCalls.isEmpty {
+                                    history.addAssistantWithToolCallsMessage(finalToolCalls)
+                                } else if !assembled.value.isEmpty {
+                                    history.addAssistantMessage(assembled.value)
+                                }
                             }
                             lastToolLog.value = streamLog.records
                         }

@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel.connectors
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow

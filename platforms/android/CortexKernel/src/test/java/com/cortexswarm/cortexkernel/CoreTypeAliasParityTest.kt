@@ -22,6 +22,9 @@ import com.cortexswarm.cortexkernel.connectors.ToolParameter
 import com.cortexswarm.cortexkernel.connectors.ToolParameterType
 import com.cortexswarm.cortexkernel.connectors.ToolResult
 import com.cortexswarm.cortexkernel.connectors.TokenUsage
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
+import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -150,6 +153,24 @@ class CoreTypeAliasParityTest {
     @Test
     fun `StreamingCapability alias class reference resolves`() {
         val cls: Class<StreamingCapability> = StreamingCapability::class.java
+        assertNotNull(cls)
+    }
+
+    @Test
+    fun `ChatCompletionConnector alias class reference resolves`() {
+        val cls: Class<ChatCompletionConnector> = ChatCompletionConnector::class.java
+        assertNotNull(cls)
+    }
+
+    @Test
+    fun `EmbeddingConnector alias class reference resolves`() {
+        val cls: Class<EmbeddingConnector> = EmbeddingConnector::class.java
+        assertNotNull(cls)
+    }
+
+    @Test
+    fun `StreamingListener alias class reference resolves`() {
+        val cls: Class<StreamingListener> = StreamingListener::class.java
         assertNotNull(cls)
     }
 }

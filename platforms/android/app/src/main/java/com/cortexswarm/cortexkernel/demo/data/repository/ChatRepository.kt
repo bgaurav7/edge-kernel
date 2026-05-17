@@ -3,7 +3,7 @@ package com.cortexswarm.cortexkernel.demo.data.repository
 import com.cortexswarm.cortexkernel.demo.domain.ChatMessage
 import com.cortexswarm.cortexkernel.demo.domain.ExecutionPreferences
 import com.cortexswarm.cortexkernel.demo.domain.FunctionInvocationResult
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
 import com.cortexswarm.cortexkernel.demo.domain.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.demo.domain.RenderedTemplatePreview
@@ -28,7 +28,7 @@ interface ChatRepository {
     fun stopGeneration()
     fun setStreamingEnabled(enabled: Boolean)
     fun setMaxToolIterations(value: Int)
-    fun setToolChoiceMode(mode: com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode)
+    fun setToolChoiceMode(mode: com.cortexswarm.cortexkernel.connectors.ToolChoiceMode)
     fun setJsonModeEnabled(enabled: Boolean)
     fun setShowThinking(enabled: Boolean)
     fun setShowDiagnostics(enabled: Boolean)

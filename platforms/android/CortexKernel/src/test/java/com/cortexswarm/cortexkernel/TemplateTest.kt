@@ -1,10 +1,10 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
-import com.cortexswarm.cortexkernel.agents.defaultExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate

@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.agents
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult
+import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 

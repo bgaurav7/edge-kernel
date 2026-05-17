@@ -112,7 +112,7 @@ fun SettingsScreen(
                     expanded = toolChoiceMenuExpanded,
                     onDismissRequest = { toolChoiceMenuExpanded = false },
                 ) {
-                    com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode.entries.forEach { mode ->
+                    com.cortexswarm.cortexkernel.connectors.ToolChoiceMode.entries.forEach { mode ->
                         DropdownMenuItem(
                             text = { Text(mode.name) },
                             onClick = {

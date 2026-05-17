@@ -2,7 +2,7 @@ package com.cortexswarm.cortexkernel.demo.presentation.chat
 
 import com.cortexswarm.cortexkernel.demo.domain.ChatMessage
 import com.cortexswarm.cortexkernel.planning.ToolCallRecord
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.cortexkernel.connectors.ChatRole
 
 data class ChatUiState(
     val messages: List<ChatMessageUi> = emptyList(),

@@ -1,7 +1,8 @@
 package com.cortexswarm.cortexkernel.agents
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.autoToolChoice
+import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.noToolChoice
 import com.cortexswarm.cortexkernel.connectors.specificToolChoice
 import com.cortexswarm.cortexkernel.planning.AutoFunctionCalling
@@ -31,12 +32,3 @@ data class AgentInvokeOptions(
     fun withSpecificTool(name: String): AgentInvokeOptions =
         copy(executionSettings = executionSettings.apply { toolChoice = specificToolChoice(name) })
 }
-
-/**
- * Default [ExecutionSettings] for agent invocations.
- *
- * Uses conservative defaults: temperature 0.0 (deterministic), backend-default max tokens,
- * nucleus sampling disabled, no tools injected (AutoFunctionCalling injects tools at call time).
- */
-fun defaultExecutionSettings(): ExecutionSettings =
-    ExecutionSettings(0.0f, 0, 1.0f, emptyList(), 1, emptyList())

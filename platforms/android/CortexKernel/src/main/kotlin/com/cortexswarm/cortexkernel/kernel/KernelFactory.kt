@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.kernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 
 /**
  * Static factory helpers for common [CortexKernel] configurations.

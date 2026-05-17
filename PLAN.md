@@ -28,7 +28,7 @@ val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
     .build()
 
 val kernel = CortexKernel.builder()
-    .addConnector(connector)
+    .withChatCompletion(connector)
     .withPlugin(weatherPlugin)
     .build()
 
@@ -105,7 +105,7 @@ Implement the kernel container and direct chat through a registered connector.
 
 ```kotlin
 val kernel = CortexKernel.builder()
-    .addConnector(connector)
+    .withChatCompletion(connector)
     .build()
 ```
 

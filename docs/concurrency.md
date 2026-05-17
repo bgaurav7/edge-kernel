@@ -16,13 +16,13 @@ This guide covers the thread-safety contract, recommended usage patterns, and `S
 let agent = ChatCompletionAgent(kernel: kernel, instructions: "…")
 
 Task {
-    let r1 = try await agent.invoke("Hello")    // turn 1
-    let r2 = try await agent.invoke("Follow up") // turn 2
+    let r1 = try agent.invoke("Hello")    // turn 1
+    let r2 = try agent.invoke("Follow up") // turn 2
 }
 
 // ❌ Incorrect — concurrent calls on the same agent
-Task { let _ = try await agent.invoke("A") }
-Task { let _ = try await agent.invoke("B") }  // data race on history
+Task { let _ = try agent.invoke("A") }
+Task { let _ = try agent.invoke("B") }  // data race on history
 ```
 
 To start a fresh conversation, call `agent.reset()`:

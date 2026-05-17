@@ -1,8 +1,8 @@
 package com.cortexswarm.cortexkernel.demo.domain
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode
+import com.cortexswarm.cortexkernel.connectors.ChatRole
+import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.ToolChoiceMode
 import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 import java.util.UUID

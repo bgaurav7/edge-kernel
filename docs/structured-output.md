@@ -16,7 +16,7 @@ val response = agent.invokeJson("Generate a user profile for John Doe")
 ### iOS
 
 ```swift
-let response = try await agent.invokeJson("Generate a user profile for John Doe")
+let response = try agent.invokeJson("Generate a user profile for John Doe")
 ```
 
 ## JSON Schema
@@ -34,7 +34,7 @@ val response = agent.invokeWithSchema("Generate a user profile", schema)
 
 ```swift
 let schema = """{"type":"object","properties":{"name":{"type":"string"}}}"""
-let response = try await agent.invokeWithSchema("Generate a user profile", jsonSchema: schema)
+let response = try agent.invokeWithSchema("Generate a user profile", jsonSchema: schema)
 ```
 
 ## Manual Control

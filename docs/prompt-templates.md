@@ -41,7 +41,7 @@ print(prompt)
 
 ## Using templates with ChatCompletionAgent
 
-Pass the template and a variable map directly to `invoke` or `invokeStreaming`:
+Pass the template and a variable map directly to `invoke`. For streaming, render first then call `invokeStreaming`:
 
 ### Android
 
@@ -179,10 +179,8 @@ val template = KernelPromptTemplate(
 )
 
 viewModelScope.launch(Dispatchers.IO) {
-    agent.invokeStreaming(
-        template = template,
-        variables = mapOf("topic" to "robots", "genre" to "noir"),
-    ).collect { chunk ->
+    val rendered = template.render(mapOf("topic" to "robots", "genre" to "noir"))
+    agent.invokeStreaming(rendered).collect { chunk ->
         if (!chunk.isFinal) {
             withContext(Dispatchers.Main) { uiText += chunk.textDelta }
         }
@@ -197,10 +195,8 @@ let template = KernelPromptTemplate(
     template: "Write a short story about {{topic}} in {{genre}} style."
 )
 
-let stream = try agent.invokeStreaming(
-    template: template,
-    variables: ["topic": "robots", "genre": "noir"]
-)
+let rendered = template.render(["topic": "robots", "genre": "noir"])
+let stream = try agent.invokeStreaming(rendered)
 for try await chunk in stream where !chunk.isFinal {
     await MainActor.run { uiText += chunk.textDelta }
 }

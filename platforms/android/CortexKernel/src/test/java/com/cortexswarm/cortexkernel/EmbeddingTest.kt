@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

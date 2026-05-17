@@ -29,3 +29,8 @@ typealias ConstrainedDecoding = com.cortexswarm.com.cortexswarm.cortexkernel.cor
 typealias ConstraintType = com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstraintType
 typealias ImageDetail = com.cortexswarm.com.cortexswarm.cortexkernel.core.ImageDetail
 typealias StreamingCapability = com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingCapability
+
+// Core connector interfaces — register these on KernelBuilder; implementations come from Core modules.
+typealias ChatCompletionConnector = com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+typealias EmbeddingConnector = com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
+typealias StreamingListener = com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener

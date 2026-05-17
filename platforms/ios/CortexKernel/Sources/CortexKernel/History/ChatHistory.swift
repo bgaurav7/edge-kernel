@@ -42,7 +42,10 @@ public final class ChatHistory: @unchecked Sendable {
     }
 
     private func encodeToolCalls(_ calls: [ToolCall]) -> String {
-        let items = calls.map { "{\"id\":\"\($0.id)\",\"name\":\"\($0.name)\",\"arguments\":{}}" }
+        let items = calls.map { call -> String in
+            let args = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
+            return "{\"id\":\"\(call.id)\",\"name\":\"\(call.name)\",\"arguments\":{\(args)}}"
+        }
         return "[\(items.joined(separator: ","))]"
     }
 }

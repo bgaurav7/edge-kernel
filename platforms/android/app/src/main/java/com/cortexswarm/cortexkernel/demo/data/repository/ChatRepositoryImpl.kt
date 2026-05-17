@@ -2,7 +2,7 @@ package com.cortexswarm.cortexkernel.demo.data.repository
 
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.jsonDecoding
 import com.cortexswarm.cortexkernel.demo.data.connector.ModelNotStagedException
@@ -14,9 +14,9 @@ import com.cortexswarm.cortexkernel.demo.domain.FunctionSummary
 import com.cortexswarm.cortexkernel.demo.domain.PluginSummary
 import com.cortexswarm.cortexkernel.demo.domain.PromptTemplateSummary
 import com.cortexswarm.cortexkernel.demo.domain.RenderedTemplatePreview
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
+import com.cortexswarm.cortexkernel.connectors.ChatRole
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.TokenUsage
 import com.cortexswarm.cortexkernel.demo.domain.templates.BuiltInTemplates
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings
@@ -294,7 +294,7 @@ class ChatRepositoryImpl(
         _executionPreferences.update { it.copy(maxToolIterations = value) }
     }
 
-    override fun setToolChoiceMode(mode: com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode) {
+    override fun setToolChoiceMode(mode: com.cortexswarm.cortexkernel.connectors.ToolChoiceMode) {
         _executionPreferences.update { it.copy(toolChoiceMode = mode) }
     }
 
@@ -465,8 +465,8 @@ class ChatRepositoryImpl(
     private fun invokeOptions(): AgentInvokeOptions {
         val prefs = _executionPreferences.value
         val settings = defaultExecutionSettings()
-        if (prefs.toolChoiceMode != com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode.AUTO) {
-            settings.toolChoice = com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoice(prefs.toolChoiceMode)
+        if (prefs.toolChoiceMode != com.cortexswarm.cortexkernel.connectors.ToolChoiceMode.AUTO) {
+            settings.toolChoice = com.cortexswarm.cortexkernel.connectors.ToolChoice(prefs.toolChoiceMode)
         }
         if (prefs.isJsonModeEnabled) {
             settings.constrainedDecoding = jsonDecoding()

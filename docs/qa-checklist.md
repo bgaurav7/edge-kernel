@@ -25,7 +25,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 | Scenario | Android | iOS |
 |---|---|---|
-| `CortexKernel.builder().addConnector(…).build()` succeeds | ✅ | ✅ |
+| `CortexKernel.builder().withChatCompletion(…).build()` succeeds | ✅ | ✅ |
 | `kernel.getRequiredService<ChatCompletionConnector>()` resolves correctly | ✅ | ✅ |
 | `kernel.getRequiredService` throws `ServiceNotFoundException` when connector missing | ✅ | ✅ |
 | `KernelFactory.createWithConnector(connector)` builds a valid kernel | ✅ | ✅ |
@@ -54,7 +54,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 | Missing variables are left as `{{key}}` (no crash) | ✅ | ✅ |
 | `template.variables` lists all declared placeholders in order | ✅ | ✅ |
 | `agent.invoke(template, variables)` produces the rendered prompt | ✅ | ✅ |
-| `agent.invokeStreaming(template, variables)` streams correctly | ✅ | ✅ |
+| `agent.invokeStreaming(template.render(variables))` streams correctly | ✅ | ✅ |
 | Template with no variables renders to the raw string unchanged | ✅ | ✅ |
 
 ---
@@ -97,7 +97,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 | Cancelling mid-stream does not crash the app | ✅ | ✅ |
 | Partial text is committed to history after cancellation | ✅ | ✅ |
 | A subsequent `invoke` after a cancelled stream reflects partial history correctly | ✅ | ✅ |
-| `invokeStreaming(template, variables)` streams the rendered prompt | ✅ | ✅ |
+| `invokeStreaming` with rendered template prompt streams correctly | ✅ | ✅ |
 | Non-streaming connector falls back to single-chunk flow | ✅ | ✅ |
 
 ---

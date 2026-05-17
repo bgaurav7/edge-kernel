@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.planning
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
+import com.cortexswarm.cortexkernel.connectors.ToolCall
 
 /**
  * Audit entry for a single function invocation performed during an automatic tool-call loop.

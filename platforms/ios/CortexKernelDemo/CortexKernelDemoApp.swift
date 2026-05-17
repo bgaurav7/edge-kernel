@@ -2,11 +2,25 @@ import SwiftUI
 
 @main
 struct CortexKernelDemoApp: App {
-    private let container = AppContainer()
-
     var body: some Scene {
         WindowGroup {
-            MainTabView(container: container)
+            if let container = AppContainer.make() {
+                MainTabView(container: container)
+            } else {
+                ModelStagingErrorView(message: AppContainer.stagingErrorMessage())
+            }
+        }
+    }
+}
+
+private struct ModelStagingErrorView: View {
+    let message: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Model Not Staged", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(message)
         }
     }
 }

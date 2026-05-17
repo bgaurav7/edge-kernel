@@ -135,7 +135,7 @@ class SettingsViewModel(
         repository.setMaxToolIterations(value)
     }
 
-    fun setToolChoiceMode(mode: com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode) {
+    fun setToolChoiceMode(mode: com.cortexswarm.cortexkernel.connectors.ToolChoiceMode) {
         repository.setToolChoiceMode(mode)
     }
 

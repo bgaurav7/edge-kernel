@@ -1,8 +1,8 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstraintType
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode
+import com.cortexswarm.cortexkernel.connectors.ConstraintType
+import com.cortexswarm.cortexkernel.connectors.ToolChoiceMode
 import com.cortexswarm.cortexkernel.connectors.jsonDecoding
 import com.cortexswarm.cortexkernel.connectors.schemaDecoding
 import org.junit.Assert.assertEquals

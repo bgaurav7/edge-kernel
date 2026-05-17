@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.demo.presentation.info
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.demo.domain.FunctionInvocationResult
 import com.cortexswarm.cortexkernel.demo.domain.PluginSummary

@@ -1,10 +1,6 @@
 package com.cortexswarm.cortexkernel.history
 
 import com.cortexswarm.cortexkernel.connectors.*
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
-import java.util.UUID
 
 class ChatHistory {
     private val _messages = mutableListOf<ChatMessage>()
@@ -51,6 +47,16 @@ class ChatHistory {
 
     private fun encodeToolCalls(calls: List<ToolCall>): String =
         calls.joinToString(",", "[", "]") { call ->
-            """{"id":"${call.id}","name":"${call.name}","arguments":{}}"""
+            val args = call.arguments.entries.joinToString(",") { (k, v) ->
+                """"${escapeJson(k)}":"${escapeJson(v)}""""
+            }
+            """{"id":"${escapeJson(call.id)}","name":"${escapeJson(call.name)}","arguments":{$args}}"""
         }
+
+    private fun escapeJson(value: String): String =
+        value.replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t")
 }

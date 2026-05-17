@@ -71,11 +71,11 @@ dependencies {
 
 ## Step 3 — Wire a connector
 
-The SDK defines `com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector` (Kotlin)
-with `Flow`-based streaming. On-device inference comes from **CortexKernelAiLiteRtLm**
-(`LiteRtLmChatCompletion`), which implements the **Core** connector interface.
+`ChatCompletionConnector` is defined in **CortexKernelCore** and re-exported under
+`com.cortexswarm.cortexkernel.connectors`. On-device inference comes from **CortexKernelAiLiteRtLm**
+via `LiteRtLmConnectorFactory`, which returns a Core connector implementation.
 
-Add the optional AAR and an adapter in your app:
+Add the optional AAR to your app:
 
 ```kotlin
 // app/build.gradle.kts
@@ -97,23 +97,24 @@ val modelPath = "/path/to/your/model.litertlm"
 val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 ```
 
-See `platforms/android/app/.../LiteRtLmChatCompletionConnector.kt` in this repo for a full
-adapter (Core `StreamingListener` → SDK `Flow<StreamChunk>`). Stage a `.litertlm` model with
-`make dev a` (copies into `filesDir/litertlm/`).
+See `platforms/android/app/.../di/AppContainer.kt` for a full wiring example. Stage a `.litertlm`
+model with `make dev a` (copies into `filesDir/litertlm/`).
 
-For unit tests inside `:CortexKernel`, use in-memory fakes that implement the **SDK** connector
-directly — no LiteRT-LM required.
+For unit tests inside `:CortexKernel`, use in-memory fakes that implement **Core**
+`ChatCompletionConnector` — no LiteRT-LM required. Use `runCompletionStreamingFlow` for `Flow`
+streaming in tests.
 
 ---
 
 ## Step 4 — Build the kernel
 
 ```kotlin
-val connector = LiteRtLmChatCompletionConnector(applicationContext)
+val modelPath = "/path/to/your/model.litertlm"
+val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 
 val kernel = CortexKernel.builder()
-    .withChatCompletion(connector)
-    .withEmbeddings(LiteRtLmEmbeddingConnector(applicationContext))
+    .withChatCompletion(chatConnector)
+    .withEmbeddings(LiteRtLmConnectorFactory.embedding(modelPath))
     .build()
 ```
 
@@ -164,7 +165,7 @@ val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
     .build()
 
 val kernelWithPlugins = CortexKernel.builder()
-    .addConnector(connector)
+    .withChatCompletion(chatConnector)
     .withPlugin(weatherPlugin)
     .build()
 

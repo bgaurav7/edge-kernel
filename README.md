@@ -22,7 +22,7 @@ into the public SDK.
 | **Automatic Tool Calling** | Full model ↔ tool dispatch loop with configurable iteration cap |
 | **Streaming Responses** | Token-by-token updates via `Flow` or `AsyncThrowingStream` |
 | **Capability Aware** | Adaptive behavior based on reported model features |
-| **Platform Parity** | Kotlin and Swift APIs mirror each other perfectly |
+| **Platform Parity** | Kotlin and Swift APIs with high feature parity |
 
 ---
 
@@ -54,8 +54,8 @@ dependencies {
 }
 ```
 
-For on-device LiteRT-LM inference, add the optional AAR and a connector adapter in your app
-(see [`docs/quickstart-android.md`](docs/quickstart-android.md) and the demo under `platforms/android/app`).
+For on-device LiteRT-LM inference, add the optional AAR and register connectors from
+`LiteRtLmConnectorFactory` (see [`docs/quickstart-android.md`](docs/quickstart-android.md) and the demo under `platforms/android/app`).
 
 > Requires **Android API 28+** and a **64-bit device**.
 
@@ -79,10 +79,10 @@ Link native layers via `CortexKernelCoreKit` / `CortexKernelAiLiteRtLmKit` from
 ### Android (Kotlin)
 
 ```kotlin
-// 1. Build the kernel
+// 1. Build the kernel (connector from LiteRtLmConnectorFactory or your own Core implementation)
 val kernel = CortexKernel.builder()
     .withChatCompletion(connector)
-    .withEmbeddings(embeddingConnector) // Optional
+    .withEmbeddings(embeddingConnector) // optional
     .withPlugin(weatherPlugin)
     .build()
 
@@ -101,17 +101,17 @@ println(response.text)
 
 ```swift
 // 1. Build the kernel
-let kernel = Kernel { builder in
-    builder.withChatCompletion(connector)
-    builder.withEmbeddings(embeddingConnector)
-    builder.withPlugin(weatherPlugin)
-}
+let kernel = CortexKernel.builder()
+    .withChatCompletion(connector)
+    .withEmbeddings(embeddingConnector)
+    .withPlugin(weatherPlugin)
+    .build()
 
 // 2. Create the agent
 let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
 
-// 3. Advanced: Request JSON output
-let response = try await agent.invokeJson("Generate a user profile")
+// 3. Advanced: request JSON output (synchronous invoke — run off the main actor)
+let response = try agent.invokeJson("Generate a user profile")
 print(response.text)
 ```
 
@@ -134,8 +134,8 @@ print(response.text)
 # All platforms
 make test
 
-# Android only
-./gradlew :platforms:android:CortexKernel:testDebugUnitTest
+# Android only (from platforms/android/)
+cd platforms/android && ./gradlew :CortexKernel:testDebugUnitTest
 
 # iOS only
 scripts/test-ios.sh

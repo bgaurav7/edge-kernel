@@ -318,5 +318,5 @@ agent.invoke("What is the weather?", options)
 
 ```swift
 let options = AgentInvokeOptions().withSpecificTool("weather")
-try await agent.invoke("What is the weather?", options: options)
+try agent.invoke("What is the weather?", options: options)
 ```

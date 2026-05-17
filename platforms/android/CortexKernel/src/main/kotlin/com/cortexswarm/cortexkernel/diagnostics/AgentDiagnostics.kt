@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel.diagnostics
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
+import com.cortexswarm.cortexkernel.connectors.ModelInfo
+import com.cortexswarm.cortexkernel.connectors.TokenUsage
 import com.cortexswarm.cortexkernel.planning.ToolCallRecord
 
 /**

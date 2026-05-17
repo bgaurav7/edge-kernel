@@ -1,8 +1,5 @@
 package com.cortexswarm.cortexkernel.connectors
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCallChunk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -31,8 +28,13 @@ fun specificToolChoice(name: String): ToolChoice {
     return tc
 }
 
+/**
+ * Canonical default [ExecutionSettings] for agent invocations and connector calls.
+ *
+ * Temperature 0.0 (deterministic), maxTokens 0 (backend default), no tools until injected.
+ */
 fun defaultExecutionSettings(): ExecutionSettings =
-    ExecutionSettings(0.7f, 1000, 1.0f, emptyList(), 1, emptyList())
+    ExecutionSettings(0.0f, 0, 1.0f, emptyList(), 1, emptyList())
 
 // Compatibility helpers for tests
 val InferenceResult.thinkingContent: String?

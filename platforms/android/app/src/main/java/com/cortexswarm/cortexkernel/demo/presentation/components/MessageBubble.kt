@@ -22,7 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.cortexkernel.connectors.ChatRole
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatMessageUi
 
 @Composable
