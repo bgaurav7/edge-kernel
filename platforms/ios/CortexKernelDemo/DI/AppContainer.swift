@@ -2,7 +2,6 @@ import CortexKernel
 
 @MainActor
 final class AppContainer {
-    private let connector = StubConnector()
     private let kernel: CortexKernel
     let chatRepository: ChatRepository
 
@@ -11,12 +10,13 @@ final class AppContainer {
     let infoViewModel: InfoViewModel
 
     init() {
+        let chatConnector = LiteRtLmChatCompletionConnector()
         kernel = CortexKernel.builder()
-            .withChatCompletion(connector)
-            .withEmbeddings(StubEmbeddingConnector())
+            .withChatCompletion(chatConnector)
+            .withEmbeddings(LiteRtLmEmbeddingConnector())
             .withPlugin(EchoPlugin.plugin)
             .build()
-        let repository = DefaultChatRepository(kernel: kernel, connector: connector)
+        let repository = DefaultChatRepository(kernel: kernel, chatConnector: chatConnector)
         chatRepository = repository
         chatViewModel = ChatViewModel(repository: repository)
         settingsViewModel = SettingsViewModel(repository: repository)

@@ -69,43 +69,34 @@ targets: [
 
 ---
 
-## Step 3 — Create a connector
+## Step 3 — Wire a connector
 
-`ChatCompletionConnector` is implemented in `cortexkernel-core`. Use `StubConnector` for
-testing and the real `LiteRtLmConnector` for production:
+The SDK defines `ChatCompletionConnector` in the `CortexKernel` module. On-device inference
+uses **CortexKernelAiLiteRtLm** (`LiteRtLmChatCompletion`), which implements the **Core**
+connector API (`history` + `StreamingListener`).
+
+Add optional SPM products to your app target (demo also links `CortexKernel`):
 
 ```swift
-import CortexKernel
-// CortexKernelCore types (ChatMessage, ExecutionSettings, InferenceResult, ModelInfo, etc.)
-// are re-exported by CortexKernel via public typealiases in ChatCompletionConnector.swift.
-
-// @unchecked Sendable required under Swift 6 because CortexKernelCore is compiled in
-// Swift 4 compatibility mode and its types lack Sendable annotations.
-final class StubConnector: ChatCompletionConnector, @unchecked Sendable {
-    func runCompletion(
-        messages: [ChatMessage],
-        settings: ExecutionSettings
-    ) throws -> InferenceResult {
-        let last = messages.last(where: { $0.role == .user })?.textContent ?? ""
-        return makeInferenceResult(text: "Echo: \(last)")  // SDK factory from CoreExtensions.swift
-    }
-
-    func fetchModelInfo() -> ModelInfo {
-        ModelInfo(modelId: "stub-v1", attributes: [:])
-    }
-}
+.product(name: "CortexKernelCoreKit", package: "CortexKernelCore"),
+.product(name: "CortexKernelAiLiteRtLmKit", package: "CortexKernelAiLiteRtLm"),
 ```
+
+See `CortexKernelDemo/Data/Connector/LiteRtLmChatCompletionConnector.swift` for the adapter
+pattern. Stage a model with `make dev i` (copies into `Documents/litertlm/`).
+
+SDK unit tests use in-target fakes — no LiteRT-LM binary required.
 
 ---
 
 ## Step 4 — Build the kernel
 
 ```swift
-let connector: any ChatCompletionConnector = StubConnector()
+let connector = LiteRtLmChatCompletionConnector()
 
 let kernel = CortexKernel.builder()
     .withChatCompletion(connector)
-    .withEmbeddings(embeddingConnector) // Optional
+    .withEmbeddings(LiteRtLmEmbeddingConnector())
     .build()
 ```
 

@@ -69,40 +69,47 @@ dependencies {
 
 ---
 
-## Step 3 — Create a connector
+## Step 3 — Wire a connector
 
-The `ChatCompletionConnector` is implemented in `cortexkernel-core`. In the demo app a
-`StubConnector` is used for testing:
+The SDK defines `com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector` (Kotlin)
+with `Flow`-based streaming. On-device inference comes from **CortexKernelAiLiteRtLm**
+(`LiteRtLmChatCompletion`), which implements the **Core** connector interface.
+
+Add the optional AAR and an adapter in your app:
 
 ```kotlin
-// All types (ChatMessage, ExecutionSettings, InferenceResult, ModelInfo) are from
-// CortexKernelCore, re-exported by CortexKernel via CoreTypeAliases.kt.
-class StubConnector : ChatCompletionConnector {
-    override fun runCompletion(
-        messages: List<ChatMessage>,
-        settings: ExecutionSettings,
-    ): InferenceResult = InferenceResult(  // SDK factory from CoreExtensions.kt
-        text = "Echo: ${messages.lastOrNull { it.role == ChatRole.User }?.textContent ?: ""}",
-    )
-
-    override fun fetchModelInfo(): ModelInfo =
-        ModelInfo("stub-v1", attributes = emptyMap())
+// app/build.gradle.kts
+dependencies {
+    implementation(project(":CortexKernel"))
+    implementation(libs.cortexkernel.core)
+    implementation(libs.cortexkernel.ai.litertlm)
 }
 ```
 
-In a real app, replace `StubConnector` with the `LiteRtLmConnector` from
-`cortexkernel-core` — it wraps the C++ inference engine.
+Load natives in `Application.onCreate()`:
+
+```kotlin
+System.loadLibrary("CortexKernelCore")
+System.loadLibrary("CortexKernelAiLiteRtLm")
+```
+
+See `platforms/android/app/.../LiteRtLmChatCompletionConnector.kt` in this repo for a full
+adapter (Core `StreamingListener` → SDK `Flow<StreamChunk>`). Stage a `.litertlm` model with
+`make dev a` (copies into `filesDir/litertlm/`).
+
+For unit tests inside `:CortexKernel`, use in-memory fakes that implement the **SDK** connector
+directly — no LiteRT-LM required.
 
 ---
 
 ## Step 4 — Build the kernel
 
 ```kotlin
-val connector: ChatCompletionConnector = StubConnector()
+val connector = LiteRtLmChatCompletionConnector(applicationContext)
 
 val kernel = CortexKernel.builder()
     .withChatCompletion(connector)
-    .withEmbeddings(embeddingConnector) // Optional
+    .withEmbeddings(LiteRtLmEmbeddingConnector(applicationContext))
     .build()
 ```
 

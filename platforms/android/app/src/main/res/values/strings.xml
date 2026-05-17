@@ -21,7 +21,7 @@
     <!-- Info -->
     <string name="label_model_info">Connector</string>
     <string name="label_sdk_info">SDK</string>
-    <string name="info_connector_stub">Connector: StubConnector (demo)</string>
+    <string name="info_connector_stub">Connector: LiteRT-LM (on-device)</string>
     <string name="info_model_id">Model ID: %s</string>
     <string name="info_turns">Turns: %d</string>
     <string name="info_sdk_phase">Phase 2 — ChatCompletionAgent</string>

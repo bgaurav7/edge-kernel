@@ -10,7 +10,7 @@ import com.cortexswarm.cortexkernel.demo.presentation.theme.CortexKernelTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val container by lazy { AppContainer() }
+    private val container by lazy { AppContainer(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

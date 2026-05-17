@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		A0B3AE01000000000038AA02 /* CortexKernel in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE02000000000038AA02 /* CortexKernel */; };
+		A0B3AE04000000000038AA02 /* CortexKernelCoreKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE05000000000038AA02 /* CortexKernelCoreKit */; };
+		A0B3AE06000000000038AA02 /* CortexKernelAiLiteRtLmKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE07000000000038AA02 /* CortexKernelAiLiteRtLmKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +30,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A0B3AE01000000000038AA02 /* CortexKernel in Frameworks */,
+				A0B3AE04000000000038AA02 /* CortexKernelCoreKit in Frameworks */,
+				A0B3AE06000000000038AA02 /* CortexKernelAiLiteRtLmKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +75,8 @@
 			name = CortexKernelDemo;
 			packageProductDependencies = (
 				A0B3AE02000000000038AA02 /* CortexKernel */,
+				A0B3AE05000000000038AA02 /* CortexKernelCoreKit */,
+				A0B3AE07000000000038AA02 /* CortexKernelAiLiteRtLmKit */,
 			);
 			productName = CortexKernelDemo;
 			productReference = 9FF904892FB3AE3000A38AA2 /* CortexKernelDemo.app */;
@@ -102,6 +108,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernel" */,
+				A0B3AE08000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernelCore" */,
+				A0B3AE09000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernelAiLiteRtLm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9FF9048A2FB3AE3000A38AA2 /* Products */;
@@ -345,6 +353,14 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = CortexKernel;
 		};
+		A0B3AE08000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernelCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../../cortexkernel-core/platforms/ios/CortexKernelCore;
+		};
+		A0B3AE09000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernelAiLiteRtLm" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../../cortexkernel-core/platforms/ios/CortexKernelAiLiteRtLm;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -352,6 +368,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernel" */;
 			productName = CortexKernel;
+		};
+		A0B3AE05000000000038AA02 /* CortexKernelCoreKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE08000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernelCore" */;
+			productName = CortexKernelCoreKit;
+		};
+		A0B3AE07000000000038AA02 /* CortexKernelAiLiteRtLmKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE09000000000038AA02 /* XCLocalSwiftPackageReference "CortexKernelAiLiteRtLm" */;
+			productName = CortexKernelAiLiteRtLmKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

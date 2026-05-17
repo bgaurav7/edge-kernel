@@ -12,16 +12,12 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelCore"),
-        .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelMemory"),
-        .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelAiLiteRtLm"),
     ],
     targets: [
         .target(
             name: "CortexKernel",
             dependencies: [
                 .product(name: "CortexKernelCoreKit", package: "CortexKernelCore"),
-                .product(name: "CortexKernelMemoryKit", package: "CortexKernelMemory"),
-                .product(name: "CortexKernelAiLiteRtLmKit", package: "CortexKernelAiLiteRtLm"),
             ],
             path: "Sources/CortexKernel",
             swiftSettings: [

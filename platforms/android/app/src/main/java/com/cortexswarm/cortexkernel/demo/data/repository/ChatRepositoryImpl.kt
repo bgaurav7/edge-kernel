@@ -3,7 +3,8 @@ package com.cortexswarm.cortexkernel.demo.data.repository
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.*
-import com.cortexswarm.cortexkernel.demo.data.connector.StubConnector
+import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.demo.data.connector.ModelNotStagedException
 import com.cortexswarm.cortexkernel.demo.domain.ChatMessage
 import com.cortexswarm.cortexkernel.demo.domain.ExecutionPreferences
 import com.cortexswarm.cortexkernel.demo.domain.FunctionInvocationResult
@@ -324,21 +325,22 @@ class ChatRepositoryImpl(
         clear()
     }
 
-    override fun getModelInfo(): ModelInfo = ModelInfo(
-        modelId = lastModelId ?: StubConnector.MODEL_ID,
-        attributes = mapOf(
-            "connector_name" to StubConnector.CONNECTOR_NAME,
-            "model_name" to StubConnector.MODEL_NAME,
-            "model_family" to StubConnector.MODEL_FAMILY,
-            "backend" to StubConnector.BACKEND,
-            "context_window" to StubConnector.CONTEXT_WINDOW.toString(),
-            "supported_modalities" to "text",
-            "supports_vision" to "true",
-            "supports_audio" to "true",
-            "supports_tool_calling" to "true",
-            "supports_structured_output" to "true"
+    override fun getModelInfo(): ModelInfo = try {
+        kernel.getRequiredService<ChatCompletionConnector>().fetchModelInfo()
+    } catch (e: ModelNotStagedException) {
+        ModelInfo(
+            modelId = "model-not-staged",
+            attributes = mapOf(
+                "error" to (e.message ?: "Model not staged"),
+                "hint" to "Run `make dev a` from the cortexkernel repo to install the LiteRT-LM model.",
+            ),
         )
-    )
+    } catch (_: Exception) {
+        ModelInfo(
+            modelId = lastModelId ?: "unknown",
+            attributes = emptyMap(),
+        )
+    }
 
     override fun getLatestDiagnostics(): AgentDiagnostics? = _latestDiagnostics.value
 

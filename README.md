@@ -2,7 +2,10 @@
 
 > Thin Semantic Kernel–style orchestration SDK for on-device AI — Kotlin (Android) and Swift (iOS).
 
-`CortexKernel` provides a developer-friendly API for building conversational AI features on top of [`cortexkernel-core`](../cortexkernel-core/README.md) — the C++ inference engine, LiteRT-LM connector, and Gluecodium-generated mobile bindings.
+`CortexKernel` is a lightweight orchestration SDK on top of [`cortexkernel-core`](../cortexkernel-core/README.md).
+The SDK depends only on **CortexKernelCore** (canonical types and contracts). Optional runtime modules
+such as **CortexKernelAiLiteRtLm** are composed by your app or the included demo apps — not bundled
+into the public SDK.
 
 ---
 
@@ -47,9 +50,12 @@ module to your project (or publish to Maven Local from `cortexkernel-core` first
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(project(":CortexKernel"))
+    implementation(project(":CortexKernel"))  // api-transitive: CortexKernelCore only
 }
 ```
+
+For on-device LiteRT-LM inference, add the optional AAR and a connector adapter in your app
+(see [`docs/quickstart-android.md`](docs/quickstart-android.md) and the demo under `platforms/android/app`).
 
 > Requires **Android API 28+** and a **64-bit device**.
 
@@ -153,12 +159,14 @@ scripts/test-ios.sh
 │                                                           │
 │  KernelPromptTemplate                                     │
 └────────────────────────┬─────────────────────────────────┘
-                         │ api(cortexkernel-core)
+                         │ api(CortexKernelCore)
 ┌────────────────────────▼─────────────────────────────────┐
 │                  cortexkernel-core                        │
-│                                                           │
 │  LimeIDL → Gluecodium → Kotlin/Swift bindings            │
-│  C++ engine: LiteRT-LM inference, memory, tokenizer      │
+└────────────────────────┬─────────────────────────────────┘
+                         │ optional (app / demo)
+┌────────────────────────▼─────────────────────────────────┐
+│  CortexKernelAiLiteRtLm · CortexKernelMemory (future)     │
 └──────────────────────────────────────────────────────────┘
 ```
 

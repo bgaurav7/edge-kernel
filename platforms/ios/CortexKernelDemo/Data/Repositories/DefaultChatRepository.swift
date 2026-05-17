@@ -20,15 +20,15 @@ final class DefaultChatRepository: ChatRepository {
     private(set) var latestDiagnostics: AgentDiagnostics?
 
     private let kernel: CortexKernel
-    private let connector: StubConnector
+    private let chatConnector: LiteRtLmChatCompletionConnector
     private var agent: ChatCompletionAgent
-    private var lastModelId: String? = StubConnector.modelId
+    private var lastModelId: String?
     private var disabledPlugins = Set<String>()
     private var streamingTask: Task<Void, Never>?
 
-    init(kernel: CortexKernel, connector: StubConnector) {
+    init(kernel: CortexKernel, chatConnector: LiteRtLmChatCompletionConnector) {
         self.kernel = kernel
-        self.connector = connector
+        self.chatConnector = chatConnector
         self.agent = ChatCompletionAgent(kernel: kernel, instructions: Self.defaultInstructions)
     }
 func sendMessage(_ text: String) async {
@@ -289,21 +289,17 @@ func generateEmbedding(text: String) async throws -> [Float] {
     }
 
     func getModelInfo() -> CortexKernelCore.ModelInfo {
-        CortexKernelCore.ModelInfo(
-            modelId: lastModelId ?? StubConnector.modelId,
-            attributes: [
-                "connector_name": StubConnector.connectorName,
-                "model_name": StubConnector.modelName,
-                "model_family": StubConnector.modelFamily,
-                "backend": StubConnector.backend,
-                "context_window": String(StubConnector.contextWindow),
-                "supported_modalities": "text",
-                "supports_vision": "true",
-                "supports_audio": "true",
-                "supports_tool_calling": "true",
-                "supports_structured_output": "true",
-            ]
-        )
+        if !ModelPathResolver.exists() {
+            return CortexKernelCore.ModelInfo(
+                modelId: "model-not-staged",
+                attributes: [
+                    "error": ModelNotStagedError(relativePath: ModelPathResolver.defaultModelRelative)
+                        .localizedDescription,
+                    "hint": "Run `make dev i` from the cortexkernel repo to install the LiteRT-LM model.",
+                ]
+            )
+        }
+        return chatConnector.fetchModelInfo()
     }
 
     func getLatestDiagnostics() -> AgentDiagnostics? { latestDiagnostics }

@@ -41,6 +41,8 @@ android {
 
 dependencies {
     implementation(project(":CortexKernel"))
+    implementation(libs.cortexkernel.core)
+    implementation(libs.cortexkernel.ai.litertlm)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

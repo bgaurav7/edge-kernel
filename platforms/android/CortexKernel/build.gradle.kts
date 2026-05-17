@@ -39,10 +39,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
 
-    // cortexkernel-core AARs — resolved from mavenLocal() after publishToMavenLocal
+    // cortexkernel-core AAR — resolved from mavenLocal() after publishToMavenLocal
     api(libs.cortexkernel.core)
-    api(libs.cortexkernel.memory)
-    api(libs.cortexkernel.ai.litertlm)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

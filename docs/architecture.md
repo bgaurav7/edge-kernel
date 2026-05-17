@@ -31,7 +31,7 @@ through Gluecodium-generated Kotlin and Swift bindings.
 │  LimeIDL → Gluecodium → Kotlin/Swift bindings            │
 │  C++ engine: LiteRT-LM inference, memory, tokeniser      │
 │                                                           │
-│  Android: AAR (CortexKernelCore, Memory, AiLiteRtLm)    │
+│  Android: SDK → Core AAR; demo adds AiLiteRtLm AAR      │
 │  iOS:     XCFrameworks (same modules)                    │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -222,25 +222,30 @@ repositories {
 }
 ```
 
-The `:CortexKernel` module re-exports all three artifacts to consumers via `api`:
+The `:CortexKernel` module re-exports **only** `CortexKernelCore` via `api`. Runtime
+implementations are optional dependencies of the consuming app:
 
-- `CortexKernelCore`
-- `CortexKernelMemory`
-- `CortexKernelAiLiteRtLm`
+| Module | Role |
+|--------|------|
+| `CortexKernelCore` | Required — canonical AI types and Core connector interfaces |
+| `CortexKernelAiLiteRtLm` | Optional — on-device LiteRT-LM (`LiteRtLmChatCompletion`, `LiteRtLmEmbedding`) |
+| `CortexKernelMemory` | Optional — reserved for future `MemoryStore` implementations |
+
+Demo apps (`platforms/android/app`, `CortexKernelDemo`) depend on Core + LiteRT-LM and ship
+thin **adapters** that bridge Core connectors to the SDK `ChatCompletionConnector` /
+`EmbeddingConnector` protocols.
 
 ### iOS — SPM binary package
 
-`Package.swift` declares three local SPM packages under `cortexkernel-core/platforms/ios/`,
-each wrapping one xcframework:
+`CortexKernel/Package.swift` links only `CortexKernelCoreKit`. Demo and production apps add
+optional packages as needed:
 
 ```swift
 .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelCore")
-.package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelMemory")
 .package(path: "../../../../cortexkernel-core/platforms/ios/CortexKernelAiLiteRtLm")
 ```
 
-The `CortexKernel` target links `CortexKernelCoreKit`, `CortexKernelMemoryKit`, and
-`CortexKernelAiLiteRtLmKit`. Build xcframeworks first:
+Build xcframeworks first:
 
 ```bash
 cd cortexkernel-core && make ios
