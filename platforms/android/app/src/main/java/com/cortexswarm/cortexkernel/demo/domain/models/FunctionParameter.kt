@@ -4,4 +4,5 @@ data class FunctionParameter(
     val name: String,
     val description: String,
     val isRequired: Boolean,
+    val enumValues: List<String> = emptyList(),
 )
