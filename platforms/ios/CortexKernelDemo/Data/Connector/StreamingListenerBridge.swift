@@ -1,4 +1,4 @@
-@preconcurrency import CortexKernelAiLiteRtLm
+@preconcurrency import CortexKernelAiLiteRtLmKit
 @preconcurrency import CortexKernelCore
 import Foundation
 

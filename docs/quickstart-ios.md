@@ -82,8 +82,19 @@ Add optional SPM products to your app target (demo also links `CortexKernel`):
 .product(name: "CortexKernelAiLiteRtLmKit", package: "CortexKernelAiLiteRtLm"),
 ```
 
-See `CortexKernelDemo/Data/Connector/LiteRtLmChatCompletionConnector.swift` for the adapter
-pattern. Stage a model with `make dev i` (copies into `Documents/litertlm/`).
+Create connectors via `LiteRtLmConnectorFactory` (re-exported Gluecodium types from
+`import CortexKernelAiLiteRtLmKit`). No manual native load step is required on iOS.
+
+```swift
+import CortexKernelAiLiteRtLmKit
+
+let modelPath = "/path/to/your/model.litertlm"
+let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
+```
+
+Stage a model with `make dev i` (copies into `Documents/litertlm/`). See
+`CortexKernelDemo/Data/Connector/StreamingListenerBridge.swift` for Core
+`StreamingListener` → async bridging.
 
 SDK unit tests use in-target fakes — no LiteRT-LM binary required.
 
@@ -92,11 +103,14 @@ SDK unit tests use in-target fakes — no LiteRT-LM binary required.
 ## Step 4 — Build the kernel
 
 ```swift
-let connector = LiteRtLmChatCompletionConnector()
+import CortexKernelAiLiteRtLmKit
+
+let modelPath = "/path/to/your/model.litertlm"
+let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
 
 let kernel = CortexKernel.builder()
-    .withChatCompletion(connector)
-    .withEmbeddings(LiteRtLmEmbeddingConnector())
+    .withChatCompletion(chatConnector)
+    .withEmbeddings(LiteRtLmConnectorFactory.embedding(modelPath: modelPath))
     .build()
 ```
 

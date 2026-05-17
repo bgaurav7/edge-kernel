@@ -1,4 +1,6 @@
 import CortexKernel
+import CortexKernelAiLiteRtLmKit
+import Foundation
 
 @MainActor
 final class AppContainer {
@@ -10,8 +12,9 @@ final class AppContainer {
     let infoViewModel: InfoViewModel
 
     init() {
-        let chatConnector = try! LiteRtLmConnectorFactory.chatCompletion()
-        let embeddingConnector = try! LiteRtLmConnectorFactory.embedding()
+        let modelPath = Self.stagedModelPath()
+        let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
+        let embeddingConnector = LiteRtLmConnectorFactory.embedding(modelPath: modelPath)
         kernel = CortexKernel.builder()
             .withChatCompletion(chatConnector)
             .withEmbeddings(embeddingConnector)
@@ -22,5 +25,13 @@ final class AppContainer {
         chatViewModel = ChatViewModel(repository: repository)
         settingsViewModel = SettingsViewModel(repository: repository)
         infoViewModel = InfoViewModel(repository: repository)
+    }
+
+    private static func stagedModelPath() -> String {
+        let relative = ModelPathResolver.defaultModelRelative
+        guard ModelPathResolver.exists(relative) else {
+            fatalError(ModelNotStagedError(relativePath: relative).localizedDescription)
+        }
+        return ModelPathResolver.resolve(relative)
     }
 }

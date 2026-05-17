@@ -1,7 +1,9 @@
 package com.cortexswarm.cortexkernel.demo.di
 
 import android.content.Context
-import com.cortexswarm.cortexkernel.demo.data.connector.LiteRtLmConnectorFactory
+import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmConnectorFactory
+import com.cortexswarm.cortexkernel.demo.data.connector.ModelNotStagedException
+import com.cortexswarm.cortexkernel.demo.data.connector.ModelPathResolver
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepository
 import com.cortexswarm.cortexkernel.demo.data.repository.ChatRepositoryImpl
 import com.cortexswarm.cortexkernel.demo.domain.plugins.EchoPlugin
@@ -13,11 +15,12 @@ import com.cortexswarm.cortexkernel.kernel.CortexKernel
 class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
-    private val chatConnector = LiteRtLmConnectorFactory.chatCompletion(appContext)
+    private val modelPath = stagedModelPath(appContext)
+    private val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 
     private val kernel = CortexKernel.builder()
         .withChatCompletion(chatConnector)
-        .withEmbeddings(LiteRtLmConnectorFactory.embedding(appContext))
+        .withEmbeddings(LiteRtLmConnectorFactory.embedding(modelPath))
         .withPlugin(EchoPlugin.plugin)
         .build()
 
@@ -33,5 +36,15 @@ class AppContainer(context: Context) {
 
     val infoViewModel: InfoViewModel by lazy {
         InfoViewModel(repository = chatRepository)
+    }
+
+    private companion object {
+        fun stagedModelPath(context: Context): String {
+            val relative = ModelPathResolver.DEFAULT_MODEL_RELATIVE
+            if (!ModelPathResolver.exists(context, relative)) {
+                throw ModelNotStagedException(relative)
+            }
+            return ModelPathResolver.resolve(context, relative)
+        }
     }
 }

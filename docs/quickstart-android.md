@@ -86,11 +86,15 @@ dependencies {
 }
 ```
 
-Load natives in `Application.onCreate()`:
+Native libraries load automatically when you create connectors via
+`com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmConnectorFactory` — no `Application` subclass
+or `System.loadLibrary` calls are required.
 
 ```kotlin
-System.loadLibrary("CortexKernelCore")
-System.loadLibrary("CortexKernelAiLiteRtLm")
+import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmConnectorFactory
+
+val modelPath = "/path/to/your/model.litertlm"
+val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 ```
 
 See `platforms/android/app/.../LiteRtLmChatCompletionConnector.kt` in this repo for a full
