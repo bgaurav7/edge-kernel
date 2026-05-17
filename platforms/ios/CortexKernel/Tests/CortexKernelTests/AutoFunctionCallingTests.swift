@@ -1,3 +1,5 @@
+import CortexKernelCore
+
 import Testing
 @testable import CortexKernel
 
@@ -13,12 +15,35 @@ private final class ScriptedConnector: ChatCompletionConnector, @unchecked Senda
         self.turns = turns
     }
 
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+    func runCompletionStreaming(
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: any StreamingListener
+    ) {
         capturedSettings.append(settings)
-        defer { callCount += 1 }
-        return turns[callCount]
+        let result = turns[callCount]
+        callCount += 1
+        
+        if !result.text.isEmpty {
+            listener.onChunk(chunk: StreamChunk(text: result.text, index: 0, metadata: result.metadata))
+        }
+        
+        for (i, call) in result.toolCalls.enumerated() {
+            var chunk = StreamChunk(text: "", index: Int32(i + (result.text.isEmpty ? 0 : 1)), metadata: [:])
+            chunk.toolCallChunk = ToolCallChunk(
+                index: Int32(i),
+                id: call.id,
+                name: call.name,
+                argumentsDelta: call.arguments.isEmpty ? "{}" : "{\(call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ","))}"
+            )
+            listener.onChunk(chunk: chunk)
+        }
+        
+        listener.onComplete(usage: nil)
     }
 
+    func fetchModelId() -> String { "scripted" }
+    func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "scripted", attributes: [:]) }
 }
 
@@ -260,42 +285,41 @@ private final class CountingScriptedConnector: ChatCompletionConnector, @uncheck
 
     init(_ turns: InferenceResult...) { self.turns = turns }
 
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        defer { completionCallCount += 1 }
-        return turns[min(completionCallCount, turns.count - 1)]
-    }
-
-    func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamChunk, Error> {
+    func runCompletionStreaming(
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: any StreamingListener
+    ) {
         let turnIndex = streamingCallCount
         streamingCallCount += 1
         let result = turns[min(turnIndex, turns.count - 1)]
-        return AsyncThrowingStream { continuation in
-            var idx: Int32 = 0
-            if !result.text.isEmpty {
-                continuation.yield(StreamChunk(text: result.text, index: idx, metadata: result.metadata))
-                idx += 1
-            }
-            for (i, call) in result.toolCalls.enumerated() {
-                let argsJson = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
-                let delta = argsJson.isEmpty ? "{}" : "{\(argsJson)}"
-                var chunk = StreamChunk(text: "", index: idx, metadata: [:])
-                chunk.toolCallChunk = ToolCallChunk(
-                    index: Int32(i),
-                    id: call.id,
-                    name: call.name,
-                    argumentsDelta: delta
-                )
-                continuation.yield(chunk)
-                idx += 1
-            }
-            let finish: FinishReason = result.toolCalls.isEmpty ? result.finishReason : .toolCall
-            continuation.yield(
-                StreamChunk(text: "", index: idx, finishReason: finish, metadata: result.metadata)
-            )
-            continuation.finish()
+        
+        var idx: Int32 = 0
+        if !result.text.isEmpty {
+            listener.onChunk(chunk: StreamChunk(text: result.text, index: idx, metadata: result.metadata))
+            idx += 1
         }
+        for (i, call) in result.toolCalls.enumerated() {
+            let argsJson = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
+            let delta = argsJson.isEmpty ? "{}" : "{\(argsJson)}"
+            var chunk = StreamChunk(text: "", index: idx, metadata: [:])
+            chunk.toolCallChunk = ToolCallChunk(
+                index: Int32(i),
+                id: call.id,
+                name: call.name,
+                argumentsDelta: delta
+            )
+            listener.onChunk(chunk: chunk)
+            idx += 1
+        }
+        
+        let finish: FinishReason = result.toolCalls.isEmpty ? result.finishReason : .toolCall
+        listener.onChunk(chunk: StreamChunk(text: "", index: idx, finishReason: finish, metadata: result.metadata))
+        listener.onComplete(usage: nil)
     }
 
+    func fetchModelId() -> String { "counting" }
+    func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "counting", attributes: [:]) }
 }
 
@@ -371,9 +395,11 @@ struct StreamingAfcCancellationTests {
     @Test("cancelled task exits promptly")
     func cancellationExitsPromptly() async throws {
         final class SlowConnector: ChatCompletionConnector, @unchecked Sendable {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                makeInferenceResult(text: "slow reply")
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+                listener.onComplete(usage: nil)
             }
+            func fetchModelId() -> String { "slow" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "slow", attributes: [:]) }
         }
         let connector = SlowConnector()
@@ -396,10 +422,12 @@ struct StreamingAfcCancellationTests {
     @Test("Task.cancel() causes AFC executeStreaming to throw CancellationError")
     func explicitCancellationThrows() async {
         final class BlockingConnector: ChatCompletionConnector, @unchecked Sendable {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                try Task.checkCancellation()
-                return makeInferenceResult(text: "done")
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+                listener.onChunk(chunk: StreamChunk(text: "done", index: 0, metadata: [:]))
+                listener.onComplete(usage: nil)
             }
+            func fetchModelId() -> String { "blocking" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "blocking", attributes: [:]) }
         }
         let kernel = buildKernel(BlockingConnector(), plugin: weatherPlugin())

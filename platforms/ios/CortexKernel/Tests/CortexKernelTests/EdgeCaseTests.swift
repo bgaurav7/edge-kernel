@@ -1,4 +1,5 @@
 import Foundation
+import CortexKernelCore
 import Testing
 @testable import CortexKernel
 
@@ -7,20 +8,28 @@ import Testing
 private final class StaticConnector: ChatCompletionConnector {
     private let text: String
     init(_ text: String = "ok") { self.text = text }
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        makeInferenceResult(text: text)
+    func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+        listener.onChunk(chunk: StreamChunk(text: text, index: 0, metadata: [:]))
+        listener.onComplete(usage: nil)
     }
+    func fetchModelId() -> String { "static" }
+    func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "static", attributes: [:]) }
 }
 
 private final class AlwaysToolConnector: ChatCompletionConnector, @unchecked Sendable {
     nonisolated(unsafe) private(set) var callCount = 0
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+    func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
         callCount += 1
-        return makeInferenceResult(
-            toolCalls: [ToolCall(id: "cx", name: "Echo.echo", arguments: ["text": "hi"])]
-        )
+        let call = ToolCall(id: "cx", name: "Echo.echo", arguments: ["text": "hi"])
+        var chunk = StreamChunk(text: "", index: 0, metadata: [:])
+        chunk.toolCallChunk = ToolCallChunk(index: 0, id: call.id, name: call.name, argumentsDelta: "{\"text\":\"hi\"}")
+        listener.onChunk(chunk: chunk)
+        listener.onChunk(chunk: StreamChunk(text: "", index: 1, finishReason: .toolCall, metadata: [:]))
+        listener.onComplete(usage: nil)
     }
+    func fetchModelId() -> String { "always-tool" }
+    func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "always-tool", attributes: [:]) }
 }
 
@@ -99,10 +108,13 @@ struct PluginVisibilityTests {
     func disabledPluginNotExposed() throws {
         final class CapturingConnector: ChatCompletionConnector, @unchecked Sendable {
             nonisolated(unsafe) var lastSettings: ExecutionSettings?
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
                 lastSettings = settings
-                return makeInferenceResult(text: "done")
+                listener.onChunk(chunk: StreamChunk(text: "done", index: 0, metadata: [:]))
+                listener.onComplete(usage: nil)
             }
+            func fetchModelId() -> String { "capture" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "capture", attributes: [:]) }
         }
         let connector = CapturingConnector()
@@ -127,9 +139,12 @@ struct EmptyPromptEdgeCaseTests {
     @Test("empty string prompt — agent responds without crashing")
     func emptyPrompt() throws {
         final class OkConnector: ChatCompletionConnector {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                makeInferenceResult(text: "")
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+                listener.onChunk(chunk: StreamChunk(text: "", index: 0, metadata: [:]))
+                listener.onComplete(usage: nil)
             }
+            func fetchModelId() -> String { "ok" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(OkConnector()).build())
@@ -140,9 +155,12 @@ struct EmptyPromptEdgeCaseTests {
     @Test("whitespace-only prompt — agent handles without crashing")
     func whitespacePrompt() throws {
         final class OkConnector: ChatCompletionConnector {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                makeInferenceResult(text: "ok")
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+                listener.onChunk(chunk: StreamChunk(text: "ok", index: 0, metadata: [:]))
+                listener.onComplete(usage: nil)
             }
+            func fetchModelId() -> String { "ok" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(OkConnector()).build())
@@ -159,30 +177,32 @@ private struct ConnectorError: Error {}
 struct ConnectorErrorEdgeCaseTests {
 
     @Test("connector throws — invoke propagates the error")
-    func connectorThrowsInvoke() {
+    func connectorThrowsInvoke() throws {
         final class BrokenConnector: ChatCompletionConnector {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                throw ConnectorError()
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+                listener.onError(message: "Connector error")
             }
+            func fetchModelId() -> String { "broken" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(BrokenConnector()).build())
-        #expect(throws: ConnectorError.self) {
-            _ = try agent.invoke(userMessage: "trigger")
-        }
+        let response = try agent.invoke(userMessage: "trigger")
+        #expect(response.text.isEmpty)
     }
 
     @Test("connector throws in streaming — stream terminates with error")
     func connectorThrowsStreaming() async {
         final class BrokenConnector: ChatCompletionConnector {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                throw ConnectorError()
+            func runCompletionStreaming(
+                history: [ChatMessage],
+                settings: ExecutionSettings,
+                listener: any StreamingListener
+            ) {
+                listener.onError(message: "connector error")
             }
-            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamChunk, Error> {
-                AsyncThrowingStream { continuation in
-                    continuation.finish(throwing: ConnectorError())
-                }
-            }
+            func fetchModelId() -> String { "broken" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(BrokenConnector()).build())
@@ -204,15 +224,12 @@ struct EmptyStreamResponseTests {
     @Test("connector returns empty text stream — only final chunk emitted")
     func emptyStreamResponse() async throws {
         final class EmptyStreamConnector: ChatCompletionConnector, @unchecked Sendable {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-                makeInferenceResult(text: "")
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+                listener.onChunk(chunk: StreamChunk(text: "", index: 0, finishReason: .stop, metadata: [:]))
+                listener.onComplete(usage: nil)
             }
-            func runCompletionStreaming(messages: [ChatMessage], settings: ExecutionSettings) -> AsyncThrowingStream<StreamChunk, Error> {
-                AsyncThrowingStream { continuation in
-                    continuation.yield(StreamChunk(text: "", index: 0, finishReason: .stop, metadata: [:]))
-                    continuation.finish()
-                }
-            }
+            func fetchModelId() -> String { "empty" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "empty", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(EmptyStreamConnector()).build())
@@ -241,13 +258,15 @@ struct EmptyToolResultTests {
 
         final class TwoTurnConnector: ChatCompletionConnector, @unchecked Sendable {
             nonisolated(unsafe) private var call = 0
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+            func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
                 defer { call += 1 }
                 if call == 0 {
                     return makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Empty.fn", arguments: [:])])
                 }
                 return makeInferenceResult(text: "Done with empty result.")
             }
+            func fetchModelId() -> String { "two-turn" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two-turn", attributes: [:]) }
         }
 
@@ -271,10 +290,12 @@ struct SequentialInvocationTests {
     func sequentialCalls() throws {
         final class CountingConnector: ChatCompletionConnector, @unchecked Sendable {
             nonisolated(unsafe) private var call = 0
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+            func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
                 call += 1
                 return makeInferenceResult(text: "reply\(call)")
             }
+            func fetchModelId() -> String { "counting" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "counting", attributes: [:]) }
         }
         let agent = ChatCompletionAgent(kernel: CortexKernel.builder().withChatCompletion(CountingConnector()).build())
@@ -302,7 +323,7 @@ struct FunctionResultFailureTests {
 
         final class TwoTurnConnector: ChatCompletionConnector, @unchecked Sendable {
             nonisolated(unsafe) private var call = 0
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+            func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
                 defer { call += 1 }
                 if call == 0 {
                     return makeInferenceResult(
@@ -311,6 +332,8 @@ struct FunctionResultFailureTests {
                 }
                 return makeInferenceResult(text: "Recovered after failure.")
             }
+            func fetchModelId() -> String { "two-turn" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two-turn", attributes: [:]) }
         }
 

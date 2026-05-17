@@ -1,6 +1,9 @@
 package com.cortexswarm.cortexkernel.agents
 
 import com.cortexswarm.cortexkernel.connectors.*
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings
 import com.cortexswarm.cortexkernel.history.ChatHistory
@@ -133,7 +136,7 @@ class ChatCompletionAgent(
         val streamLog = mutableListOf<ToolCallRecord>()
 
         val source = if (registry.isEmpty) {
-            connector.runCompletionStreaming(history.messages, options.executionSettings)
+            connector.runCompletionStreamingFlow(history.messages, options.executionSettings)
         } else {
             val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
             afc.executeStreaming(history = history, connector = connector, plugins = registry, settings = options.executionSettings, outLog = streamLog)

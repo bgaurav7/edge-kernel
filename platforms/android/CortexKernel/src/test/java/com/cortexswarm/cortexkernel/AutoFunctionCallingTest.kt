@@ -1,6 +1,8 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.connectors.*
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.history.ChatHistory
@@ -34,15 +36,22 @@ class AutoFunctionCallingTest {
             return responses[index++]
         }
 
-        override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings): Flow<StreamChunk> {
+        override fun runCompletionStreaming(
+            messages: List<ChatMessage>,
+            settings: ExecutionSettings,
+            listener: StreamingListener
+        ) {
             lastSettings = settings
             val res = responses[index++]
             val chunk = StreamChunk(res.text, 0, emptyMap())
             chunk.finishReason = res.finishReason
-            return flowOf(chunk)
+            listener.onChunk(chunk)
+            listener.onComplete(null)
         }
 
         override fun fetchModelInfo(): ModelInfo = ModelInfo("test-model", emptyMap())
+        override fun fetchModelId(): String = "test-model"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     private fun kernel(vararg responses: InferenceResult): CortexKernel {
@@ -101,16 +110,20 @@ class AutoFunctionCallingTest {
             override fun runCompletionStreaming(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
-            ): Flow<StreamChunk> = channelFlow {
+                listener: StreamingListener
+            ) {
                 deltas.forEachIndexed { index, text ->
-                    send(StreamChunk(text, index, emptyMap()))
+                    listener.onChunk(StreamChunk(text, index, emptyMap()))
                 }
                 val final = StreamChunk("", deltas.size, emptyMap())
                 final.finishReason = FinishReason.STOP
-                send(final)
+                listener.onChunk(final)
+                listener.onComplete(null)
             }
 
             override fun fetchModelInfo(): ModelInfo = ModelInfo("test", emptyMap())
+            override fun fetchModelId(): String = "test"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val plugins = PluginRegistry().apply {
             add(

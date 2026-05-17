@@ -1,4 +1,5 @@
 import Foundation
+import CortexKernelCore
 import Testing
 @testable import CortexKernel
 
@@ -16,16 +17,35 @@ private final class RecordingConnector: ChatCompletionConnector, @unchecked Send
     }
 
     func runCompletion(
-        messages: [ChatMessage],
+        history: [ChatMessage],
         settings: ExecutionSettings
-    ) throws -> InferenceResult {
-        calls.append(messages)
+    ) -> InferenceResult {
+        calls.append(history)
         lastSettings = settings
         return makeInferenceResult(text: reply)
     }
 
+    func runCompletionStreaming(
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: StreamingListener
+    ) {
+        calls.append(history)
+        lastSettings = settings
+        listener.onChunk(chunk: StreamChunk(text: reply, index: 0, metadata: [:]))
+        listener.onComplete(usage: nil)
+    }
+
     func fetchModelInfo() -> ModelInfo {
         ModelInfo(modelId: replyModelId ?? "stub", attributes: attributes)
+    }
+
+    func fetchModelId() -> String {
+        replyModelId ?? "stub"
+    }
+
+    func fetchAttributes() -> [String: String] {
+        attributes
     }
 }
 

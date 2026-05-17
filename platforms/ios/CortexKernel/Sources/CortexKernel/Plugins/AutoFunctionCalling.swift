@@ -28,7 +28,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         let settingsWithTools = copySettingsWithTools(settings, tools: buildToolDefinitions(plugins: plugins))
 
         for iteration in 0..<maxIterations {
-            let result = try connector.runCompletion(messages: history.messages, settings: settingsWithTools)
+            let result = connector.runCompletion(history: history.messages, settings: settingsWithTools)
             
             if let iterationUsage = result.usage {
                 totalUsage = totalUsage == nil ? iterationUsage : totalUsage! + iterationUsage
@@ -81,6 +81,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             settings,
             tools: buildToolDefinitions(plugins: plugins)
         )
+        let sendableConnector = SendableChatConnector(connector)
         return AsyncThrowingStream { continuation in
             Task {
                 do {
@@ -88,8 +89,8 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                         let toolAssembler = ToolCallChunkAssembler()
                         var lastFinishReason: FinishReason?
 
-                        let stream = connector.runCompletionStreaming(
-                            messages: history.messages,
+                        let stream = sendableConnector.connector.runCompletionStreaming(
+                            history: history.messages,
                             settings: settingsWithTools
                         )
                         for try await chunk in stream {

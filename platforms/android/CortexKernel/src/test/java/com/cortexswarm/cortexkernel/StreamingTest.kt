@@ -1,19 +1,9 @@
 package com.cortexswarm.cortexkernel
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ChatMessage
-import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
-import com.cortexswarm.cortexkernel.connectors.FinishReason
-import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.ModelInfo
-import com.cortexswarm.cortexkernel.connectors.StreamChunk
-import com.cortexswarm.cortexkernel.connectors.StreamingMetadataKeys
-import com.cortexswarm.cortexkernel.connectors.ToolCall
-import com.cortexswarm.cortexkernel.connectors.TokenUsage
-import com.cortexswarm.cortexkernel.connectors.isFinal
-import com.cortexswarm.cortexkernel.connectors.makeInferenceResult
-import com.cortexswarm.cortexkernel.connectors.usageFromStreamingMetadata
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -43,10 +33,17 @@ class StreamingTest {
         override fun runCompletionStreaming(
             messages: List<ChatMessage>,
             settings: ExecutionSettings,
-        ): Flow<StreamChunk> = flow { chunks.forEach { emit(it) } }
+            listener: StreamingListener
+        ) {
+            chunks.forEach { listener.onChunk(it) }
+            listener.onComplete(null)
+        }
 
         override fun fetchModelInfo(): ModelInfo =
             ModelInfo("fake-v1", attributes = emptyMap())
+
+        override fun fetchModelId(): String = "fake-v1"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     private fun buildKernel(connector: ChatCompletionConnector): CortexKernel =
@@ -81,24 +78,38 @@ class StreamingTest {
     // ── Default fallback in connector interface ───────────────────────────
 
     @Test
-    fun `default runCompletionStreaming converts blocking result to flow`() = runTest {
+    fun `runCompletionStreamingFlow converts results to flow`() = runTest {
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
             ) = makeInferenceResult(text = "full text")
 
+            override fun runCompletionStreaming(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+                listener: StreamingListener
+            ) {
+                listener.onChunk(StreamChunk("full text", 0, emptyMap()))
+                val final = StreamChunk("", 1, emptyMap()).apply { finishReason = FinishReason.STOP }
+                listener.onChunk(final)
+                listener.onComplete(null)
+            }
+
             override fun fetchModelInfo(): ModelInfo =
                 ModelInfo("m2", attributes = emptyMap())
+
+            override fun fetchModelId(): String = "m2"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
-        val chunks = connector.runCompletionStreaming(emptyList()).toList()
+        val chunks = connector.runCompletionStreamingFlow(emptyList(), defaultExecutionSettings()).toList()
         assertEquals(2, chunks.size)
         assertEquals("full text", chunks[0].text)
         assertTrue(chunks[1].isFinal)
     }
 
     @Test
-    fun `default runCompletionStreaming emits tool chunks metadata and usage`() = runTest {
+    fun `streaming Flow emits tool chunks metadata and usage`() = runTest {
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(
                 messages: List<ChatMessage>,
@@ -111,16 +122,41 @@ class StreamingTest {
                 metadata = mapOf("model_id" to "m1"),
             )
 
+            override fun runCompletionStreaming(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+                listener: StreamingListener
+            ) {
+                val tc = StreamChunk("", 0, emptyMap())
+                tc.toolCallChunk = ToolCallChunk(0, "{\"city\":\"Mumbai\"}").apply { 
+                    id = "c1"
+                    name = "Weather.getForecast"
+                }
+                listener.onChunk(tc)
+                
+                val final = StreamChunk("", 1, mapOf("model_id" to "m1")).apply { 
+                    finishReason = FinishReason.TOOL_CALL 
+                }
+                listener.onChunk(final)
+                listener.onComplete(TokenUsage(10, 5, 15))
+            }
+
             override fun fetchModelInfo(): ModelInfo =
                 ModelInfo("m1", attributes = emptyMap())
+
+            override fun fetchModelId(): String = "m1"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
-        val chunks = connector.runCompletionStreaming(emptyList()).toList()
+        val chunks = connector.runCompletionStreamingFlow(emptyList(), defaultExecutionSettings()).toList()
         assertTrue(chunks.any { it.toolCallChunk != null })
-        val final = chunks.last()
-        assertEquals(FinishReason.TOOL_CALL, final.finishReason)
-        assertEquals("m1", final.metadata["model_id"])
-        assertEquals("10", final.metadata[StreamingMetadataKeys.USAGE_PROMPT])
-        assertEquals(10, final.metadata.usageFromStreamingMetadata()?.promptTokens)
+        
+        val chunkWithFinish = chunks.find { it.finishReason != null }!!
+        assertEquals(FinishReason.TOOL_CALL, chunkWithFinish.finishReason)
+        assertEquals("m1", chunkWithFinish.metadata["model_id"])
+        
+        val allMetadata = chunks.flatMap { it.metadata.entries }.associate { it.key to it.value }
+        assertEquals("10", allMetadata[StreamingMetadataKeys.USAGE_PROMPT])
+        assertEquals(10, allMetadata.usageFromStreamingMetadata()?.promptTokens)
     }
 
     // ── Ordered chunks + assembly ─────────────────────────────────────────

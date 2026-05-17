@@ -20,13 +20,13 @@ final class DefaultChatRepository: ChatRepository {
     private(set) var latestDiagnostics: AgentDiagnostics?
 
     private let kernel: CortexKernel
-    private let chatConnector: LiteRtLmChatCompletionConnector
+    private let chatConnector: any ChatCompletionConnector
     private var agent: ChatCompletionAgent
     private var lastModelId: String?
     private var disabledPlugins = Set<String>()
     private var streamingTask: Task<Void, Never>?
 
-    init(kernel: CortexKernel, chatConnector: LiteRtLmChatCompletionConnector) {
+    init(kernel: CortexKernel, chatConnector: any ChatCompletionConnector) {
         self.kernel = kernel
         self.chatConnector = chatConnector
         self.agent = ChatCompletionAgent(kernel: kernel, instructions: Self.defaultInstructions)

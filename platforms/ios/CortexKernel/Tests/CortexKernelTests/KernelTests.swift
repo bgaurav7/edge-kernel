@@ -1,13 +1,27 @@
+import CortexKernelCore
+
 import Testing
 @testable import CortexKernel
 
 private final class FakeConnector: ChatCompletionConnector {
     func runCompletion(
-        messages: [ChatMessage],
+        history: [ChatMessage],
         settings: ExecutionSettings
-    ) throws -> InferenceResult {
+    ) -> InferenceResult {
         makeInferenceResult(text: "pong")
     }
+
+    func runCompletionStreaming(
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: any StreamingListener
+    ) {
+        listener.onChunk(chunk: StreamChunk(text: "pong", index: 0, metadata: [:]))
+        listener.onComplete(usage: nil)
+    }
+
+    func fetchModelId() -> String { "fake" }
+    func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fake", attributes: [:]) }
 }
 
@@ -104,7 +118,7 @@ struct KernelBuilderTests {
         history.addUserMessage("Hello")
 
         let chat = try kernel.getRequiredService((any ChatCompletionConnector).self)
-        let result = try chat.runCompletion(messages: history.messages, settings: defaultExecutionSettings())
+        let result = try chat.runCompletion(history: history.messages, settings: defaultExecutionSettings())
 
         #expect(result.text == "pong")
         #expect(result.finishReason == .stop)

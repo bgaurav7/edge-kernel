@@ -1,3 +1,5 @@
+import CortexKernelCore
+
 /// Static factory helpers for common ``CortexKernel`` configurations.
 ///
 /// Prefer ``CortexKernel/builder()`` for full control; use these for quick setup

@@ -23,3 +23,12 @@ extension ToolDefinition: @unchecked @retroactive Sendable {}
 extension ToolParameter: @unchecked @retroactive Sendable {}
 extension ToolParameterType: @unchecked @retroactive Sendable {}
 extension ToolResult: @unchecked @retroactive Sendable {}
+
+/// Boxes a connector for crossing into unstructured concurrency (e.g. `Task` inside `AsyncThrowingStream`).
+struct SendableChatConnector: @unchecked Sendable {
+    let connector: any ChatCompletionConnector
+
+    init(_ connector: any ChatCompletionConnector) {
+        self.connector = connector
+    }
+}

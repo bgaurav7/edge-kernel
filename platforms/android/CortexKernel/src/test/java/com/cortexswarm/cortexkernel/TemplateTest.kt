@@ -1,15 +1,11 @@
 package com.cortexswarm.cortexkernel
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.agents.defaultExecutionSettings
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ChatMessage
-import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
-import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.ModelInfo
-import com.cortexswarm.cortexkernel.connectors.makeInferenceResult
-import com.cortexswarm.cortexkernel.connectors.textContent
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import com.cortexswarm.cortexkernel.templates.PromptVariable
@@ -32,7 +28,15 @@ class TemplateTest {
             lastMessage = messages.last().textContent
             return makeInferenceResult(text = "echo: ${messages.last().textContent}")
         }
+
+        override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+            listener.onChunk(StreamChunk("echo: ${messages.last().textContent}", 0, emptyMap()).apply { finishReason = FinishReason.STOP })
+            listener.onComplete(null)
+        }
+
         override fun fetchModelInfo(): ModelInfo = stubModelInfo
+        override fun fetchModelId(): String = "stub"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
@@ -130,7 +134,12 @@ class TemplateTest {
                 capturedSettings = settings
                 return makeInferenceResult(text = "ok")
             }
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         val template = KernelPromptTemplate(template = "Test")

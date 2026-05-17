@@ -26,7 +26,10 @@ let package = Package(
         ),
         .testTarget(
             name: "CortexKernelTests",
-            dependencies: ["CortexKernel"],
+            dependencies: [
+                "CortexKernel",
+                .product(name: "CortexKernelCoreKit", package: "CortexKernelCore"),
+            ],
             path: "Tests/CortexKernelTests"
         ),
     ]

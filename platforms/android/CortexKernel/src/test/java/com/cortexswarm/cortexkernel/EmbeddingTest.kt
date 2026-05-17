@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
-import com.cortexswarm.cortexkernel.connectors.ModelInfo
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -13,6 +13,8 @@ class EmbeddingTest {
         override fun generateEmbedding(text: String): List<Float> = listOf(0.1f, 0.2f)
         override fun generateEmbeddings(texts: List<String>): List<List<Float>> = texts.map { listOf(0.1f) }
         override fun fetchModelInfo(): ModelInfo = ModelInfo("embed-v1", emptyMap())
+        override fun fetchModelId(): String = "embed-v1"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     @Test

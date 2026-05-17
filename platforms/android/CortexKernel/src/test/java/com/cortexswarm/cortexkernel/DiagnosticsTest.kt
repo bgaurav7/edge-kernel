@@ -1,6 +1,8 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.connectors.*
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
@@ -33,8 +35,22 @@ class DiagnosticsTest {
             metadata = if (thinking != null) mapOf("thinking" to thinking) else emptyMap(),
         )
 
+        override fun runCompletionStreaming(
+            messages: List<ChatMessage>,
+            settings: ExecutionSettings,
+            listener: StreamingListener
+        ) {
+            val chunk = StreamChunk(text, 0, if (thinking != null) mapOf("thinking" to thinking) else emptyMap())
+            chunk.finishReason = FinishReason.STOP
+            listener.onChunk(chunk)
+            listener.onComplete(usage)
+        }
+
         override fun fetchModelInfo(): ModelInfo =
             ModelInfo(modelId, emptyMap())
+
+        override fun fetchModelId(): String = modelId
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     private class ToolThenTextConnector(
@@ -59,8 +75,33 @@ class DiagnosticsTest {
             }
         }
 
+        override fun runCompletionStreaming(
+            messages: List<ChatMessage>,
+            settings: ExecutionSettings,
+            listener: StreamingListener
+        ) {
+            callCount++
+            if (callCount == 1) {
+                val chunk = StreamChunk("", 0, emptyMap())
+                chunk.finishReason = FinishReason.TOOL_CALL
+                chunk.toolCallChunk = ToolCallChunk(0, "{\"text\":\"hello\"}").apply { 
+                    id = "c1"
+                    name = "echo.echo"
+                }
+                listener.onChunk(chunk)
+            } else {
+                val chunk = StreamChunk(toolText, 0, emptyMap())
+                chunk.finishReason = FinishReason.STOP
+                listener.onChunk(chunk)
+            }
+            listener.onComplete(perTurnUsage)
+        }
+
         override fun fetchModelInfo(): ModelInfo =
             ModelInfo("tool-model", emptyMap())
+
+        override fun fetchModelId(): String = "tool-model"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     private fun echoPlugin(): Plugin = Plugin.builder("echo", "Echoes input")

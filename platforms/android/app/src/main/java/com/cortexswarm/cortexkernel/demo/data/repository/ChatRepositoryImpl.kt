@@ -2,8 +2,9 @@ package com.cortexswarm.cortexkernel.demo.data.repository
 
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
-import com.cortexswarm.cortexkernel.connectors.*
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
+import com.cortexswarm.cortexkernel.connectors.jsonDecoding
 import com.cortexswarm.cortexkernel.demo.data.connector.ModelNotStagedException
 import com.cortexswarm.cortexkernel.demo.domain.ChatMessage
 import com.cortexswarm.cortexkernel.demo.domain.ExecutionPreferences

@@ -1,6 +1,9 @@
 package com.cortexswarm.cortexkernel.history
 
 import com.cortexswarm.cortexkernel.connectors.*
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import java.util.UUID
 
 class ChatHistory {

@@ -1,4 +1,5 @@
 import Foundation
+import CortexKernelCore
 import Testing
 @testable import CortexKernel
 

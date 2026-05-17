@@ -1,7 +1,7 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
-import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.EmbeddingConnector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -29,6 +29,10 @@ class EmbeddingConnectorTest {
 
         override fun fetchModelInfo(): ModelInfo =
             ModelInfo(modelId, attributes = emptyMap())
+
+        override fun fetchModelId(): String = modelId
+
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     private val connector = StubEmbeddingConnector()

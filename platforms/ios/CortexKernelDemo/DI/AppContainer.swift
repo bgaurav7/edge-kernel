@@ -10,10 +10,11 @@ final class AppContainer {
     let infoViewModel: InfoViewModel
 
     init() {
-        let chatConnector = LiteRtLmChatCompletionConnector()
+        let chatConnector = try! LiteRtLmConnectorFactory.chatCompletion()
+        let embeddingConnector = try! LiteRtLmConnectorFactory.embedding()
         kernel = CortexKernel.builder()
             .withChatCompletion(chatConnector)
-            .withEmbeddings(LiteRtLmEmbeddingConnector())
+            .withEmbeddings(embeddingConnector)
             .withPlugin(EchoPlugin.plugin)
             .build()
         let repository = DefaultChatRepository(kernel: kernel, chatConnector: chatConnector)

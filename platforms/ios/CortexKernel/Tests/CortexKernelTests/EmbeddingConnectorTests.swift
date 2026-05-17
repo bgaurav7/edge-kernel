@@ -1,3 +1,5 @@
+import CortexKernelCore
+
 import Testing
 @testable import CortexKernel
 
@@ -23,6 +25,9 @@ private final class StubEmbeddingConnector: EmbeddingConnector, @unchecked Senda
     func fetchModelInfo() -> ModelInfo {
         ModelInfo(modelId: modelId, attributes: [:])
     }
+
+    func fetchModelId() -> String { modelId }
+    func fetchAttributes() -> [String: String] { [:] }
 }
 
 private let connector = StubEmbeddingConnector()

@@ -35,7 +35,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
 
         if registry.isEmpty {
             lastToolLog.value = []
-            let result = try connector.runCompletion(messages: history.messages, settings: options.executionSettings)
+            let result = try connector.runCompletion(history: history.messages, settings: options.executionSettings)
             history.addAssistantMessage(result.text)
             let elapsed = Date().timeIntervalSince(start)
             return AgentResponse(
@@ -139,7 +139,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
 
         let source: AsyncThrowingStream<StreamChunk, Error>
         if registry.isEmpty {
-            source = try connector.runCompletionStreaming(messages: history.messages, settings: options.executionSettings)
+            source = try connector.runCompletionStreaming(history: history.messages, settings: options.executionSettings)
         } else {
             let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
             source = afc.executeStreaming(history: history, connector: connector, plugins: registry, settings: options.executionSettings, logAccumulator: streamLog)

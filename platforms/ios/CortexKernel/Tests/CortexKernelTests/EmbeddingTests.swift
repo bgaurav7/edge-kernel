@@ -1,3 +1,5 @@
+import CortexKernelCore
+
 import XCTest
 @testable import CortexKernel
 
@@ -7,6 +9,8 @@ final class EmbeddingTests: XCTestCase {
         func generateEmbedding(text: String) -> [Float] { [0.1, 0.2] }
         func generateEmbeddings(texts: [String]) -> [[Float]] { texts.map { _ in [0.1] } }
         func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "embed-v1", attributes: [:]) }
+        func fetchModelId() -> String { "embed-v1" }
+        func fetchAttributes() -> [String: String] { [:] }
     }
 
     func testEmbeddingConnectorCanBeRegisteredAndRetrieved() throws {

@@ -1,3 +1,5 @@
+import CortexKernelCore
+
 import Testing
 @testable import CortexKernel
 
@@ -12,21 +14,23 @@ private final class FakeStreamingConnector: ChatCompletionConnector, @unchecked 
         self.fallbackText = fallbackText
     }
 
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+    func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
         makeInferenceResult(text: fallbackText)
     }
 
     func runCompletionStreaming(
-        messages: [ChatMessage],
-        settings: ExecutionSettings
-    ) -> AsyncThrowingStream<StreamChunk, Error> {
-        let chunks = self.chunks
-        return AsyncThrowingStream { continuation in
-            for chunk in chunks { continuation.yield(chunk) }
-            continuation.finish()
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: any StreamingListener
+    ) {
+        for chunk in chunks {
+            listener.onChunk(chunk: chunk)
         }
+        listener.onComplete(usage: nil)
     }
 
+    func fetchModelId() -> String { "fake-v1" }
+    func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fake-v1", attributes: [:]) }
 }
 
@@ -69,14 +73,25 @@ struct StreamingFallbackTests {
     @Test("non-streaming connector default produces two chunks: text then final")
     func nonStreamingConnectorDefault() async throws {
         final class PlainConnector: ChatCompletionConnector {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+            func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
                 makeInferenceResult(text: "full text")
             }
+            func runCompletionStreaming(
+                history: [ChatMessage],
+                settings: ExecutionSettings,
+                listener: any StreamingListener
+            ) {
+                listener.onChunk(chunk: StreamChunk(text: "full text", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamChunk(text: "", index: 1, finishReason: .stop, metadata: [:]))
+                listener.onComplete(usage: nil)
+            }
+            func fetchModelId() -> String { "plain" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "plain", attributes: [:]) }
         }
         let connector = PlainConnector()
         var collected: [StreamChunk] = []
-        for try await chunk in connector.runCompletionStreaming(messages: [], settings: defaultExecutionSettings()) {
+        for try await chunk in connector.runCompletionStreaming(history: [], settings: defaultExecutionSettings()) {
             collected.append(chunk)
         }
         #expect(collected.count == 2)
@@ -87,7 +102,7 @@ struct StreamingFallbackTests {
     @Test("default runCompletionStreaming emits tool chunks metadata and usage")
     func toolChunksAndUsageMetadata() async throws {
         final class ToolConnector: ChatCompletionConnector {
-            func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+            func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
                 makeInferenceResult(
                     finishReason: .toolCall,
                     toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Mumbai"])],
@@ -95,17 +110,30 @@ struct StreamingFallbackTests {
                     metadata: ["model_id": "m1"]
                 )
             }
+            func runCompletionStreaming(
+                history: [ChatMessage],
+                settings: ExecutionSettings,
+                listener: any StreamingListener
+            ) {
+                let result = runCompletion(history: history, settings: settings)
+                for chunk in inferenceResultToStreamChunks(result) {
+                    listener.onChunk(chunk: chunk)
+                }
+                listener.onComplete(usage: result.usage)
+            }
+            func fetchModelId() -> String { "m1" }
+            func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "m1", attributes: [:]) }
         }
         var collected: [StreamChunk] = []
         for try await chunk in ToolConnector().runCompletionStreaming(
-            messages: [],
+            history: [],
             settings: defaultExecutionSettings()
         ) {
             collected.append(chunk)
         }
         #expect(collected.contains(where: { $0.toolCallChunk != nil }))
-        let final = try #require(collected.last)
+        let final = try #require(collected.last(where: { $0.finishReason != nil }))
         #expect(final.finishReason == .toolCall)
         #expect(final.metadata["model_id"] == "m1")
         #expect(final.metadata[StreamingMetadataKeys.usagePrompt] == "10")

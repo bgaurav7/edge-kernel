@@ -1,6 +1,8 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.connectors.*
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
@@ -29,8 +31,20 @@ class AgentTest {
             return InferenceResult(reply, FinishReason.STOP, emptyList(), emptyMap())
         }
 
+        override fun runCompletionStreaming(
+            messages: List<ChatMessage>,
+            settings: ExecutionSettings,
+            listener: StreamingListener
+        ) {
+            listener.onChunk(StreamChunk(reply, 0, emptyMap()).apply { finishReason = FinishReason.STOP })
+            listener.onComplete(null)
+        }
+
         override fun fetchModelInfo(): ModelInfo =
             ModelInfo(modelId ?: "test-model", attributes)
+
+        override fun fetchModelId(): String = modelId ?: "test-model"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     private fun kernel(connector: ChatCompletionConnector) =

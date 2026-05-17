@@ -1,12 +1,8 @@
 package com.cortexswarm.cortexkernel
 
-import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
-import com.cortexswarm.cortexkernel.connectors.ChatMessage
-import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
-import com.cortexswarm.cortexkernel.connectors.FinishReason
-import com.cortexswarm.cortexkernel.connectors.InferenceResult
-import com.cortexswarm.cortexkernel.connectors.ModelInfo
-import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
+import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.kernel.KernelFactory
@@ -27,8 +23,20 @@ class KernelTest {
             settings: ExecutionSettings,
         ): InferenceResult = InferenceResult("pong", FinishReason.STOP, emptyList(), emptyMap())
 
+        override fun runCompletionStreaming(
+            messages: List<ChatMessage>,
+            settings: ExecutionSettings,
+            listener: StreamingListener
+        ) {
+            listener.onChunk(StreamChunk("pong", 0, emptyMap()).apply { finishReason = FinishReason.STOP })
+            listener.onComplete(null)
+        }
+
         override fun fetchModelInfo(): ModelInfo =
             ModelInfo("test", attributes = emptyMap())
+
+        override fun fetchModelId(): String = "test"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
     }
 
     // ── ServiceRegistry ────────────────────────────────────────────────────
@@ -57,7 +65,17 @@ class KernelTest {
         val fallback = object : ChatCompletionConnector {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("fallback", FinishReason.STOP, emptyList(), emptyMap())
+            override fun runCompletionStreaming(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+                listener: StreamingListener
+            ) {
+                listener.onChunk(StreamChunk("fallback", 0, emptyMap()).apply { finishReason = FinishReason.STOP })
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = ModelInfo("fallback", attributes = emptyMap())
+            override fun fetchModelId(): String = "fallback"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         registry.register<ChatCompletionConnector>(primary, id = "primary")
         registry.register<ChatCompletionConnector>(fallback, id = "fallback")
@@ -72,7 +90,17 @@ class KernelTest {
         val b = object : ChatCompletionConnector {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("b", FinishReason.STOP, emptyList(), emptyMap())
+            override fun runCompletionStreaming(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+                listener: StreamingListener
+            ) {
+                listener.onChunk(StreamChunk("b", 0, emptyMap()).apply { finishReason = FinishReason.STOP })
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = ModelInfo("b", attributes = emptyMap())
+            override fun fetchModelId(): String = "b"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         registry.register<ChatCompletionConnector>(a, id = "a")
         registry.register<ChatCompletionConnector>(b, id = "b")

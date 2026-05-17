@@ -1,5 +1,7 @@
 package com.cortexswarm.cortexkernel
 
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
@@ -47,7 +49,12 @@ class EdgeCaseTest {
                     emptyMap()
                 )
             }
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val kernel = CortexKernel.builder()
             .withChatCompletion(connector)
@@ -95,7 +102,12 @@ class EdgeCaseTest {
                 lastSettings = settings
                 return InferenceResult("done", FinishReason.STOP, emptyList(), emptyMap())
             }
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val kernel = CortexKernel.builder()
             .withChatCompletion(connector)
@@ -115,7 +127,12 @@ class EdgeCaseTest {
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("", FinishReason.STOP, emptyList(), emptyMap())
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val response = agent.invoke("")
@@ -128,7 +145,12 @@ class EdgeCaseTest {
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("ok", FinishReason.STOP, emptyList(), emptyMap())
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val response = agent.invoke("   ")
@@ -142,7 +164,12 @@ class EdgeCaseTest {
         val connector = object : ChatCompletionConnector {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult =
                 throw RuntimeException("connector down")
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                throw RuntimeException("connector down")
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         agent.invoke("trigger")
@@ -156,14 +183,19 @@ class EdgeCaseTest {
             override fun runCompletionStreaming(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
-            ): Flow<StreamChunk> = flow { throw RuntimeException("stream down") }
+                listener: StreamingListener
+            ) {
+                listener.onError("stream down")
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         var caught = false
         try {
             agent.invokeStreaming("trigger").toList()
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
             caught = true
         }
         assertTrue(caught)
@@ -179,12 +211,16 @@ class EdgeCaseTest {
             override fun runCompletionStreaming(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
-            ): Flow<StreamChunk> = flow {
+                listener: StreamingListener
+            ) {
                 val chunk = StreamChunk("", 0, emptyMap())
                 chunk.finishReason = FinishReason.STOP
-                emit(chunk)
+                listener.onChunk(chunk)
+                listener.onComplete(null)
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val chunks = agent.invokeStreaming("empty").toList()
@@ -208,7 +244,12 @@ class EdgeCaseTest {
                     InferenceResult("Done with empty result.", FinishReason.STOP, emptyList(), emptyMap())
                 }
             }
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val kernel = CortexKernel.builder().withChatCompletion(connector).withPlugin(emptyPlugin).build()
         val agent = ChatCompletionAgent(kernel = kernel)
@@ -228,7 +269,12 @@ class EdgeCaseTest {
             private var call = 0
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("reply${++call}", FinishReason.STOP, emptyList(), emptyMap())
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
 
@@ -261,7 +307,12 @@ class EdgeCaseTest {
                 }
                 return InferenceResult("Recovered after failure.", FinishReason.STOP, emptyList(), emptyMap())
             }
+            override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
+                listener.onComplete(null)
+            }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
+            override fun fetchModelId(): String = "stub"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
         }
 
         val kernel = CortexKernel.builder()

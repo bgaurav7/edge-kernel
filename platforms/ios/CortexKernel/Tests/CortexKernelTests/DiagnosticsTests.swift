@@ -1,3 +1,5 @@
+import CortexKernelCore
+
 import Testing
 @testable import CortexKernel
 
@@ -21,13 +23,22 @@ private final class FixedConnector: ChatCompletionConnector {
         self.thinking = thinking
     }
 
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        makeInferenceResult(text: text, usage: usage, thinkingContent: thinking)
+    func runCompletionStreaming(
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: any StreamingListener
+    ) {
+        var metadata: [String: String] = [:]
+        if let thinking = thinking {
+            metadata["thinking"] = thinking
+        }
+        listener.onChunk(chunk: StreamChunk(text: text, index: 0, metadata: metadata))
+        listener.onComplete(usage: usage)
     }
 
-    func fetchModelInfo() -> ModelInfo {
-        ModelInfo(modelId: modelIdStr, attributes: [:])
-    }
+    func fetchModelId() -> String { modelIdStr }
+    func fetchAttributes() -> [String: String] { [:] }
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: modelIdStr, attributes: [:]) }
 }
 
 /// First call returns a tool call; second returns text.
@@ -44,17 +55,32 @@ private final class ToolThenTextConnector: ChatCompletionConnector, @unchecked S
         self.perTurnUsage = perTurnUsage
     }
 
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+    func runCompletionStreaming(
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: any StreamingListener
+    ) {
         callCount += 1
         if callCount == 1 {
-            return makeInferenceResult(
-                toolCalls: [ToolCall(id: "c1", name: "echo.echo", arguments: ["text": "hello"])],
-                usage: perTurnUsage
+            let call = ToolCall(id: "c1", name: "echo.echo", arguments: ["text": "hello"])
+            var chunk = StreamChunk(text: "", index: 0, metadata: [:])
+            chunk.toolCallChunk = ToolCallChunk(
+                index: 0,
+                id: call.id,
+                name: call.name,
+                argumentsDelta: "{\"text\":\"hello\"}"
             )
+            listener.onChunk(chunk: chunk)
+            listener.onChunk(chunk: StreamChunk(text: "", index: 1, finishReason: .toolCall, metadata: [:]))
+            listener.onComplete(usage: perTurnUsage)
+        } else {
+            listener.onChunk(chunk: StreamChunk(text: toolText, index: 0, metadata: [:]))
+            listener.onComplete(usage: perTurnUsage)
         }
-        return makeInferenceResult(text: toolText, usage: perTurnUsage)
     }
 
+    func fetchModelId() -> String { "tool-model" }
+    func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "tool-model", attributes: [:]) }
 }
 

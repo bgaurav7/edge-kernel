@@ -1,22 +1,38 @@
+import CortexKernelCore
+
 import Testing
 @testable import CortexKernel
 
 private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable {
     nonisolated(unsafe) var lastMessage = ""
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
-        lastMessage = messages.last?.textContent ?? ""
+    func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
+        lastMessage = history.last?.textContent ?? ""
         return makeInferenceResult(text: "echo: \(lastMessage)")
     }
+    func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
+        lastMessage = history.last?.textContent ?? ""
+        listener.onChunk(chunk: StreamChunk(text: "echo: \(lastMessage)", index: 0, metadata: [:]))
+        listener.onComplete(usage: nil)
+    }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "echo", attributes: [:]) }
+    func fetchModelId() -> String { "echo" }
+    func fetchAttributes() -> [String: String] { [:] }
 }
 
 private final class SettingsCapturingConnector: ChatCompletionConnector, @unchecked Sendable {
     nonisolated(unsafe) var lastSettings: ExecutionSettings?
-    func runCompletion(messages: [ChatMessage], settings: ExecutionSettings) throws -> InferenceResult {
+    func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
         lastSettings = settings
         return makeInferenceResult(text: "ok")
     }
+    func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
+        lastSettings = settings
+        listener.onChunk(chunk: StreamChunk(text: "ok", index: 0, metadata: [:]))
+        listener.onComplete(usage: nil)
+    }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "capture", attributes: [:]) }
+    func fetchModelId() -> String { "capture" }
+    func fetchAttributes() -> [String: String] { [:] }
 }
 
 @Suite("KernelPromptTemplate")
