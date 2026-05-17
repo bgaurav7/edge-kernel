@@ -11,6 +11,7 @@ data class ChatMessageUiModel(
     val isStreaming: Boolean,
     val toolCalls: List<ToolCallUiModel> = emptyList(),
     val thinkingContent: String? = null,
+    val imageData: ByteArray? = null,
 )
 
 fun ChatMessage.toUiModel(showThinking: Boolean) = ChatMessageUiModel(
@@ -21,4 +22,5 @@ fun ChatMessage.toUiModel(showThinking: Boolean) = ChatMessageUiModel(
     isStreaming = isStreaming,
     toolCalls = toolCalls.map { it.toUiModel() },
     thinkingContent = if (showThinking) thinkingContent else null,
+    imageData = imageBytes,
 )

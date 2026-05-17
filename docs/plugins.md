@@ -270,3 +270,25 @@ Throw only for unexpected conditions — the kernel catches exceptions and wraps
   Avoid mega-plugins with 20+ functions — this inflates the context and confuses routing.
 - **Handle missing parameters gracefully.** The model may omit optional arguments;
   always check `args["key"]` before use.
+
+## Tool Choice
+
+You can control how the model uses registered tools:
+
+- **AUTO** (Default): Model decides whether to call a tool or reply with text.
+- **REQUIRED**: Model *must* call a tool. You can also specify which tool.
+- **NONE**: Model is forbidden from calling tools (even if registered).
+
+### Android
+
+```kotlin
+val options = AgentInvokeOptions().withSpecificTool("weather")
+agent.invoke("What is the weather?", options)
+```
+
+### iOS
+
+```swift
+let options = AgentInvokeOptions().withSpecificTool("weather")
+try await agent.invoke("What is the weather?", options: options)
+```

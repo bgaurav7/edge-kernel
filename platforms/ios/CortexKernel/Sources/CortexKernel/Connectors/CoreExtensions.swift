@@ -31,6 +31,44 @@ public func makeExecutionSettings(
     return s
 }
 
+// MARK: - ConstrainedDecoding factory
+
+public extension ConstrainedDecoding {
+    /// Convenience factory for JSON-mode constrained decoding.
+    static func json() -> ConstrainedDecoding {
+        ConstrainedDecoding(type: .jsonSchema, constraint: "{}")
+    }
+
+    /// Convenience factory for JSON Schema-constrained decoding.
+    static func schema(_ jsonSchema: String) -> ConstrainedDecoding {
+        ConstrainedDecoding(type: .jsonSchema, constraint: jsonSchema)
+    }
+
+    /// Convenience factory for Regex-constrained decoding.
+    static func regex(_ pattern: String) -> ConstrainedDecoding {
+        ConstrainedDecoding(type: .regex, constraint: pattern)
+    }
+}
+
+// MARK: - ToolChoice factory
+
+public extension ToolChoice {
+    /// Convenience factory for AUTO tool selection.
+    static func auto() -> ToolChoice {
+        ToolChoice(mode: .auto, forcedToolName: nil)
+    }
+
+    /// Convenience factory for NONE tool selection.
+    static func none() -> ToolChoice {
+        ToolChoice(mode: .none, forcedToolName: nil)
+    }
+
+    /// Convenience factory for REQUIRED tool selection forcing a specific tool.
+    static func tool(_ name: String) -> ToolChoice {
+        ToolChoice(mode: .required, forcedToolName: name)
+    }
+}
+
 // MARK: - InferenceResult factory
 
 /// Ergonomic factory for `CortexKernelCore.InferenceResult` with SDK-friendly defaults.

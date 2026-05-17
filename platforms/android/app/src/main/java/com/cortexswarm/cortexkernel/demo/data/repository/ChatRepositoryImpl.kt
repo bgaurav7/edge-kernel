@@ -99,6 +99,37 @@ class ChatRepositoryImpl(
         }
     }
 
+    override suspend fun sendImage(imageData: ByteArray, mimeType: String, prompt: String) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _error.value = null
+
+        // Add to agent history
+        agent.history.addUserImage(imageData, mimeType)
+        agent.history.addUserMessage(prompt)
+
+        // Sync local demo messages
+        _messages.update { 
+            it + ChatMessage(role = ChatRole.USER, text = "[Image attached]") + 
+                 ChatMessage(role = ChatRole.USER, text = prompt)
+        }
+
+        coroutineScope {
+            streamingJob = launch {
+                if (_executionPreferences.value.isStreamingEnabled) {
+                    sendMessageStreaming(prompt)
+                } else {
+                    sendMessageBlocking(prompt)
+                }
+            }
+            try {
+                streamingJob?.join()
+            } catch (_: CancellationException) {
+                finalizeCancelledStream()
+            }
+        }
+    }
+
     override fun stopGeneration() {
         streamingJob?.cancel()
     }
@@ -108,10 +139,19 @@ class ChatRepositoryImpl(
     }
 
     override fun setMaxToolIterations(value: Int) {
-        _executionPreferences.update { it.copy(maxToolIterations = value.coerceIn(1, 20)) }
+        _executionPreferences.update { it.copy(maxToolIterations = value) }
+    }
+
+    override fun setToolChoiceMode(mode: com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode) {
+        _executionPreferences.update { it.copy(toolChoiceMode = mode) }
+    }
+
+    override fun setJsonModeEnabled(enabled: Boolean) {
+        _executionPreferences.update { it.copy(isJsonModeEnabled = enabled) }
     }
 
     override fun setShowThinking(enabled: Boolean) {
+
         _executionPreferences.update { it.copy(showThinking = enabled) }
     }
 
@@ -124,6 +164,7 @@ class ChatRepositoryImpl(
             var responseText = ""
             var modelId: String? = null
             var toolLog = emptyList<com.cortexswarm.cortexkernel.planning.ToolCallRecord>()
+            agent.validateCapabilities()
             val elapsed = measureTimeMillis {
                 val response = withContext(Dispatchers.IO) {
                     agent.invoke(
@@ -155,6 +196,7 @@ class ChatRepositoryImpl(
         val startedAt = System.currentTimeMillis()
 
         try {
+            agent.validateCapabilities()
             var finalModelId: String? = null
             withContext(Dispatchers.IO) {
                 agent.invokeStreaming(
@@ -458,9 +500,17 @@ class ChatRepositoryImpl(
         }
     }
 
-    private fun invokeOptions() = AgentInvokeOptions(
-        maxToolIterations = _executionPreferences.value.maxToolIterations,
-    )
+    private fun invokeOptions(): AgentInvokeOptions {
+        val prefs = _executionPreferences.value
+        val settings = ExecutionSettings(
+            toolChoice = if (prefs.toolChoiceMode == com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode.AUTO) null else com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoice(prefs.toolChoiceMode),
+            constrainedDecoding = if (prefs.isJsonModeEnabled) com.cortexswarm.cortexkernel.connectors.jsonDecoding() else null
+        )
+        return AgentInvokeOptions(
+            executionSettings = settings,
+            maxToolIterations = prefs.maxToolIterations,
+        )
+    }
 
     private fun activePlugins(): PluginRegistry {
         val filtered = PluginRegistry()

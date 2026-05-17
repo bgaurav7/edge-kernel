@@ -28,6 +28,57 @@ public final class ChatHistory: @unchecked Sendable {
         append(role: .assistant, text: content)
     }
 
+    /// Adds a user message with an image from raw data.
+    public func addUserImage(
+        imageData: Data,
+        mimeType: String,
+        detail: ImageDetail = .auto
+    ) {
+        let part = ContentPart(
+            type: .image,
+            imageBytes: imageData.map { Int8(bitPattern: $0) },
+            imageMimeType: mimeType,
+            imageDetail: detail,
+            metadata: [:]
+        )
+        _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
+    }
+
+    /// Adds a user message with an image from a URL or file path.
+    public func addUserImage(imageUrl: String) {
+        let part = ContentPart(
+            type: .image,
+            imageUrl: imageUrl,
+            metadata: [:]
+        )
+        _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
+    }
+
+    /// Adds a user message with audio from raw data (WAV).
+    public func addUserAudio(audioData: Data) {
+        let part = ContentPart(
+            type: .audio,
+            audioBytes: audioData.map { Int8(bitPattern: $0) },
+            metadata: [:]
+        )
+        _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
+    }
+
+    /// Adds a user message with audio from a URL or file path (WAV).
+    public func addUserAudio(audioUrl: String) {
+        let part = ContentPart(
+            type: .audio,
+            audioUrl: audioUrl,
+            metadata: [:]
+        )
+        _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
+    }
+
+    /// Appends a message with multiple content parts.
+    public func addMessage(role: ChatRole, parts: [ContentPart]) {
+        _messages.append(ChatMessage(role: role, parts: parts, toolResults: [], metadata: [:]))
+    }
+
     /// Appends an assistant turn that only requested tool calls (no reply text).
     ///
     /// The tool-call list is JSON-encoded into `metadata[metaToolCallsKey]` because

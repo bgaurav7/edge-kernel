@@ -1,3 +1,5 @@
+import UIKit
+
 import CortexKernel
 import CortexKernelCore
 
@@ -13,6 +15,14 @@ struct MessageBubble: View {
             }
             if let thinking = message.thinkingContent {
                 ThinkingCard(thinking: thinking)
+            }
+            if let imageData = message.imageData, let uiImage = UIImage(data: imageData) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: 240, maxHeight: 320)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .padding(.bottom, 4)
             }
             HStack {
                 if message.role == .user { Spacer(minLength: 60) }

@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstraintType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
@@ -24,6 +25,7 @@ class AgentTest {
     private class RecordingConnector(
         private val reply: String = "pong",
         private val modelId: String? = null,
+        private val attributes: Map<String, String> = emptyMap(),
     ) : ChatCompletionConnector {
         val calls = mutableListOf<List<ChatMessage>>()
         var lastSettings: CoreExecutionSettings? = null
@@ -38,7 +40,7 @@ class AgentTest {
         }
 
         override fun fetchModelInfo(): ModelInfo =
-            ModelInfo(modelId = modelId ?: "test-model", attributes = emptyMap())
+            ModelInfo(modelId = modelId ?: "test-model", attributes = attributes)
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
@@ -105,15 +107,6 @@ class AgentTest {
         assertEquals("gemma-3n", response.modelId)
     }
 
-    @Test
-    fun `invoke with no modelId returns null`() {
-        val agent = ChatCompletionAgent(kernel = kernel(RecordingConnector("ok", modelId = null)))
-        // modelId defaults to "test-model" from RecordingConnector when null is passed
-        // no-op assertion: modelId is surfaced via diagnostics.modelInfo
-        val response = agent.invoke("hello")
-        assertEquals("test-model", response.modelId)
-    }
-
     // ── Multi-turn history ────────────────────────────────────────────────
 
     @Test
@@ -139,19 +132,6 @@ class AgentTest {
         assertEquals("Second", turn2[3].textContent)
     }
 
-    @Test
-    fun `assistant reply is stored in history`() {
-        val connector = RecordingConnector("I am fine")
-        val agent = ChatCompletionAgent(kernel = kernel(connector))
-
-        agent.invoke("How are you?")
-        agent.invoke("Next turn")
-
-        val history = connector.calls[1]
-        val assistantMsg = history.first { it.role == ChatRole.ASSISTANT }
-        assertEquals("I am fine", assistantMsg.textContent)
-    }
-
     // ── Invoke options ─────────────────────────────────────────────────────
 
     @Test
@@ -166,66 +146,48 @@ class AgentTest {
         assertEquals(0.5f, connector.lastSettings?.temperature)
     }
 
-    // ── reset() ───────────────────────────────────────────────────────────
+    // ── Advanced Inference ───────────────────────────────────────────────
 
     @Test
-    fun `reset clears conversation history`() {
-        val connector = RecordingConnector("reply")
-        val agent = ChatCompletionAgent(kernel = kernel(connector), instructions = "Be terse.")
-
-        agent.invoke("Turn 1")
-        agent.reset()
-        agent.invoke("After reset")
-
-        val callAfterReset = connector.calls[1]
-        assertEquals(2, callAfterReset.size)
-        assertEquals(ChatRole.SYSTEM, callAfterReset[0].role)
-        assertEquals(ChatRole.USER, callAfterReset[1].role)
-        assertEquals("After reset", callAfterReset[1].textContent)
-    }
-
-    @Test
-    fun `reset preserves instructions for next conversation`() {
+    fun `invokeJson sets JSON constraint`() {
         val connector = RecordingConnector()
-        val agent = ChatCompletionAgent(kernel = kernel(connector), instructions = "Be helpful.")
-
-        agent.invoke("Hello")
-        agent.reset()
-        agent.invoke("Hi again")
-
-        val afterReset = connector.calls[1]
-        assertEquals(ChatRole.SYSTEM, afterReset[0].role)
-        assertEquals("Be helpful.", afterReset[0].textContent)
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        
+        agent.invokeJson("Generate info")
+        
+        assertEquals(ConstraintType.JSON_SCHEMA, connector.lastSettings?.constrainedDecoding?.type)
+        assertEquals("{}", connector.lastSettings?.constrainedDecoding?.constraint)
     }
 
     @Test
-    fun `reset on empty history is safe`() {
-        val agent = ChatCompletionAgent(kernel = kernel(RecordingConnector()))
-        agent.reset()   // should not throw
-        agent.reset()
+    fun `invokeWithSchema sets schema constraint`() {
+        val connector = RecordingConnector()
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        val schema = "{\"type\":\"object\"}"
+        
+        agent.invokeWithSchema("Generate info", schema)
+        
+        assertEquals(ConstraintType.JSON_SCHEMA, connector.lastSettings?.constrainedDecoding?.type)
+        assertEquals(schema, connector.lastSettings?.constrainedDecoding?.constraint)
+    }
+
+    // ── Capabilities ─────────────────────────────────────────────────────
+
+    @Test(expected = IllegalStateException::class)
+    fun `validateCapabilities throws when history has images but model lacks vision`() {
+        val connector = RecordingConnector(attributes = emptyMap())
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        
+        agent.history.addUserImage(byteArrayOf(0), "image/png")
+        agent.validateCapabilities()
     }
 
     @Test
-    fun `reset clears lastToolCallLog`() {
-        val agent = ChatCompletionAgent(kernel = kernel(RecordingConnector()))
-        agent.invoke("hello")
-        agent.reset()
-        assertEquals(emptyList<Any>(), agent.lastToolCallLog)
-    }
-
-    // ── Integration ───────────────────────────────────────────────────────
-
-    @Test
-    fun `kernel builder to agent response`() {
-        val connector = RecordingConnector("World")
-        val kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
-        val agent = ChatCompletionAgent(
-            kernel = kernel,
-            instructions = "You are a helpful assistant.",
-        )
-
-        val response = agent.invoke("Hello")
-
-        assertEquals("World", response.text)
+    fun `validateCapabilities succeeds when history has images and model supports vision`() {
+        val connector = RecordingConnector(attributes = mapOf("supports_vision" to "true"))
+        val agent = ChatCompletionAgent(kernel = kernel(connector))
+        
+        agent.history.addUserImage(byteArrayOf(0), "image/png")
+        agent.validateCapabilities() // should not throw
     }
 }

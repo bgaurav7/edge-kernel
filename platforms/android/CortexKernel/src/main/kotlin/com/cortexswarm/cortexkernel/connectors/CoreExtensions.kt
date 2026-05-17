@@ -3,6 +3,8 @@
 package com.cortexswarm.cortexkernel.connectors
 
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstrainedDecoding
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstraintType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
@@ -10,6 +12,8 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.InferenceResult
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoice
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
 
 // ── ExecutionSettings factory ─────────────────────────────────────────────────
@@ -53,6 +57,31 @@ fun ExecutionSettings(
     s.constrainedDecoding = constrainedDecoding
     s.enableThinking = enableThinking
     return s
+}
+
+/** Convenience factory for JSON-mode [ConstrainedDecoding]. */
+fun jsonDecoding(): ConstrainedDecoding =
+    ConstrainedDecoding(ConstraintType.JSON_SCHEMA, "{}")
+
+/** Convenience factory for JSON Schema [ConstrainedDecoding]. */
+fun schemaDecoding(jsonSchema: String): ConstrainedDecoding =
+    ConstrainedDecoding(ConstraintType.JSON_SCHEMA, jsonSchema)
+
+/** Convenience factory for Regex [ConstrainedDecoding]. */
+fun regexDecoding(pattern: String): ConstrainedDecoding =
+    ConstrainedDecoding(ConstraintType.REGEX, pattern)
+
+/** Convenience factory for AUTO [ToolChoice]. */
+fun autoToolChoice(): ToolChoice = ToolChoice(ToolChoiceMode.AUTO)
+
+/** Convenience factory for NONE [ToolChoice]. */
+fun noToolChoice(): ToolChoice = ToolChoice(ToolChoiceMode.NONE)
+
+/** Convenience factory for REQUIRED [ToolChoice] forcing a specific tool. */
+fun specificToolChoice(name: String): ToolChoice {
+    val choice = ToolChoice(ToolChoiceMode.REQUIRED)
+    choice.forcedToolName = name
+    return choice
 }
 
 // ── InferenceResult factory ───────────────────────────────────────────────────

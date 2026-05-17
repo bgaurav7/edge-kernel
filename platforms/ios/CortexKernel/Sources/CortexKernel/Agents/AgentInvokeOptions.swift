@@ -13,6 +13,27 @@ public struct AgentInvokeOptions: @unchecked Sendable {
         self.executionSettings = executionSettings
         self.maxToolIterations = maxToolIterations
     }
+
+    /// Sets `executionSettings.toolChoice` to AUTO.
+    public func withAutoToolChoice() -> AgentInvokeOptions {
+        var options = self
+        options.executionSettings.toolChoice = .auto()
+        return options
+    }
+
+    /// Sets `executionSettings.toolChoice` to NONE (disables tool calling).
+    public func withNoToolChoice() -> AgentInvokeOptions {
+        var options = self
+        options.executionSettings.toolChoice = .none()
+        return options
+    }
+
+    /// Sets `executionSettings.toolChoice` to REQUIRED for a specific tool.
+    public func withSpecificTool(_ name: String) -> AgentInvokeOptions {
+        var options = self
+        options.executionSettings.toolChoice = .tool(name)
+        return options
+    }
 }
 
 /// Returns a `CortexKernelCore.ExecutionSettings` value with all-default values.

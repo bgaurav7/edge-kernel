@@ -1,11 +1,10 @@
 import XCTest
-import CortexKernelCore
 @testable import CortexKernel
 
 final class ExecutionSettingsTests: XCTestCase {
     func testExecutionSettingsFactoryPreservesAllFields() {
-        let toolChoice = ToolChoice(mode: .required, toolId: "myTool")
-        let constraint = ConstrainedDecoding(type: .json, schema: "{}")
+        let toolChoice = ToolChoice.tool("myTool")
+        let constraint = ConstrainedDecoding.json()
         
         let settings = makeExecutionSettings(
             temperature: 0.7,
@@ -22,8 +21,10 @@ final class ExecutionSettingsTests: XCTestCase {
         XCTAssertEqual(settings.maxTokens, 100)
         XCTAssertEqual(settings.topP, 0.9)
         XCTAssertEqual(settings.enableThinking, true)
-        XCTAssertEqual(settings.toolChoice, toolChoice)
-        XCTAssertEqual(settings.constrainedDecoding, constraint)
+        XCTAssertEqual(settings.toolChoice?.mode, toolChoice.mode)
+        XCTAssertEqual(settings.toolChoice?.forcedToolName, toolChoice.forcedToolName)
+        XCTAssertEqual(settings.constrainedDecoding?.type, constraint.type)
+        XCTAssertEqual(settings.constrainedDecoding?.constraint, constraint.constraint)
         XCTAssertEqual(settings.stopSequences, ["END"])
         XCTAssertEqual(settings.candidateCount, 1)
     }

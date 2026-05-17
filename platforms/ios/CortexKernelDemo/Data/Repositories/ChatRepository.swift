@@ -16,9 +16,12 @@ protocol ChatRepository: AnyObject {
     var latestDiagnostics: AgentDiagnostics? { get }
 
     func sendMessage(_ text: String) async
+    func sendImage(_ imageData: Data, mimeType: String, prompt: String) async
     func stopGeneration()
     func setStreamingEnabled(_ enabled: Bool)
     func setMaxToolIterations(_ value: Int)
+    func setToolChoiceMode(_ mode: ToolChoiceMode)
+    func setJsonModeEnabled(_ enabled: Bool)
     func setShowThinking(_ enabled: Bool)
     func setShowDiagnostics(_ enabled: Bool)
     func clear()

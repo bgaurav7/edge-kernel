@@ -4,6 +4,7 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ImageDetail
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolCall
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolResult
 
@@ -26,6 +27,45 @@ class ChatHistory {
     fun addSystemMessage(content: String) = addText(ChatRole.SYSTEM, content)
     fun addUserMessage(content: String) = addText(ChatRole.USER, content)
     fun addAssistantMessage(content: String) = addText(ChatRole.ASSISTANT, content)
+
+    /** Adds a user message with an image from raw bytes. */
+    fun addUserImage(
+        imageData: ByteArray,
+        mimeType: String,
+        detail: ImageDetail = ImageDetail.AUTO,
+    ) {
+        val part = ContentPart(ContentPartType.IMAGE, emptyMap())
+        part.imageBytes = imageData.toList()
+        part.imageMimeType = mimeType
+        part.imageDetail = detail
+        _messages += ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
+    }
+
+    /** Adds a user message with an image from a URL or file path. */
+    fun addUserImage(imageUrl: String) {
+        val part = ContentPart(ContentPartType.IMAGE, emptyMap())
+        part.imageUrl = imageUrl
+        _messages += ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
+    }
+
+    /** Adds a user message with audio from raw bytes (WAV). */
+    fun addUserAudio(audioData: ByteArray) {
+        val part = ContentPart(ContentPartType.AUDIO, emptyMap())
+        part.audioBytes = audioData.toList()
+        _messages += ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
+    }
+
+    /** Adds a user message with audio from a URL or file path (WAV). */
+    fun addUserAudio(audioUrl: String) {
+        val part = ContentPart(ContentPartType.AUDIO, emptyMap())
+        part.audioUrl = audioUrl
+        _messages += ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
+    }
+
+    /** Appends a message with multiple content parts. */
+    fun addMessage(role: ChatRole, parts: List<ContentPart>) {
+        _messages += ChatMessage(role, parts, emptyList(), emptyMap())
+    }
 
     /**
      * Appends an assistant message that carries tool-call requests rather than final text.

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import CortexKernel
 
@@ -81,10 +82,29 @@ struct ChatHistoryTests {
         #expect(h.messages.isEmpty)
     }
 
-    @Test("AuthorRole typealias is identical to ChatRole")
-    func authorRoleAlias() {
-        let role: AuthorRole = .user
-        let chatRole: ChatRole = .user
-        #expect(role == chatRole)
+    @Test("addUserImage stores image data and detail")
+    func addUserImage() {
+        let history = ChatHistory()
+        let data = Data([1, 2, 3])
+        history.addUserImage(imageData: data, mimeType: "image/png", detail: .high)
+
+        #expect(history.messages.count == 1)
+        #expect(history.messages[0].role == .user)
+        let part = history.messages[0].parts[0]
+        #expect(part.type == .image)
+        #expect(part.imageBytes == data.map { Int8(bitPattern: $0) })
+        #expect(part.imageMimeType == "image/png")
+        #expect(part.imageDetail == .high)
+    }
+
+    @Test("addUserAudio stores audio URL")
+    func addUserAudio() {
+        let history = ChatHistory()
+        history.addUserAudio(audioUrl: "file:///path/to/audio.wav")
+
+        #expect(history.messages.count == 1)
+        let part = history.messages[0].parts[0]
+        #expect(part.type == .audio)
+        #expect(part.audioUrl == "file:///path/to/audio.wav")
     }
 }

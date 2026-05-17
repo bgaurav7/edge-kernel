@@ -23,9 +23,12 @@ interface ChatRepository {
     val latestDiagnostics: StateFlow<AgentDiagnostics?>
 
     suspend fun sendMessage(text: String)
+    suspend fun sendImage(imageData: ByteArray, mimeType: String, prompt: String)
     fun stopGeneration()
     fun setStreamingEnabled(enabled: Boolean)
     fun setMaxToolIterations(value: Int)
+    fun setToolChoiceMode(mode: com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode)
+    fun setJsonModeEnabled(enabled: Boolean)
     fun setShowThinking(enabled: Boolean)
     fun setShowDiagnostics(enabled: Boolean)
     fun clear()

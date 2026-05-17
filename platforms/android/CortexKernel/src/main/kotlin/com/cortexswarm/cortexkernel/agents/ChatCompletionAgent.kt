@@ -4,6 +4,10 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ModelInfo
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.isFinal
+import com.cortexswarm.cortexkernel.connectors.jsonDecoding
+import com.cortexswarm.cortexkernel.connectors.regexDecoding
+import com.cortexswarm.cortexkernel.connectors.schemaDecoding
+import com.cortexswarm.cortexkernel.connectors.supportsVision
 import com.cortexswarm.cortexkernel.connectors.thinkingContent
 import com.cortexswarm.cortexkernel.diagnostics.AgentDiagnostics
 import com.cortexswarm.cortexkernel.diagnostics.ExecutionTimings
@@ -44,7 +48,7 @@ class ChatCompletionAgent(
     val name: String = "Agent",
     val instructions: String = "",
 ) {
-    private val history = ChatHistory()
+    val history = ChatHistory()
     private var cachedModelInfo: ModelInfo? = null
 
     /** Tool invocations from the most recent [invoke] or [invokeStreaming] call. */
@@ -210,6 +214,62 @@ class ChatCompletionAgent(
         variables: Map<String, Any> = emptyMap(),
         options: AgentInvokeOptions = AgentInvokeOptions(),
     ): AgentResponse = invoke(template.render(variables), options)
+
+    /**
+     * Send [userMessage] to the model and request a JSON response.
+     */
+    fun invokeJson(
+        userMessage: String,
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+    ): AgentResponse {
+        val settings = options.executionSettings
+        settings.constrainedDecoding = jsonDecoding()
+        return invoke(userMessage, options.copy(executionSettings = settings))
+    }
+
+    /**
+     * Send [userMessage] to the model and request a response matching [jsonSchema].
+     */
+    fun invokeWithSchema(
+        userMessage: String,
+        jsonSchema: String,
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+    ): AgentResponse {
+        val settings = options.executionSettings
+        settings.constrainedDecoding = schemaDecoding(jsonSchema)
+        return invoke(userMessage, options.copy(executionSettings = settings))
+    }
+
+    /**
+     * Send [userMessage] to the model and request a response matching [regexPattern].
+     */
+    fun invokeWithRegex(
+        userMessage: String,
+        regexPattern: String,
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+    ): AgentResponse {
+        val settings = options.executionSettings
+        settings.constrainedDecoding = regexDecoding(regexPattern)
+        return invoke(userMessage, options.copy(executionSettings = settings))
+    }
+
+    /**
+     * Validates that the current model supports vision if the history contains images.
+     *
+     * @throws IllegalStateException if images are present but vision is unsupported.
+     */
+    fun validateCapabilities() {
+        val connector = kernel.getRequiredService<ChatCompletionConnector>()
+        val modelInfo = resolveModelInfo(connector) ?: return
+        
+        val hasImages = history.messages.any { msg -> 
+            msg.parts.any { it.type == com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType.IMAGE }
+        }
+        
+        if (hasImages && !modelInfo.supportsVision()) {
+            throw IllegalStateException("Model '${modelInfo.modelId}' does not support vision, but images were provided in history.")
+        }
+    }
 
     /**
      * Resets the agent's conversation history.

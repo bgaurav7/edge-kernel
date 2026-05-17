@@ -10,6 +10,7 @@ struct ConversationMessage: Identifiable, Sendable {
     var isStreaming: Bool
     var toolCalls: [ToolCallRecord]
     var thinkingContent: String?
+    var imageData: Data?
 
     init(
         id: UUID = UUID(),
@@ -18,7 +19,8 @@ struct ConversationMessage: Identifiable, Sendable {
         isError: Bool = false,
         isStreaming: Bool = false,
         toolCalls: [ToolCallRecord] = [],
-        thinkingContent: String? = nil
+        thinkingContent: String? = nil,
+        imageData: Data? = nil
     ) {
         self.id = id
         self.role = role
@@ -27,6 +29,7 @@ struct ConversationMessage: Identifiable, Sendable {
         self.isStreaming = isStreaming
         self.toolCalls = toolCalls
         self.thinkingContent = thinkingContent
+        self.imageData = imageData
     }
 }
 

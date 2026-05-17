@@ -44,6 +44,9 @@ class ChatViewModel(
     fun onIntent(intent: ChatIntent) {
         when (intent) {
             is ChatIntent.Send -> viewModelScope.launch { sendMessage(intent.text) }
+            is ChatIntent.SendImage -> viewModelScope.launch {
+                repository.sendImage(intent.imageData, intent.mimeType, intent.prompt)
+            }
             ChatIntent.Clear -> clearChat()
             ChatIntent.StopGeneration -> cancelGeneration()
             ChatIntent.DismissError -> repository.dismissError()

@@ -1,16 +1,34 @@
 import SwiftUI
+import PhotosUI
 
 struct ChatInputBar: View {
     let canSend: Bool
     let onSend: (String) -> Void
+    let onSendImage: (Data, String, String) -> Void
     let onClear: () -> Void
     var canStop: Bool = false
     var onStop: (() -> Void)? = nil
 
     @State private var text = ""
+    @State private var selectedItem: PhotosPickerItem?
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            PhotosPicker(selection: $selectedItem, matching: .images) {
+                Image(systemName: "plus.circle")
+                    .font(.system(size: 24))
+            }
+            .disabled(!canSend)
+            .onChange(of: selectedItem) { _, newItem in
+                Task {
+                    if let data = try? await newItem?.loadTransferable(type: Data.self) {
+                        onSendImage(data, "image/jpeg", text)
+                        text = ""
+                    }
+                    selectedItem = nil
+                }
+            }
+
             TextField("Message…", text: $text, axis: .vertical)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)

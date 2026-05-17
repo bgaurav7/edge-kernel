@@ -1,10 +1,14 @@
-package com.cortexswarm.cortexkernel.demo.presentation.components
-
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,18 +19,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun ChatInputBar(
     canSend: Boolean,
     onSend: (String) -> Unit,
+    onSendImage: (ByteArray, String, String) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     canStop: Boolean = false,
     onStop: (() -> Unit)? = null,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+
+    val imageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            val bytes = context.contentResolver.openInputStream(it)?.use { stream -> stream.readBytes() }
+            if (bytes != null) {
+                onSendImage(bytes, context.contentResolver.getType(it) ?: "image/jpeg", text)
+                text = ""
+            }
+        }
+    }
 
     Row(
         modifier = modifier
@@ -34,8 +53,16 @@ fun ChatInputBar(
             .padding(8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
+        IconButton(
+            onClick = { imageLauncher.launch("image/*") },
+            enabled = canSend,
+            modifier = Modifier.padding(bottom = 4.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Attach image")
+        }
         OutlinedTextField(
-            value = text,
+...
+
             onValueChange = { text = it },
             modifier = Modifier.weight(1f),
             placeholder = { Text("Message…") },

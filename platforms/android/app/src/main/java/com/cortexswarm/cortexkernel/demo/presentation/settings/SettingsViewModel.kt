@@ -70,8 +70,11 @@ class SettingsViewModel(
             templateError = error,
             isStreamingEnabled = prefs.isStreamingEnabled,
             maxToolIterations = prefs.maxToolIterations,
+            toolChoiceMode = prefs.toolChoiceMode,
+            isJsonModeEnabled = prefs.isJsonModeEnabled,
             showThinking = prefs.showThinking,
             showDiagnostics = prefs.showDiagnostics,
+            modelInfo = repository.getModelInfo(),
             plugins = getPlugins(),
         )
     }.stateIn(
@@ -144,6 +147,14 @@ class SettingsViewModel(
 
     fun setMaxToolIterations(value: Int) {
         repository.setMaxToolIterations(value)
+    }
+
+    fun setToolChoiceMode(mode: com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode) {
+        repository.setToolChoiceMode(mode)
+    }
+
+    fun setJsonModeEnabled(enabled: Boolean) {
+        repository.setJsonModeEnabled(enabled)
     }
 
     fun setShowThinking(enabled: Boolean) {

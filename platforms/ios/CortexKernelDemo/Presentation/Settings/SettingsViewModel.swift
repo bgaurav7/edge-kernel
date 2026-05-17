@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import CortexKernel
+import CortexKernelCore
 
 @MainActor
 @Observable
@@ -25,8 +27,11 @@ final class SettingsViewModel {
 
     var isStreamingEnabled: Bool { repository.executionPreferences.isStreamingEnabled }
     var maxToolIterations: Int { repository.executionPreferences.maxToolIterations }
+    var toolChoiceMode: ToolChoiceMode { repository.executionPreferences.toolChoiceMode }
+    var isJsonModeEnabled: Bool { repository.executionPreferences.isJsonModeEnabled }
     var showThinking: Bool { repository.executionPreferences.showThinking }
     var showDiagnostics: Bool { repository.executionPreferences.showDiagnostics }
+    var modelInfo: CortexKernelCore.ModelInfo { repository.getModelInfo() }
     var plugins: [PluginSummary] { getPlugins() }
 
     var renderedPreview: String {
@@ -113,6 +118,14 @@ final class SettingsViewModel {
 
     func setMaxToolIterations(_ value: Int) {
         repository.setMaxToolIterations(value)
+    }
+
+    func setToolChoiceMode(_ mode: ToolChoiceMode) {
+        repository.setToolChoiceMode(mode)
+    }
+
+    func setJsonModeEnabled(_ enabled: Bool) {
+        repository.setJsonModeEnabled(enabled)
     }
 
     func setShowThinking(_ enabled: Bool) {

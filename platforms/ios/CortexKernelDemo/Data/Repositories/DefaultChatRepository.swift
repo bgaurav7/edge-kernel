@@ -31,26 +31,50 @@ final class DefaultChatRepository: ChatRepository {
         self.connector = connector
         self.agent = ChatCompletionAgent(kernel: kernel, instructions: Self.defaultInstructions)
     }
+func sendMessage(_ text: String) async {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, !isLoading else { return }
 
-    func sendMessage(_ text: String) async {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isLoading else { return }
-        let prompt = resolvePrompt(userText: trimmed)
-        guard !prompt.isEmpty else { return }
+    let prompt = resolvePrompt(userText: trimmed)
+    guard !prompt.isEmpty else { return }
 
-        isLoading = true
-        error = nil
-        messages.append(ConversationMessage(role: .user, text: prompt))
+    isLoading = true
+    error = nil
+    messages.append(ConversationMessage(role: .user, text: prompt))
 
-        streamingTask = Task {
-            if executionPreferences.isStreamingEnabled {
-                await sendMessageStreaming(prompt)
-            } else {
-                await sendMessageBlocking(prompt)
-            }
+    streamingTask = Task {
+        if executionPreferences.isStreamingEnabled {
+            await sendMessageStreaming(prompt)
+        } else {
+            await sendMessageBlocking(prompt)
         }
-        await streamingTask?.value
     }
+    await streamingTask?.value
+}
+
+func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
+    guard !isLoading else { return }
+    isLoading = true
+    error = nil
+
+    // Add to agent history
+    agent.history.addUserImage(imageData: imageData, mimeType: mimeType)
+    agent.history.addUserMessage(prompt)
+
+    // Sync local demo messages
+    messages.append(ConversationMessage(role: .user, text: "[Image attached]"))
+    messages.append(ConversationMessage(role: .user, text: prompt))
+
+    streamingTask = Task {
+        if executionPreferences.isStreamingEnabled {
+            await sendMessageStreaming(prompt)
+        } else {
+            await sendMessageBlocking(prompt)
+        }
+    }
+    await streamingTask?.value
+}
+
 
     func stopGeneration() {
         streamingTask?.cancel()
@@ -70,12 +94,21 @@ final class DefaultChatRepository: ChatRepository {
     }
 
     func setMaxToolIterations(_ value: Int) {
-        executionPreferences.maxToolIterations = min(max(value, 1), 20)
+        executionPreferences.maxToolIterations = value
+    }
+
+    func setToolChoiceMode(_ mode: ToolChoiceMode) {
+        executionPreferences.toolChoiceMode = mode
+    }
+
+    func setJsonModeEnabled(_ enabled: Bool) {
+        executionPreferences.isJsonModeEnabled = enabled
     }
 
     func setShowThinking(_ enabled: Bool) {
         executionPreferences.showThinking = enabled
     }
+
 
     func setShowDiagnostics(_ enabled: Bool) {
         executionPreferences.showDiagnostics = enabled
@@ -84,9 +117,10 @@ final class DefaultChatRepository: ChatRepository {
     private func sendMessageBlocking(_ prompt: String) async {
         let started = Date()
         do {
+            try agent.validateCapabilities()
             let response = try agent.invoke(
                 prompt,
-                options: AgentInvokeOptions(maxToolIterations: executionPreferences.maxToolIterations),
+                options: invokeOptions(),
                 plugins: activePlugins()
             )
             lastModelId = response.modelId
@@ -114,9 +148,10 @@ final class DefaultChatRepository: ChatRepository {
         let started = Date()
 
         do {
+            try agent.validateCapabilities()
             let stream = try agent.invokeStreaming(
                 prompt,
-                options: AgentInvokeOptions(maxToolIterations: executionPreferences.maxToolIterations),
+                options: invokeOptions(),
                 plugins: activePlugins()
             )
             for try await chunk in stream {
@@ -354,6 +389,18 @@ final class DefaultChatRepository: ChatRepository {
         } catch {
             return FunctionInvocationResult(success: false, value: nil, errorMessage: error.localizedDescription)
         }
+    }
+
+    private func invokeOptions() -> AgentInvokeOptions {
+        var settings = makeExecutionSettings()
+        settings.toolChoice = executionPreferences.toolChoiceMode == .auto ? nil : ToolChoice(mode: executionPreferences.toolChoiceMode, forcedToolName: nil)
+        if executionPreferences.isJsonModeEnabled {
+            settings.constrainedDecoding = .json()
+        }
+        return AgentInvokeOptions(
+            executionSettings: settings,
+            maxToolIterations: executionPreferences.maxToolIterations
+        )
     }
 
     private func activePlugins() -> PluginRegistry {

@@ -41,6 +41,8 @@ final class ChatViewModel {
         switch intent {
         case .send(let text):
             Task { await sendMessage(text) }
+        case .sendImage(let data, let mime, let prompt):
+            Task { await repository.sendImage(data, mimeType: mime, prompt: prompt) }
         case .clear:
             clearChat()
         case .stopGeneration:

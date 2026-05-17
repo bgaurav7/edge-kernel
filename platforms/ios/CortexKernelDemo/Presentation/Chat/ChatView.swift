@@ -11,6 +11,7 @@ struct ChatView: View {
                 ChatInputBar(
                     canSend: viewModel.canSend,
                     onSend: { viewModel.onIntent(.send($0)) },
+                    onSendImage: { data, mime, prompt in viewModel.onIntent(.sendImage(data, mime, prompt)) },
                     onClear: { viewModel.onIntent(.clear) },
                     canStop: viewModel.canStop,
                     onStop: { viewModel.onIntent(.stopGeneration) }

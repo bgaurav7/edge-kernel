@@ -1,6 +1,5 @@
-import CortexKernelCore
-
 import CortexKernel
+import CortexKernelCore
 import Foundation
 
 struct ToolCallViewData: Identifiable, Sendable {
@@ -21,6 +20,7 @@ struct ChatMessageViewData: Identifiable, Sendable {
     let isStreaming: Bool
     let toolCalls: [ToolCallViewData]
     let thinkingContent: String?
+    let imageData: Data?
 }
 
 extension ConversationMessage {
@@ -34,15 +34,16 @@ extension ConversationMessage {
             toolCalls: toolCalls.map {
                 ToolCallViewData(
                     id: $0.call.id,
-                    pluginName: "", // We might need to resolve this if available
+                    pluginName: "", 
                     functionName: $0.call.name,
                     arguments: $0.call.arguments,
                     result: $0.result,
-                    durationMs: 0, // Duration not available in record
-                    success: true // Success not available in record
+                    durationMs: 0,
+                    success: true 
                 )
             },
-            thinkingContent: showThinking ? thinkingContent : nil
+            thinkingContent: showThinking ? thinkingContent : nil,
+            imageData: imageData
         )
     }
 }

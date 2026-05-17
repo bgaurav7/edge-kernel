@@ -1,5 +1,4 @@
 import XCTest
-import CortexKernelCore
 @testable import CortexKernel
 
 final class EmbeddingTests: XCTestCase {

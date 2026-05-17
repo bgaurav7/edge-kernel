@@ -36,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.cortexswarm.cortexkernel.connectors.supportsStructuredOutput
+import com.cortexswarm.cortexkernel.connectors.supportsToolCalling
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +78,50 @@ fun SettingsScreen(
                     checked = uiState.isStreamingEnabled,
                     onCheckedChange = { viewModel.setStreamingEnabled(it) },
                 )
+            }
+
+            // ── Advanced Inference ─────────────────────────────────────────
+            Text("Advanced Inference", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            
+            val supportsStructuredOutput = uiState.modelInfo?.supportsStructuredOutput() ?: true
+            SettingsSwitchRow(
+                label = "Structured Output (JSON Mode)",
+                checked = uiState.isJsonModeEnabled && supportsStructuredOutput,
+                onCheckedChange = viewModel::setJsonModeEnabled,
+                enabled = supportsStructuredOutput
+            )
+
+            val supportsToolCalling = uiState.modelInfo?.supportsToolCalling() ?: true
+            Text("Tool Choice", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            var toolChoiceMenuExpanded by rememberSaveable { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = toolChoiceMenuExpanded && supportsToolCalling,
+                onExpandedChange = { if (supportsToolCalling) toolChoiceMenuExpanded = it },
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+            ) {
+                OutlinedTextField(
+                    value = if (supportsToolCalling) uiState.toolChoiceMode.name else "UNSUPPORTED",
+                    onValueChange = {},
+                    readOnly = true,
+                    enabled = supportsToolCalling,
+                    label = { Text("Mode") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(toolChoiceMenuExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                )
+                ExposedDropdownMenu(
+                    expanded = toolChoiceMenuExpanded,
+                    onDismissRequest = { toolChoiceMenuExpanded = false },
+                ) {
+                    com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolChoiceMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(mode.name) },
+                            onClick = {
+                                viewModel.setToolChoiceMode(mode)
+                                toolChoiceMenuExpanded = false
+                            },
+                        )
+                    }
+                }
             }
 
             Text("Max tool iterations", style = MaterialTheme.typography.bodyMedium)
@@ -294,15 +340,22 @@ private fun SettingsSwitchRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(
+            text = label, 
+            style = MaterialTheme.typography.bodySmall, 
+            modifier = Modifier.weight(1f),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }

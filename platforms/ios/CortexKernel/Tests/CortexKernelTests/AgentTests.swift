@@ -1,15 +1,18 @@
+import Foundation
 import Testing
 @testable import CortexKernel
 
 private final class RecordingConnector: ChatCompletionConnector, @unchecked Sendable {
     let reply: String
     let replyModelId: String?
+    let attributes: [String: String]
     nonisolated(unsafe) var calls: [[ChatMessage]] = []
     nonisolated(unsafe) var lastSettings: ExecutionSettings?
 
-    init(reply: String = "pong", modelId: String? = nil) {
+    init(reply: String = "pong", modelId: String? = nil, attributes: [String: String] = [:]) {
         self.reply = reply
         self.replyModelId = modelId
+        self.attributes = attributes
     }
 
     func runCompletion(
@@ -22,7 +25,7 @@ private final class RecordingConnector: ChatCompletionConnector, @unchecked Send
     }
 
     func fetchModelInfo() -> ModelInfo {
-        ModelInfo(modelId: replyModelId ?? "stub", attributes: [:])
+        ModelInfo(modelId: replyModelId ?? "stub", attributes: attributes)
     }
 }
 
@@ -143,6 +146,59 @@ struct AgentTests {
         let response = try agent.invoke("Hello")
 
         #expect(response.text == "World")
+    }
+
+    // MARK: - Advanced Inference
+
+    @Test("invokeJson sets JSON constraint")
+    func invokeJson() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        
+        _ = try agent.invokeJson("Generate info")
+        
+        #expect(connector.lastSettings?.constrainedDecoding?.type == .jsonSchema)
+        #expect(connector.lastSettings?.constrainedDecoding?.constraint == "{}")
+    }
+
+    @Test("invokeWithSchema sets schema constraint")
+    func invokeWithSchema() throws {
+        let connector = RecordingConnector()
+        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        let schema = "{\"type\":\"object\"}"
+        
+        _ = try agent.invokeWithSchema("Generate info", jsonSchema: schema)
+        
+        #expect(connector.lastSettings?.constrainedDecoding?.type == .jsonSchema)
+        #expect(connector.lastSettings?.constrainedDecoding?.constraint == schema)
+    }
+
+    // MARK: - Capabilities
+
+    @Test("validateCapabilities throws when history has images but model lacks vision")
+    func validateVisionFailure() throws {
+        let connector = RecordingConnector(attributes: [:]) // supports_vision missing -> false
+        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        
+        agent.history.addUserImage(imageData: Data([0]), mimeType: "image/png")
+        
+        #expect(throws: Error.self) {
+            try agent.validateCapabilities()
+        }
+    }
+
+    @Test("validateCapabilities succeeds when history has images and model supports vision")
+    func validateVisionSuccess() throws {
+        let connector = RecordingConnector(attributes: ["supports_vision": "true"])
+        let kernel = CortexKernel.builder().addChatCompletionConnector(connector).build()
+        let agent = ChatCompletionAgent(kernel: kernel)
+        
+        agent.history.addUserImage(imageData: Data([0]), mimeType: "image/png")
+        
+        try agent.validateCapabilities() // should not throw
     }
 
     // MARK: - reset()

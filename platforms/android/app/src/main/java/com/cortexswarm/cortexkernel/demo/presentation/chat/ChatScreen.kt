@@ -63,6 +63,7 @@ fun ChatScreen(
             ChatInputBar(
                 canSend = uiState.canSend,
                 onSend = { viewModel.onIntent(ChatIntent.Send(it)) },
+                onSendImage = { bytes, mime, prompt -> viewModel.onIntent(ChatIntent.SendImage(bytes, mime, prompt)) },
                 onClear = { viewModel.onIntent(ChatIntent.Clear) },
                 canStop = uiState.canStop,
                 onStop = { viewModel.onIntent(ChatIntent.StopGeneration) },

@@ -1,3 +1,7 @@
+import CortexKernel
+
+import CortexKernelCore
+
 import SwiftUI
 
 struct SettingsView: View {
@@ -31,6 +35,26 @@ struct SettingsView: View {
                     ))
                 } header: {
                     Text("Execution")
+                }
+
+                Section {
+                    Toggle("Structured Output (JSON Mode)", isOn: Binding(
+                        get: { viewModel.isJsonModeEnabled && viewModel.modelInfo.supportsStructuredOutput },
+                        set: { viewModel.setJsonModeEnabled($0) }
+                    ))
+                    .disabled(!viewModel.modelInfo.supportsStructuredOutput)
+
+                    Picker("Tool Choice", selection: Binding(
+                        get: { viewModel.toolChoiceMode },
+                        set: { viewModel.setToolChoiceMode($0) }
+                    )) {
+                        ForEach(ToolChoiceMode.allCases, id: \.self) { mode in
+                            Text(String(describing: mode).uppercased()).tag(mode)
+                        }
+                    }
+                    .disabled(!viewModel.modelInfo.supportsToolCalling)
+                } header: {
+                    Text("Advanced Inference")
                 }
 
                 Section {

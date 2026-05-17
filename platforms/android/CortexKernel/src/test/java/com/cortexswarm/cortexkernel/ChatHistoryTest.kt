@@ -1,6 +1,8 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ImageDetail
 import com.cortexswarm.cortexkernel.connectors.textContent
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import org.junit.Assert.assertEquals
@@ -69,5 +71,31 @@ class ChatHistoryTest {
         history.addUserMessage("hello")
         history.clear()
         assertTrue(history.messages.isEmpty())
+    }
+
+    @Test
+    fun `addUserImage stores image bytes and detail`() {
+        val history = ChatHistory()
+        val bytes = byteArrayOf(1, 2, 3)
+        history.addUserImage(bytes, "image/png", ImageDetail.HIGH)
+
+        val msg = history.messages[0]
+        assertEquals(ChatRole.USER, msg.role)
+        val part = msg.parts[0]
+        assertEquals(ContentPartType.IMAGE, part.type)
+        assertEquals(bytes.toList(), part.imageBytes)
+        assertEquals("image/png", part.imageMimeType)
+        assertEquals(ImageDetail.HIGH, part.imageDetail)
+    }
+
+    @Test
+    fun `addUserAudio stores audio URL`() {
+        val history = ChatHistory()
+        history.addUserAudio("file:///path/to/audio.wav")
+
+        val msg = history.messages[0]
+        val part = msg.parts[0]
+        assertEquals(ContentPartType.AUDIO, part.type)
+        assertEquals("file:///path/to/audio.wav", part.audioUrl)
     }
 }
