@@ -111,10 +111,12 @@ final class EchoConnector: ChatCompletionConnector, Sendable {
 
 ## Cancellation semantics
 
-- `invokeStreaming` returns an `AsyncThrowingStream`. Cancelling the enclosing `Task` propagates a `CancellationError` into the stream, which terminates generation.
-- The AFC loop calls `Task.checkCancellation()` before each connector round-trip, so cancellation is respected promptly between iterations.
-- Native (C++) inference may not abort mid-token; cancellation stops new round-trips but the current in-flight native call completes before the error propagates.
-- History is committed up to the point of cancellation to keep the conversation coherent.
+- `invokeStreaming` returns an `AsyncThrowingStream`. Cancelling the enclosing `Task` propagates a `CancellationError` into the stream.
+- The `onTermination` handler on the `AsyncThrowingStream` calls `connector.cancel()`, which propagates to the native `LiteRtLmStreamingContext::cancel()`.
+- The native context emits a terminal chunk with `FinishReason.CANCELLED` before `on_error`, allowing the bridge to map it to `CancellationError` (Swift) without string matching.
+- The AFC loop calls `Task.checkCancellation()` before each connector round-trip and before tool execution, so cancellation is respected promptly between iterations.
+- Native (C++) inference may complete its current decode batch before stopping; cancellation latency is bounded by that batch duration. Use `cancel_to_idle_ms` from the bench app to measure this on target hardware.
+- **History policy:** partial text is **not** committed to history on cancel. Only turns that received a terminal `finishReason` chunk are committed. The user message is always added before the connector call and is not rolled back.
 
 ```swift
 let streamTask = Task {

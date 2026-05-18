@@ -77,7 +77,7 @@ clean:
 
 _clean-android-demo:
 	@test -x "$(ANDROID_DIR)/gradlew" || { echo "Missing $(ANDROID_DIR)/gradlew" >&2; exit 1; }; \
-	cd "$(ANDROID_DIR)" && ./gradlew ':app:clean'
+	cd "$(ANDROID_DIR)" && ./gradlew ':app:clean' --no-daemon
 
 _clean-ios-demo:
 	@test -d "$(IOS_DEMO_PROJECT)" || { echo "Missing $(IOS_DEMO_PROJECT)" >&2; exit 1; }; \

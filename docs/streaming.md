@@ -108,8 +108,13 @@ for try await chunk in stream where !chunk.isFinal {
 ## Stop generation
 
 Cancel the in-flight generation by cancelling the coroutine (Android) or the Task (iOS).
-The partial text assembled so far is committed to the agent's history so the conversation
-remains coherent.
+Cancelling the coroutine or task triggers `awaitClose { connector.cancel() }` (Android) and
+`onTermination { connector.cancel() }` (iOS) in the streaming bridge, which propagates the
+cancel signal to the native C++ layer via `LiteRtLmStreamingContext::cancel()`.
+
+**History policy:** partial text assembled before cancellation is **not** committed to
+`ChatHistory`. Only fully completed turns (those that received a terminal `finishReason` chunk)
+are committed. The UI may retain the partial text separately for display purposes.
 
 ### Android — cancel via Job
 
@@ -349,8 +354,11 @@ Helpers (Android `CoreExtensions.kt`, iOS `CoreExtensions.swift`):
   caller's dispatcher; use `withContext(Dispatchers.Main)` (Kotlin) or `MainActor.run`
   (Swift) for state mutations.
 - **Re-throw `CancellationException` on Android** — cancellation is not an error; swallowing
-  it breaks structured concurrency.
-- **Commit partial text to history.** `ChatCompletionAgent` does this automatically on flow
-  completion (or cancellation), so multi-turn conversations stay coherent even after stop.
+  it breaks structured concurrency. The streaming bridge maps `FinishReason.CANCELLED` chunks
+  to `CancellationException` automatically; do not wrap them as generic errors.
+- **Partial text is not committed to history on cancel.** `ChatCompletionAgent` only commits
+  an assistant message when a terminal `finishReason` chunk is received. If generation is
+  cancelled mid-stream, only the user message is added to history. The UI is responsible for
+  displaying any partial text it has buffered.
 - **Use a single `Job` / `Task` reference** per active generation and cancel it on stop.
   Launching multiple overlapping streams against the same agent corrupts history.

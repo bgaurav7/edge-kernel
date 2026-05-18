@@ -23,6 +23,7 @@ private final class FakeConnector: ChatCompletionConnector {
     func fetchModelId() -> String { "fake" }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fake", attributes: [:]) }
+    func cancel() {}
 }
 
 @Suite("ServiceRegistry")

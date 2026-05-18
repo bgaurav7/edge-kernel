@@ -15,6 +15,7 @@ class EmbeddingTest {
         override fun fetchModelInfo(): ModelInfo = ModelInfo("embed-v1", emptyMap())
         override fun fetchModelId(): String = "embed-v1"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     @Test

@@ -41,6 +41,7 @@ class KernelTest {
 
         override fun fetchModelId(): String = "test"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     // ── ServiceRegistry ────────────────────────────────────────────────────
@@ -80,6 +81,7 @@ class KernelTest {
             override fun fetchModelInfo(): ModelInfo = ModelInfo("fallback", attributes = emptyMap())
             override fun fetchModelId(): String = "fallback"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         registry.register<ChatCompletionConnector>(primary, id = "primary")
         registry.register<ChatCompletionConnector>(fallback, id = "fallback")
@@ -105,6 +107,7 @@ class KernelTest {
             override fun fetchModelInfo(): ModelInfo = ModelInfo("b", attributes = emptyMap())
             override fun fetchModelId(): String = "b"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         registry.register<ChatCompletionConnector>(a, id = "a")
         registry.register<ChatCompletionConnector>(b, id = "b")

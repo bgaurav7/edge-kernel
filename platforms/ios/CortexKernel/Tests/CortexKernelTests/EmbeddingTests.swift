@@ -11,6 +11,7 @@ final class EmbeddingTests: XCTestCase {
         func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "embed-v1", attributes: [:]) }
         func fetchModelId() -> String { "embed-v1" }
         func fetchAttributes() -> [String: String] { [:] }
+        func cancel() {}
     }
 
     func testEmbeddingConnectorCanBeRegisteredAndRetrieved() throws {

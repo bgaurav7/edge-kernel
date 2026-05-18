@@ -45,6 +45,7 @@ private final class ScriptedConnector: ChatCompletionConnector, @unchecked Senda
     func fetchModelId() -> String { "scripted" }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "scripted", attributes: [:]) }
+    func cancel() {}
 }
 
 private func weatherPlugin() -> Plugin {
@@ -321,6 +322,7 @@ private final class CountingScriptedConnector: ChatCompletionConnector, @uncheck
     func fetchModelId() -> String { "counting" }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "counting", attributes: [:]) }
+    func cancel() {}
 }
 
 @Suite("Streaming AFC — single connector call")
@@ -401,6 +403,7 @@ struct StreamingAfcCancellationTests {
             func fetchModelId() -> String { "slow" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "slow", attributes: [:]) }
+            func cancel() {}
         }
         let connector = SlowConnector()
         let kernel = try buildKernel(connector)
@@ -429,6 +432,7 @@ struct StreamingAfcCancellationTests {
             func fetchModelId() -> String { "blocking" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "blocking", attributes: [:]) }
+            func cancel() {}
         }
         let kernel = try buildKernel(BlockingConnector(), plugin: weatherPlugin())
         let afc = AutoFunctionCalling()

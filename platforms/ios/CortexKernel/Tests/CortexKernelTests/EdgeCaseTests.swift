@@ -15,6 +15,7 @@ private final class StaticConnector: ChatCompletionConnector {
     func fetchModelId() -> String { "static" }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "static", attributes: [:]) }
+    func cancel() {}
 }
 
 private final class AlwaysToolConnector: ChatCompletionConnector, @unchecked Sendable {
@@ -31,6 +32,7 @@ private final class AlwaysToolConnector: ChatCompletionConnector, @unchecked Sen
     func fetchModelId() -> String { "always-tool" }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "always-tool", attributes: [:]) }
+    func cancel() {}
 }
 
 private func echoPlugin() -> Plugin {
@@ -116,6 +118,7 @@ struct PluginVisibilityTests {
             func fetchModelId() -> String { "capture" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "capture", attributes: [:]) }
+            func cancel() {}
         }
         let connector = CapturingConnector()
         let kernel = try CortexKernel.builder()
@@ -146,6 +149,7 @@ struct EmptyPromptEdgeCaseTests {
             func fetchModelId() -> String { "ok" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(OkConnector()).build())
         let response = try agent.invoke(userMessage: "")
@@ -162,6 +166,7 @@ struct EmptyPromptEdgeCaseTests {
             func fetchModelId() -> String { "ok" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "ok", attributes: [:]) }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(OkConnector()).build())
         let response = try agent.invoke(userMessage: "   \t\n")
@@ -185,6 +190,7 @@ struct ConnectorErrorEdgeCaseTests {
             func fetchModelId() -> String { "broken" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(BrokenConnector()).build())
         let response = try agent.invoke(userMessage: "trigger")
@@ -204,6 +210,7 @@ struct ConnectorErrorEdgeCaseTests {
             func fetchModelId() -> String { "broken" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "broken", attributes: [:]) }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(BrokenConnector()).build())
         var caught = false
@@ -231,6 +238,7 @@ struct EmptyStreamResponseTests {
             func fetchModelId() -> String { "empty" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "empty", attributes: [:]) }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(EmptyStreamConnector()).build())
         var chunks: [StreamChunk] = []
@@ -268,6 +276,7 @@ struct EmptyToolResultTests {
             func fetchModelId() -> String { "two-turn" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two-turn", attributes: [:]) }
+            func cancel() {}
         }
 
         let agent = ChatCompletionAgent(
@@ -297,6 +306,7 @@ struct SequentialInvocationTests {
             func fetchModelId() -> String { "counting" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "counting", attributes: [:]) }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(CountingConnector()).build())
 
@@ -335,6 +345,7 @@ struct FunctionResultFailureTests {
             func fetchModelId() -> String { "two-turn" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two-turn", attributes: [:]) }
+            func cancel() {}
         }
 
         let kernel = try CortexKernel.builder()

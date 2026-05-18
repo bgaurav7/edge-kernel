@@ -39,6 +39,7 @@ private final class FixedConnector: ChatCompletionConnector {
     func fetchModelId() -> String { modelIdStr }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: modelIdStr, attributes: [:]) }
+    func cancel() {}
 }
 
 /// First call returns a tool call; second returns text.
@@ -82,6 +83,7 @@ private final class ToolThenTextConnector: ChatCompletionConnector, @unchecked S
     func fetchModelId() -> String { "tool-model" }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "tool-model", attributes: [:]) }
+    func cancel() {}
 }
 
 private func makeEchoPlugin() -> Plugin {

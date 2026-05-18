@@ -17,6 +17,7 @@ private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable 
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "echo", attributes: [:]) }
     func fetchModelId() -> String { "echo" }
     func fetchAttributes() -> [String: String] { [:] }
+    func cancel() {}
 }
 
 private final class SettingsCapturingConnector: ChatCompletionConnector, @unchecked Sendable {
@@ -33,6 +34,7 @@ private final class SettingsCapturingConnector: ChatCompletionConnector, @unchec
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "capture", attributes: [:]) }
     func fetchModelId() -> String { "capture" }
     func fetchAttributes() -> [String: String] { [:] }
+    func cancel() {}
 }
 
 @Suite("KernelPromptTemplate")

@@ -90,9 +90,11 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         )
         let sendableConnector = SendableChatConnector(connector)
         return AsyncThrowingStream { continuation in
-            Task {
+            let task = Task {
                 do {
                     for _ in 0..<maxIterations {
+                        try Task.checkCancellation()  // check before each model round-trip
+
                         let toolAssembler = ToolCallChunkAssembler()
                         var lastFinishReason: FinishReason?
 
@@ -115,6 +117,8 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                             return
                         }
 
+                        try Task.checkCancellation()  // check before plugin execution
+
                         let toolCalls = toolAssembler.finalizeInference()
                         try processToolCalls(
                             toolCalls,
@@ -128,6 +132,9 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                     continuation.finish(throwing: error)
                 }
             }
+            // Cancel the inner task when the consumer abandons the stream so
+            // native inference stops and does not run unobserved.
+            continuation.onTermination = { @Sendable _ in task.cancel() }
         }
     }
 

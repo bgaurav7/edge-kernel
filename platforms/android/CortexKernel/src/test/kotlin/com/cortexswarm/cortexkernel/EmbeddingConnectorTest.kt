@@ -33,6 +33,7 @@ class EmbeddingConnectorTest {
         override fun fetchModelId(): String = modelId
 
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private val connector = StubEmbeddingConnector()

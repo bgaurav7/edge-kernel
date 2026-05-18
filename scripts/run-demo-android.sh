@@ -277,7 +277,8 @@ wait_for_boot_completed || exit 1
 require_cortexkernel_maven_local
 
 cd "${DEMO_ANDROID}" || exit 1
-./gradlew ':app:assembleDebug'
+# --no-daemon: do not leave a Gradle JVM running after the build (see test-android.sh).
+./gradlew ':app:assembleDebug' --no-daemon
 
 APK="${DEMO_ANDROID}/app/build/outputs/apk/debug/app-debug.apk"
 if [[ ! -f "$APK" ]]; then

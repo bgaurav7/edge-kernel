@@ -28,6 +28,7 @@ private final class StubEmbeddingConnector: EmbeddingConnector, @unchecked Senda
 
     func fetchModelId() -> String { modelId }
     func fetchAttributes() -> [String: String] { [:] }
+    func cancel() {}
 }
 
 private let connector = StubEmbeddingConnector()

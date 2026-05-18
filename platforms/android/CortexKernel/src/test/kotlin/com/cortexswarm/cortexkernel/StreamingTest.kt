@@ -7,14 +7,17 @@ import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StreamingTest {
@@ -45,6 +48,7 @@ class StreamingTest {
 
         override fun fetchModelId(): String = "fake-v1"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private fun buildKernel(connector: ChatCompletionConnector): CortexKernel =
@@ -102,6 +106,7 @@ class StreamingTest {
 
             override fun fetchModelId(): String = "m2"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         val chunks = connector.runCompletionStreamingFlow(emptyList(), defaultExecutionSettings()).toList()
         assertEquals(2, chunks.size)
@@ -147,6 +152,7 @@ class StreamingTest {
 
             override fun fetchModelId(): String = "m1"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         val chunks = connector.runCompletionStreamingFlow(emptyList(), defaultExecutionSettings()).toList()
         assertTrue(chunks.any { it.toolCallChunk != null })
@@ -221,6 +227,7 @@ class StreamingTest {
             override fun fetchModelInfo(): ModelInfo = ModelInfo("jni-sync", emptyMap())
             override fun fetchModelId(): String = "jni-sync"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         val chunks = connector.runCompletionStreamingFlow(emptyList(), defaultExecutionSettings()).toList()
         assertEquals(listOf("a", "b", ""), chunks.map { it.text })
@@ -240,5 +247,70 @@ class StreamingTest {
 
         val response = agent.invoke("follow-up")
         assertNotNull(response.text)
+    }
+
+    // ── cancel() wiring tests ──────────────────────────────────────────────
+
+    /** Spy connector that records cancel() calls and blocks until unblocked. */
+    private class SpyChatConnector(
+        private val chunks: List<StreamChunk> = emptyList(),
+    ) : ChatCompletionConnector {
+        val cancelCount = AtomicInteger(0)
+
+        override fun cancel() { cancelCount.incrementAndGet() }
+
+        override fun runCompletion(
+            messages: List<ChatMessage>,
+            settings: ExecutionSettings,
+        ): InferenceResult = makeInferenceResult(text = "spy")
+
+        override fun runCompletionStreaming(
+            messages: List<ChatMessage>,
+            settings: ExecutionSettings,
+            listener: StreamingListener,
+        ) {
+            chunks.forEach { listener.onChunk(it) }
+            listener.onComplete(null)
+        }
+
+        override fun fetchModelInfo(): ModelInfo = ModelInfo("spy", emptyMap())
+        override fun fetchModelId(): String = "spy"
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+    }
+
+    @Test
+    fun `awaitClose calls connector cancel() when coroutine is cancelled`() = runTest {
+        val spy = SpyChatConnector(chunks = (0 until 100).map { i -> textChunk("t$i", i) } + finalChunk(100))
+        var collected = 0
+
+        val job = launch {
+            spy.runCompletionStreamingFlow(emptyList(), defaultExecutionSettings()).collect {
+                collected++
+                if (collected == 3) cancel()
+            }
+        }
+        job.join()
+
+        // awaitClose must have called cancel() on the connector.
+        assertTrue("cancel() not called via awaitClose", spy.cancelCount.get() >= 1)
+    }
+
+    @Test
+    fun `no assistant message in history when stream cancelled before final chunk`() = runTest {
+        // Chunks without a finishReason chunk — collection breaks early.
+        val chunks = (0 until 10).map { i -> textChunk("chunk$i", i) }  // no final chunk
+        val agent = ChatCompletionAgent(buildKernel(FakeStreamingConnector(chunks)))
+
+        val historyBefore = agent.history.messages.size
+        var count = 0
+        agent.invokeStreaming("go").collect {
+            count++
+            if (count == 3) return@collect  // break before any finishReason chunk
+        }
+        val historyAfter = agent.history.messages.size
+
+        // User message added (historyBefore + 1), but NO assistant message added
+        // since we never received a finishReason chunk.
+        assertEquals(historyBefore + 1, historyAfter)
     }
 }

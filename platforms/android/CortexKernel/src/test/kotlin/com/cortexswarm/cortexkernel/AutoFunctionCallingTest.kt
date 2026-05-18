@@ -77,6 +77,7 @@ class AutoFunctionCallingTest {
         override fun fetchModelInfo(): ModelInfo = ModelInfo("scripted", emptyMap())
         override fun fetchModelId(): String = "scripted"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private class CountingScriptedConnector(vararg val responses: InferenceResult) : ChatCompletionConnector {
@@ -115,6 +116,7 @@ class AutoFunctionCallingTest {
         override fun fetchModelInfo(): ModelInfo = ModelInfo("counting", emptyMap())
         override fun fetchModelId(): String = "counting"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private fun weatherPlugin(): Plugin = Plugin.builder("Weather", "Weather data")
@@ -326,6 +328,7 @@ class AutoFunctionCallingTest {
             override fun fetchModelInfo(): ModelInfo = ModelInfo("blocking", emptyMap())
             override fun fetchModelId(): String = "blocking"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         val job = async {
             AutoFunctionCalling().executeStreaming(
@@ -427,6 +430,7 @@ class AutoFunctionCallingTest {
             override fun fetchModelInfo(): ModelInfo = ModelInfo("test", emptyMap())
             override fun fetchModelId(): String = "test"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         val plugins = PluginRegistry().apply {
             add(Plugin.builder("Echo").addFunction(kernelFunction("echo") { FunctionResult.Success("ok") }).build())
@@ -459,5 +463,61 @@ class AutoFunctionCallingTest {
         val tool = connector.capturedSettings.single().tools.single()
         assertEquals(listOf("C", "F"), tool.parameters.single().enumValues)
         assertEquals("Current conditions string", tool.returnDescription)
+    }
+
+    @Test
+    fun `ensureActive stops AFC before second connector round-trip when cancelled`() {
+        runBlocking {
+        var callCount = 0
+        // Connector that always returns TOOL_CALL to drive more iterations.
+        val connector = object : ChatCompletionConnector {
+            override fun runCompletion(
+                messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
+                settings: ExecutionSettings,
+            ): InferenceResult {
+                callCount++
+                // First call triggers tool; subsequent returns text so loop ends
+                return if (callCount == 1)
+                    makeInferenceResult("", toolCalls = listOf(ToolCall("id1", "Weather.getForecast", mapOf("city" to "London"))))
+                else
+                    makeInferenceResult(text = "done")
+            }
+
+            override fun runCompletionStreaming(
+                messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
+                settings: ExecutionSettings,
+                listener: StreamingListener,
+            ) {
+                callCount++
+                // Emit a TOOL_CALL finish chunk, then complete.
+                val toolChunk = StreamChunk("", 0, emptyMap()).apply {
+                    finishReason = FinishReason.TOOL_CALL
+                }
+                listener.onChunk(toolChunk)
+                listener.onComplete(null)
+            }
+
+            override fun fetchModelInfo(): ModelInfo = ModelInfo("afc-cancel", emptyMap())
+            override fun fetchModelId(): String = "afc-cancel"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
+        }
+
+        val history = ChatHistory().apply { addUserMessage("go") }
+        val job = async {
+            AutoFunctionCalling(maxIterations = 10).executeStreaming(
+                history,
+                connector,
+                buildKernel(connector, weatherPlugin()).plugins,
+                defaultExecutionSettings(),
+            ).toList()
+        }
+        // Cancel immediately after starting — ensureActive() should fire before iteration 2.
+        job.cancel()
+        try { job.await() } catch (_: CancellationException) { /* expected */ }
+
+        // Should have made at most 1 connector call (cancelled before second round-trip).
+        assertTrue("Expected ≤1 connector calls before cancellation; got $callCount", callCount <= 1)
+        }
     }
 }

@@ -95,8 +95,11 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 | Final chunk has `isFinal == true` | ✅ | ✅ |
 | Partial text is assembled correctly (no dropped characters) | ✅ | ✅ |
 | Cancelling mid-stream does not crash the app | ✅ | ✅ |
-| Partial text is committed to history after cancellation | ✅ | ✅ |
-| A subsequent `invoke` after a cancelled stream reflects partial history correctly | ✅ | ✅ |
+| `connector.cancel()` is called when the coroutine/Task is cancelled (`awaitClose`/`onTermination`) | ✅ | ✅ |
+| Native context emits `FinishReason.CANCELLED` chunk before `on_error` | ✅ | ✅ |
+| `CancellationException` / `CancellationError` propagates (not generic error) | ✅ | ✅ |
+| **Partial text is NOT committed to history after cancellation** (only terminal turns are committed) | ✅ | ✅ |
+| A subsequent `invoke` after a cancelled stream succeeds with clean history (user-only) | ✅ | ✅ |
 | `invokeStreaming` with rendered template prompt streams correctly | ✅ | ✅ |
 | Non-streaming connector falls back to single-chunk flow | ✅ | ✅ |
 

@@ -32,6 +32,7 @@ private final class FakeStreamingConnector: ChatCompletionConnector, @unchecked 
     func fetchModelId() -> String { "fake-v1" }
     func fetchAttributes() -> [String: String] { [:] }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fake-v1", attributes: [:]) }
+    func cancel() {}
 }
 
 private func buildKernel(_ connector: any ChatCompletionConnector) throws -> CortexKernel {
@@ -88,6 +89,7 @@ struct StreamingFallbackTests {
             func fetchModelId() -> String { "plain" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "plain", attributes: [:]) }
+            func cancel() {}
         }
         let connector = PlainConnector()
         var collected: [StreamChunk] = []
@@ -124,6 +126,7 @@ struct StreamingFallbackTests {
             func fetchModelId() -> String { "m1" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "m1", attributes: [:]) }
+            func cancel() {}
         }
         var collected: [StreamChunk] = []
         for try await chunk in ToolConnector().runCompletionStreaming(
@@ -228,6 +231,7 @@ struct ConnectorStreamingFlowTests {
             func fetchModelId() -> String { "jni-sync" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "jni-sync", attributes: [:]) }
+            func cancel() {}
         }
         let connector = SyncConnector()
         var texts: [String] = []
@@ -239,6 +243,37 @@ struct ConnectorStreamingFlowTests {
 }
 
 // MARK: - Cancellation
+
+// Spy connector that counts cancel() calls.
+private final class SpyStreamingConnector: ChatCompletionConnector, @unchecked Sendable {
+    private let chunks: [StreamChunk]
+    var cancelCallCount: Int = 0
+
+    init(chunks: [StreamChunk] = []) {
+        self.chunks = chunks
+    }
+
+    func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
+        makeInferenceResult(text: "spy")
+    }
+
+    func runCompletionStreaming(
+        history: [ChatMessage],
+        settings: ExecutionSettings,
+        listener: any StreamingListener
+    ) {
+        for chunk in chunks {
+            listener.onChunk(chunk: chunk)
+        }
+        listener.onComplete(usage: nil)
+    }
+
+    func cancel() { cancelCallCount += 1 }
+
+    func fetchModelId() -> String { "spy" }
+    func fetchAttributes() -> [String: String] { [:] }
+    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "spy", attributes: [:]) }
+}
 
 @Suite("Streaming cancellation")
 struct StreamingCancellationTests {
@@ -263,5 +298,47 @@ struct StreamingCancellationTests {
 
         let response = try agent.invoke(userMessage: "follow-up")
         #expect(!response.text.isEmpty || response.text.isEmpty)
+    }
+
+    @Test("onTermination calls connector.cancel() when Task is cancelled")
+    func onTerminationCallsCancel() async throws {
+        let spy = SpyStreamingConnector(chunks: (0..<100).map { i in
+            StreamChunk(text: "t\(i)", index: Int32(i), metadata: [:])
+        })
+
+        let task = Task {
+            var count = 0
+            for try await _ in spy.runCompletionStreamingAsync(
+                history: [],
+                settings: defaultExecutionSettings()
+            ) {
+                count += 1
+                if count == 3 { break }
+            }
+        }
+        _ = try await task.value
+
+        #expect(spy.cancelCallCount >= 1, "connector.cancel() must be called via onTermination")
+    }
+
+    @Test("no assistant message in history when stream cancelled before final chunk")
+    func noAssistantMessageOnMidStreamCancel() async throws {
+        // Chunks without any finishReason chunk — break before terminal
+        let chunks: [StreamChunk] = (0..<10).map { i in
+            StreamChunk(text: "chunk\(i)", index: Int32(i), metadata: [:])
+        }
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: chunks)))
+
+        let userMsgCountBefore = agent.history.messages.count
+        var count = 0
+        for try await _ in try agent.invokeStreaming(userMessage: "go") {
+            count += 1
+            if count == 3 { break }
+        }
+        let historyCountAfter = agent.history.messages.count
+
+        // User message added, but NO assistant message since no finishReason chunk arrived.
+        #expect(historyCountAfter == userMsgCountBefore + 1,
+                "Expected only user message in history; got \(historyCountAfter - userMsgCountBefore) new rows")
     }
 }

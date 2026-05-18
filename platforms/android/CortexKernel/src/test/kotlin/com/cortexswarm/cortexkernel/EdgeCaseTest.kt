@@ -54,8 +54,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val kernel = CortexKernel.builder()
             .withChatCompletion(connector)
             .withPlugin(echoPlugin())
@@ -107,8 +108,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val kernel = CortexKernel.builder()
             .withChatCompletion(connector)
             .withPlugin(echoPlugin())
@@ -132,8 +134,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val response = agent.invoke("")
         assertNotNull(response)
@@ -150,8 +153,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val response = agent.invoke("   ")
         assertNotNull(response)
@@ -169,8 +173,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         agent.invoke("trigger")
     }
@@ -189,8 +194,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         var caught = false
         try {
@@ -220,8 +226,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
         val chunks = agent.invokeStreaming("empty").toList()
         assertEquals(1, chunks.size)
@@ -249,8 +256,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val kernel = CortexKernel.builder().withChatCompletion(connector).withPlugin(emptyPlugin).build()
         val agent = ChatCompletionAgent(kernel = kernel)
 
@@ -274,8 +282,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
         val agent = ChatCompletionAgent(CortexKernel.builder().withChatCompletion(connector).build())
 
         val r1 = agent.invoke("first")
@@ -312,8 +321,9 @@ class EdgeCaseTest {
             }
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-        }
+        override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
+    }
 
         val kernel = CortexKernel.builder()
             .withChatCompletion(connector)

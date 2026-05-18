@@ -148,7 +148,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         }
 
         return AsyncThrowingStream { continuation in
-            Task {
+            let task = Task {
                 do {
                     for try await chunk in source {
                         continuation.yield(chunk)
@@ -178,6 +178,9 @@ public final class ChatCompletionAgent: @unchecked Sendable {
                     continuation.finish(throwing: error)
                 }
             }
+            // Cancel the inner task when the consumer abandons the stream so
+            // native inference stops and does not run unobserved.
+            continuation.onTermination = { @Sendable _ in task.cancel() }
         }
     }
 

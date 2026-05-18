@@ -7,6 +7,7 @@ import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.plugins.FunctionResult
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 
@@ -92,6 +93,8 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
         val settingsWithTools = copySettingsWithTools(settings, toolDefinitions)
 
         for (iteration in 0 until maxIterations) {
+            ensureActive()  // check cancellation before each model round-trip
+
             val toolAssembler = ToolCallChunkAssembler()
             var lastFinishReason: FinishReason? = null
 
@@ -104,6 +107,8 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             if (lastFinishReason != FinishReason.TOOL_CALL) {
                 return@channelFlow
             }
+
+            ensureActive()  // check cancellation before plugin execution
 
             val toolCalls = toolAssembler.finalizeInference()
             history.addAssistantWithToolCallsMessage(toolCalls)

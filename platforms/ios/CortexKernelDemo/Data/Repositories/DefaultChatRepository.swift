@@ -96,6 +96,9 @@ func generateEmbedding(text: String) async throws -> [Float] {
 }
 
     func stopGeneration() {
+        // Cancel at the native connector level so blocking runCompletion() calls
+        // also receive the stop signal, not just the Task wrapping them.
+        chatConnector.cancel()
         streamingTask?.cancel()
         streamingTask = nil
         messages = messages.map { msg in
@@ -515,6 +518,6 @@ func generateEmbedding(text: String) async throws -> [Float] {
     }
 
     func memoryModuleSmokeGreet() -> String {
-        MemoryConnectorFactory.memory(name: "demo").greet(lang: .EN)
+        MemoryConnectorFactory.memory(name: "demo").greet(lang: .en)
     }
 }

@@ -287,6 +287,9 @@ class ChatRepositoryImpl(
     }
 
     override fun stopGeneration() {
+        // Cancel at the native connector level so blocking runCompletion() calls
+        // also receive the stop signal, not just the coroutine wrapping them.
+        try { kernel.getRequiredService<ChatCompletionConnector>().cancel() } catch (_: Exception) {}
         streamingJob?.cancel()
     }
 

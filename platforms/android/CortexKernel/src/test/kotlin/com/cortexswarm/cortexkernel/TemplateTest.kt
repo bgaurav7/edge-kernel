@@ -39,6 +39,7 @@ class TemplateTest {
         override fun fetchModelInfo(): ModelInfo = stubModelInfo
         override fun fetchModelId(): String = "stub"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private fun kernel(connector: ChatCompletionConnector) =
@@ -178,6 +179,7 @@ class TemplateTest {
             override fun fetchModelInfo(): ModelInfo = stubModelInfo
             override fun fetchModelId(): String = "stub"
             override fun fetchAttributes(): Map<String, String> = emptyMap()
+            override fun cancel() {}
         }
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         val template = KernelPromptTemplate(template = "Test")

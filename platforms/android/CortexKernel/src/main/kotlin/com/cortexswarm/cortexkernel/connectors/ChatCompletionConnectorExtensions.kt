@@ -13,10 +13,14 @@ fun ChatCompletionConnector.runCompletionStreamingFlow(
     settings: ExecutionSettings
 ): Flow<StreamChunk> = callbackFlow {
     var lastIndex = 0
+    // Track whether the last chunk had CANCELLED finish reason so onError can
+    // be mapped to CancellationException instead of a generic error.
+    var lastFinishReason: FinishReason? = null
 
     val listener = object : StreamingListener {
         override fun onChunk(chunk: StreamChunk) {
             lastIndex = chunk.index
+            lastFinishReason = chunk.finishReason
             trySend(chunk)
         }
 
@@ -30,10 +34,16 @@ fun ChatCompletionConnector.runCompletionStreamingFlow(
         }
 
         override fun onError(message: String) {
-            val detail = message.ifBlank {
-                "Native connector returned an error during streaming."
+            if (lastFinishReason == FinishReason.CANCELLED) {
+                // Native side emitted a CANCELLED chunk before on_error — propagate
+                // as CancellationException so coroutine structured concurrency is correct.
+                close(kotlinx.coroutines.CancellationException("streaming cancelled"))
+            } else {
+                val detail = message.ifBlank {
+                    "Native connector returned an error during streaming."
+                }
+                close(Exception(detail))
             }
-            close(Exception(detail))
         }
     }
 
@@ -44,6 +54,7 @@ fun ChatCompletionConnector.runCompletionStreamingFlow(
     // callbackFlow keeps the block open until close() is called.
 
     awaitClose {
-        // Nothing to clean up specifically as the native layer manages itself.
+        // Signal native layer to stop generation when the coroutine is cancelled.
+        cancel()
     }
 }.flowOn(Dispatchers.IO)

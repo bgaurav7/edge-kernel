@@ -47,6 +47,8 @@ private final class RecordingConnector: ChatCompletionConnector, @unchecked Send
     func fetchAttributes() -> [String: String] {
         attributes
     }
+
+    func cancel() {}
 }
 
 @Suite("ChatCompletionAgent")

@@ -86,11 +86,12 @@ public extension ChatCompletionConnector {
         settings: ExecutionSettings
     ) -> AsyncThrowingStream<StreamChunk, Error> {
         AsyncThrowingStream { continuation in
-            continuation.onTermination = { @Sendable _ in
-                // Cooperative cancel: native connectors may ignore this; stream still finishes promptly.
-            }
+            // Track whether the last chunk had CANCELLED finish reason so onError
+            // can be mapped to CancellationError instead of a generic error.
+            var lastFinishReason: FinishReason? = nil
             let listener = StreamingListenerBridge(
                 onChunk: { chunk in
+                    lastFinishReason = chunk.finishReason ?? lastFinishReason
                     continuation.yield(chunk)
                 },
                 onComplete: { usage in
@@ -101,18 +102,34 @@ public extension ChatCompletionConnector {
                     continuation.finish()
                 },
                 onError: { message in
-                    let detail = message.isEmpty
-                        ? "Native connector returned an error during streaming."
-                        : message
-                    continuation.finish(throwing: NSError(
-                        domain: "CortexKernel",
-                        code: -1,
-                        userInfo: [NSLocalizedDescriptionKey: detail]
-                    ))
+                    if lastFinishReason == .cancelled {
+                        // Native side emitted a CANCELLED chunk — map to CancellationError
+                        // so Swift structured concurrency propagates correctly.
+                        continuation.finish(throwing: CancellationError())
+                    } else {
+                        let detail = message.isEmpty
+                            ? "Native connector returned an error during streaming."
+                            : message
+                        continuation.finish(throwing: NSError(
+                            domain: "CortexKernel",
+                            code: -1,
+                            userInfo: [NSLocalizedDescriptionKey: detail]
+                        ))
+                    }
                 }
             )
-            
-            self.runCompletionStreaming(history: history, settings: settings, listener: listener)
+
+            let connector = SendableChatConnector(self)
+            continuation.onTermination = { @Sendable _ in
+                // Signal native layer to stop generation when the Task is cancelled.
+                connector.connector.cancel()
+            }
+
+            connector.connector.runCompletionStreaming(
+                history: history,
+                settings: settings,
+                listener: listener
+            )
         }
     }
 }

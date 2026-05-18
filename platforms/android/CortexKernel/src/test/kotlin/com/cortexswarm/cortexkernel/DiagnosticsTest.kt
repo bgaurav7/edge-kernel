@@ -51,6 +51,7 @@ class DiagnosticsTest {
 
         override fun fetchModelId(): String = modelId
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private class ToolThenTextConnector(
@@ -102,6 +103,7 @@ class DiagnosticsTest {
 
         override fun fetchModelId(): String = "tool-model"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private fun echoPlugin(): Plugin = Plugin.builder("echo", "Echoes input")

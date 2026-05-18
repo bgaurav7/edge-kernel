@@ -47,6 +47,7 @@ class AgentTest {
 
         override fun fetchModelId(): String = modelId ?: "test-model"
         override fun fetchAttributes(): Map<String, String> = emptyMap()
+        override fun cancel() {}
     }
 
     private fun kernel(connector: ChatCompletionConnector) =

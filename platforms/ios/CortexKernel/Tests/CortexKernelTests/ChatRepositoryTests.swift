@@ -24,6 +24,7 @@ private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable 
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "echo-v1", attributes: [:]) }
     func fetchModelId() -> String { "echo-v1" }
     func fetchAttributes() -> [String: String] { [:] }
+    func cancel() {}
 }
 
 private struct TestError: Error { let message: String }
@@ -35,6 +36,7 @@ private final class FailingConnector: ChatCompletionConnector {
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fail", attributes: [:]) }
     func fetchModelId() -> String { "fail" }
     func fetchAttributes() -> [String: String] { [:] }
+    func cancel() {}
 }
 
 private final class ScriptedConnector: ChatCompletionConnector, @unchecked Sendable {
@@ -61,6 +63,7 @@ private final class ScriptedConnector: ChatCompletionConnector, @unchecked Senda
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "scripted", attributes: [:]) }
     func fetchModelId() -> String { "scripted" }
     func fetchAttributes() -> [String: String] { [:] }
+    func cancel() {}
 }
 
 private func echoPlugin() -> Plugin {
@@ -178,6 +181,7 @@ struct StreamingAgentTests {
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "m1", attributes: [:]) }
             func fetchModelId() -> String { "m1" }
             func fetchAttributes() -> [String: String] { [:] }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(ChunkConnector()).build())
 
@@ -209,6 +213,7 @@ struct StreamingAgentTests {
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two", attributes: [:]) }
             func fetchModelId() -> String { "two" }
             func fetchAttributes() -> [String: String] { [:] }
+            func cancel() {}
         }
         let connector = TwoChunkConnector()
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(connector).build())
@@ -243,6 +248,7 @@ struct StopGenerationTests {
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "inf", attributes: [:]) }
             func fetchModelId() -> String { "inf" }
             func fetchAttributes() -> [String: String] { [:] }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(InfiniteConnector()).build())
 
@@ -278,6 +284,7 @@ struct AgentErrorHandlingTests {
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fail-stream", attributes: [:]) }
             func fetchModelId() -> String { "fail-stream" }
             func fetchAttributes() -> [String: String] { [:] }
+            func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(FailingStreamConnector()).build())
         var caught = false

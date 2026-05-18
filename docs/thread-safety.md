@@ -129,7 +129,7 @@ agent.reset()   // iOS
 
 ### Android
 
-Cancelling the coroutine scope that collects `invokeStreaming` propagates a `CancellationException` into the flow. The native inference call may finish its current token but no further tokens are emitted. Partial text is committed to history on completion.
+Cancelling the coroutine scope that collects `invokeStreaming` propagates a `CancellationException` into the flow. `awaitClose { cancel() }` in the streaming bridge then calls `connector.cancel()` which propagates to the native C++ layer. The native context emits a `FinishReason.CANCELLED` terminal chunk before `onError`; the bridge maps this to `CancellationException` automatically.
 
 ```kotlin
 val job = viewModelScope.launch(Dispatchers.IO) {
@@ -137,12 +137,14 @@ val job = viewModelScope.launch(Dispatchers.IO) {
         // update UI
     }
 }
-job.cancel()   // stop generation
+job.cancel()   // → awaitClose → connector.cancel() → native cancel
 ```
+
+**History policy:** partial text assembled before cancellation is **not** committed to `ChatHistory`. Only turns that received a terminal `finishReason` chunk are committed.
 
 ### iOS
 
-Cancelling the parent `Task` propagates `CancellationError` into the `AsyncThrowingStream`. The AFC loop checks `Task.checkCancellation()` before each connector round-trip, so cancellation is observed promptly between turns.
+Cancelling the parent `Task` propagates `CancellationError` into the `AsyncThrowingStream`. The `onTermination` handler calls `connector.cancel()`, which propagates to native. The AFC loop checks `Task.checkCancellation()` before each connector round-trip and before tool execution.
 
 ```swift
 let task = Task {
@@ -150,10 +152,12 @@ let task = Task {
         update(chunk)
     }
 }
-task.cancel()   // stop generation
+task.cancel()   // → onTermination → connector.cancel() → native cancel
 ```
 
-**Note:** Cancellation stops new connector round-trips but may not interrupt an in-flight C++ inference call. The current token batch will complete before the cancellation error propagates.
+**History policy:** same as Android — partial text is not committed on cancel.
+
+**Note:** Native inference may complete its current decode batch before stopping. Cancellation latency is bounded and measurable via `cancel_to_idle_ms` in the bench cancel flow.
 
 ---
 
