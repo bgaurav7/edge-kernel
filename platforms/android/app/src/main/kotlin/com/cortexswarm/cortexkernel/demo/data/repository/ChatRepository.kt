@@ -55,4 +55,9 @@ interface ChatRepository {
     ): FunctionInvocationResult
 
     suspend fun generateEmbedding(text: String): List<Float>
+
+    fun getSavedUserContext(): String
+    fun saveUserContext(note: String)
+    fun recallUserContext()
+    fun memoryModuleSmokeGreet(): String
 }

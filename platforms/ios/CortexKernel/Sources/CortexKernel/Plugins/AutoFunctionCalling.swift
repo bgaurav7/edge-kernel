@@ -67,7 +67,14 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             }
         }
 
-        return Outcome(text: "Maximum tool iterations (\(maxIterations)) reached.", usage: totalUsage, toolCallLog: toolLog, iterationCount: maxIterations, thinkingContent: nil)
+        return Outcome(
+            text: "Maximum tool iterations (\(maxIterations)) reached. " +
+                "Increase AgentInvokeOptions.maxToolIterations or simplify the tool loop.",
+            usage: totalUsage,
+            toolCallLog: toolLog,
+            iterationCount: maxIterations,
+            thinkingContent: nil
+        )
     }
 
     public func executeStreaming(

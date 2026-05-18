@@ -214,7 +214,7 @@ class PluginTest {
     fun `KernelBuilder withPlugin makes plugin available on kernel`() {
         val kernel = CortexKernel.builder()
             .withPlugin(echoPlugin())
-            .build()
+            .build(allowMissingChatCompletion = true)
         assertNotNull(kernel.plugins.getPlugin("Echo"))
     }
 
@@ -222,20 +222,20 @@ class PluginTest {
 
     @Test
     fun `plugin function invoke returns Success for valid call`() {
-        val kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+        val kernel = CortexKernel.builder().withPlugin(echoPlugin()).build(allowMissingChatCompletion = true)
         val result = kernel.invokeFunctionForTest("Echo", "echo", mapOf("text" to "hello"))
         assertEquals(FunctionResult.Success("hello"), result)
     }
 
     @Test(expected = PluginNotFoundException::class)
     fun `plugin function invoke throws PluginNotFoundException for unknown plugin`() {
-        val kernel = CortexKernel.builder().build()
+        val kernel = CortexKernel.builder().build(allowMissingChatCompletion = true)
         kernel.invokeFunctionForTest("Ghost", "fn")
     }
 
     @Test(expected = FunctionNotFoundException::class)
     fun `plugin function invoke throws FunctionNotFoundException for unknown function`() {
-        val kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+        val kernel = CortexKernel.builder().withPlugin(echoPlugin()).build(allowMissingChatCompletion = true)
         kernel.invokeFunctionForTest("Echo", "nonexistent")
     }
 
@@ -244,7 +244,7 @@ class PluginTest {
         val plugin = Plugin.builder("Test")
             .addFunction(kernelFunction("fail") { FunctionResult.Error("deliberate") })
             .build()
-        val kernel = CortexKernel.builder().withPlugin(plugin).build()
+        val kernel = CortexKernel.builder().withPlugin(plugin).build(allowMissingChatCompletion = true)
         val result = kernel.invokeFunctionForTest("Test", "fail")
         assertTrue(result is FunctionResult.Error)
     }
@@ -254,7 +254,7 @@ class PluginTest {
         val plugin = Plugin.builder("Test")
             .addFunction(kernelFunction("boom") { throw RuntimeException("BOOM") })
             .build()
-        val kernel = CortexKernel.builder().withPlugin(plugin).build()
+        val kernel = CortexKernel.builder().withPlugin(plugin).build(allowMissingChatCompletion = true)
         kernel.invokeFunctionForTest("Test", "boom")
     }
 
@@ -279,7 +279,7 @@ class PluginTest {
 
         val kernel = CortexKernel.builder()
             .withPlugin(plugin)
-            .build()
+            .build(allowMissingChatCompletion = true)
 
         val result = kernel.invokeFunctionForTest("Calc", "add", mapOf("a" to "3", "b" to "4"))
         assertEquals("7.0", result.getOrThrow())

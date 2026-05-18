@@ -47,4 +47,9 @@ protocol ChatRepository: AnyObject {
         functionName: String,
         arguments: [String: String]
     ) async -> FunctionInvocationResult
+
+    func getSavedUserContext() -> String
+    func saveUserContext(_ note: String)
+    func recallUserContext()
+    func memoryModuleSmokeGreet() -> String
 }

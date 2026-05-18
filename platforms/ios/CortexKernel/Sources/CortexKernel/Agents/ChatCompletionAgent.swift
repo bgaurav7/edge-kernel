@@ -87,9 +87,10 @@ public final class ChatCompletionAgent: @unchecked Sendable {
     public func invoke(
         template: KernelPromptTemplate,
         variables: [String: Any] = [:],
-        options: AgentInvokeOptions = AgentInvokeOptions()
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+        plugins: PluginRegistry? = nil
     ) throws -> AgentResponse {
-        try invoke(userMessage: template.render(variables), options: options)
+        try invoke(userMessage: template.render(variables), options: options, plugins: plugins)
     }
 
     public func invokeJson(userMessage: String, options: AgentInvokeOptions = AgentInvokeOptions()) throws -> AgentResponse {

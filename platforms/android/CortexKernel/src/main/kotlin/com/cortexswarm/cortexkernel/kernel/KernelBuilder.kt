@@ -8,6 +8,7 @@ import com.cortexswarm.cortexkernel.plugins.Plugin
 class KernelBuilder {
     private val services = ServiceRegistry()
     private val plugins = PluginRegistry()
+    private val pluginNames = mutableSetOf<String>()
 
     fun withChatCompletion(connector: ChatCompletionConnector): KernelBuilder {
         services.register(ChatCompletionConnector::class.java, connector)
@@ -20,11 +21,30 @@ class KernelBuilder {
     }
 
     fun withPlugin(plugin: Plugin): KernelBuilder {
+        if (!pluginNames.add(plugin.name)) {
+            throw KernelConfigurationException(
+                "Duplicate plugin name '${plugin.name}'. Each plugin must have a unique name."
+            )
+        }
         plugins.add(plugin)
         return this
     }
 
-    fun build(): CortexKernel {
+    /**
+     * @param allowMissingChatCompletion When true, builds without a [ChatCompletionConnector]
+     *   (e.g. embedding-only kernels).
+     */
+    fun build(allowMissingChatCompletion: Boolean = false): CortexKernel {
+        if (!allowMissingChatCompletion &&
+            services.getOrNull(ChatCompletionConnector::class.java) == null
+        ) {
+            throw KernelConfigurationException(
+                """
+                No ChatCompletionConnector registered.
+                Call KernelBuilder.withChatCompletion(...) before build().
+                """.trimIndent()
+            )
+        }
         return CortexKernel(services, plugins)
     }
 }

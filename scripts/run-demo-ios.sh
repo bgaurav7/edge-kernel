@@ -96,6 +96,25 @@ xcodebuild_iphone_sim_destinations() {
     | grep -F 'name:iPhone' || true
 }
 
+diagnose_missing_ios_destinations() {
+  local raw missing_sdk
+  raw="$(xcodebuild -project "${PROJECT}" -scheme "${SCHEME}" -showdestinations 2>&1 || true)"
+  missing_sdk="$(printf '%s\n' "$raw" | grep -oE 'iOS [0-9.]+ is not installed' | head -1 || true)"
+  if [[ -n "$missing_sdk" ]]; then
+    printf '%s\n' "ERROR: ${missing_sdk} in this Xcode install." >&2
+    printf '%s\n' "Install it: Xcode → Settings → Platforms → iOS → Get, or run:" >&2
+    printf '%s\n' "  xcodebuild -downloadPlatform iOS" >&2
+    return 0
+  fi
+  if ! xcrun simctl list runtimes 2>/dev/null | grep -q 'iOS'; then
+    printf '%s\n' "ERROR: No iOS Simulator runtime is installed (xcrun simctl list runtimes is empty)." >&2
+    printf '%s\n' "Install iOS in Xcode → Settings → Platforms, then retry make dev i." >&2
+    return 0
+  fi
+  printf '%s\n' "No iPhone Simulator destinations from xcodebuild for scheme ${SCHEME}." >&2
+  printf '%s\n' "Open ${PROJECT} in Xcode and confirm the scheme supports iOS Simulator." >&2
+}
+
 pick_simulator() {
   local prefer_name="$1"
   local dest_lines line
@@ -105,8 +124,7 @@ pick_simulator() {
 
   dest_lines="$(xcodebuild_iphone_sim_destinations)"
   if [[ -z "$dest_lines" ]]; then
-    printf '%s\n' "No iPhone Simulator destinations from xcodebuild for scheme ${SCHEME}." >&2
-    printf '%s\n' "Open ${PROJECT} in Xcode and confirm the scheme supports iOS Simulator." >&2
+    diagnose_missing_ios_destinations >&2
     return 1
   fi
 

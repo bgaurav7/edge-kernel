@@ -39,6 +39,27 @@ class KernelPromptTemplate(
         return result
     }
 
+    /** Variable names in [template] still unresolved after [render]. */
+    fun missingVariables(variables: Map<String, Any>): List<String> =
+        this.variables.filter { name -> render(variables).contains("{{$name}}") }
+
+    /** @throws TemplateValidationException when required variables are missing. */
+    fun validate(variables: Map<String, Any>) {
+        val missing = missingVariables(variables)
+        if (missing.isNotEmpty()) {
+            throw TemplateValidationException(
+                "Missing required template variables: ${missing.joinToString(", ")}. " +
+                    "Provide values for: ${missing.joinToString { "{{$it}}" }}."
+            )
+        }
+    }
+
+    /** Renders after [validate]; throws [TemplateValidationException] on missing keys. */
+    fun renderStrict(variables: Map<String, Any>): String {
+        validate(variables)
+        return render(variables)
+    }
+
     companion object {
         /**
          * Creates a [KernelPromptTemplate] from a raw template string with an auto-generated name.

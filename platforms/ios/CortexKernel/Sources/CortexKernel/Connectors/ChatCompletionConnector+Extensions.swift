@@ -77,7 +77,18 @@ public extension ChatCompletionConnector {
         history: [ChatMessage],
         settings: ExecutionSettings
     ) -> AsyncThrowingStream<StreamChunk, Error> {
+        runCompletionStreamingAsync(history: history, settings: settings)
+    }
+
+    /// Idiomatic alias for ``runCompletionStreaming(history:settings:)``.
+    func runCompletionStreamingAsync(
+        history: [ChatMessage],
+        settings: ExecutionSettings
+    ) -> AsyncThrowingStream<StreamChunk, Error> {
         AsyncThrowingStream { continuation in
+            continuation.onTermination = { @Sendable _ in
+                // Cooperative cancel: native connectors may ignore this; stream still finishes promptly.
+            }
             let listener = StreamingListenerBridge(
                 onChunk: { chunk in
                     continuation.yield(chunk)
@@ -90,7 +101,14 @@ public extension ChatCompletionConnector {
                     continuation.finish()
                 },
                 onError: { message in
-                    continuation.finish(throwing: NSError(domain: "ChatCompletionConnector", code: -1, userInfo: [NSLocalizedDescriptionKey: message]))
+                    let detail = message.isEmpty
+                        ? "Native connector returned an error during streaming."
+                        : message
+                    continuation.finish(throwing: NSError(
+                        domain: "CortexKernel",
+                        code: -1,
+                        userInfo: [NSLocalizedDescriptionKey: detail]
+                    ))
                 }
             )
             

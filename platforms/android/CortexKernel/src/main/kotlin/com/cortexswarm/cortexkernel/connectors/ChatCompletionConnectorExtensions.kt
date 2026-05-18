@@ -30,7 +30,10 @@ fun ChatCompletionConnector.runCompletionStreamingFlow(
         }
 
         override fun onError(message: String) {
-            close(Exception(message))
+            val detail = message.ifBlank {
+                "Native connector returned an error during streaming."
+            }
+            close(Exception(detail))
         }
     }
 

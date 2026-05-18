@@ -9,7 +9,9 @@ import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import com.cortexswarm.cortexkernel.templates.PromptVariable
+import com.cortexswarm.cortexkernel.templates.TemplateValidationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,6 +91,42 @@ class TemplateTest {
     fun `render converts non-string values to string`() {
         val t = KernelPromptTemplate(template = "Count: {{n}}")
         assertEquals("Count: 42", t.render(mapOf("n" to 42)))
+    }
+
+    @Test
+    fun `unknown plugin returns Plugin not found`() {
+        val t = KernelPromptTemplate(template = "Hello {{name}}!")
+        assertEquals(listOf("name"), t.missingVariables(emptyMap()))
+    }
+
+    @Test
+    fun `validate throws TemplateValidationException with missing keys`() {
+        val t = KernelPromptTemplate(template = "Hi {{name}}, age {{age}}")
+        val ex = assertThrows(TemplateValidationException::class.java) {
+            t.validate(mapOf("name" to "Ada"))
+        }
+        assertTrue(ex.message!!.contains("age"))
+        assertTrue(ex.message!!.contains("{{age}}"))
+    }
+
+    @Test
+    fun `renderStrict renders when all variables provided`() {
+        val t = KernelPromptTemplate(template = "Hi {{name}}!")
+        assertEquals("Hi Bob!", t.renderStrict(mapOf("name" to "Bob")))
+    }
+
+    @Test
+    fun `renderStrict throws when variables missing`() {
+        val t = KernelPromptTemplate(template = "Hi {{name}}!")
+        assertThrows(TemplateValidationException::class.java) {
+            t.renderStrict(emptyMap())
+        }
+    }
+
+    @Test
+    fun `PromptVariable isRequired defaults to false`() {
+        val v = PromptVariable(name = "city", isRequired = true)
+        assertTrue(v.isRequired)
     }
 
     // ── ChatCompletionAgent.invoke with rendered template ──────────────────

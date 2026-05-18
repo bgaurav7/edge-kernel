@@ -12,6 +12,8 @@ final class SettingsViewModel {
     var showAppliedConfirmation = false
     var showTemplateAppliedConfirmation = false
     var templateError: String?
+    var memoryStatusMessage: String?
+    var savedUserContext: String { repository.getSavedUserContext() }
 
     var templates: [PromptTemplateSummary] { repository.getAvailableTemplates() }
     var selectedTemplate: PromptTemplateSummary? { repository.selectedTemplate }
@@ -115,5 +117,16 @@ final class SettingsViewModel {
 
     func setPluginEnabled(_ pluginName: String, enabled: Bool) {
         repository.setPluginEnabled(pluginName: pluginName, enabled: enabled)
+    }
+
+    func saveUserContext(_ note: String) {
+        repository.saveUserContext(note)
+        memoryStatusMessage = "Saved. Memory module: \(repository.memoryModuleSmokeGreet())"
+    }
+
+    func recallUserContext() {
+        repository.recallUserContext()
+        instructions = repository.instructions
+        memoryStatusMessage = "Recalled into system instructions."
     }
 }

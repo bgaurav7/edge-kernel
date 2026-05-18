@@ -22,4 +22,6 @@ data class SettingsUiState(
     val showDiagnostics: Boolean = true,
     val modelInfo: com.cortexswarm.cortexkernel.connectors.ModelInfo? = null,
     val plugins: List<PluginSummary> = emptyList(),
+    val savedUserContext: String = "",
+    val memoryStatusMessage: String? = null,
 )

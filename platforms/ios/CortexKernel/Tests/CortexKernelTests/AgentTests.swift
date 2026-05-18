@@ -55,7 +55,7 @@ struct AgentTests {
     @Test("invoke inserts system instruction as first message")
     func systemInstructionFirst() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
 
         _ = try agent.invoke(userMessage: "Hello")
@@ -68,7 +68,7 @@ struct AgentTests {
     @Test("invoke with empty instructions skips system message")
     func emptyInstructionsSkipsSystem() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "")
 
         _ = try agent.invoke(userMessage: "Hello")
@@ -79,7 +79,7 @@ struct AgentTests {
     @Test("system instruction inserted only once across multiple turns")
     func systemInsertedOnce() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be concise.")
 
         _ = try agent.invoke(userMessage: "Turn 1")
@@ -91,14 +91,14 @@ struct AgentTests {
 
     @Test("invoke returns connector reply as response text")
     func responseText() throws {
-        let kernel = CortexKernel.builder().withChatCompletion(RecordingConnector(reply: "hello back")).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(RecordingConnector(reply: "hello back")).build()
         let response = try ChatCompletionAgent(kernel: kernel).invoke(userMessage: "hi")
         #expect(response.text == "hello back")
     }
 
     @Test("invoke propagates modelId from fetchModelInfo")
     func modelIdPropagated() throws {
-        let kernel = CortexKernel.builder()
+        let kernel = try CortexKernel.builder()
             .withChatCompletion(RecordingConnector(reply: "ok", modelId: "gemma-3n")).build()
         let response = try ChatCompletionAgent(kernel: kernel).invoke(userMessage: "hello")
         #expect(response.modelId == "gemma-3n")
@@ -106,7 +106,7 @@ struct AgentTests {
 
     @Test("invoke with default modelId returns 'stub'")
     func modelIdDefaultStub() throws {
-        let kernel = CortexKernel.builder().withChatCompletion(RecordingConnector()).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(RecordingConnector()).build()
         let response = try ChatCompletionAgent(kernel: kernel).invoke(userMessage: "hello")
         #expect(response.modelId == "stub")
     }
@@ -114,7 +114,7 @@ struct AgentTests {
     @Test("history grows correctly across turns")
     func historyGrowsAcrossTurns() throws {
         let connector = RecordingConnector(reply: "reply")
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be terse.")
 
         _ = try agent.invoke(userMessage: "First")
@@ -134,7 +134,7 @@ struct AgentTests {
     @Test("assistant reply is stored in history")
     func assistantReplyStored() throws {
         let connector = RecordingConnector(reply: "I am fine")
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
 
         _ = try agent.invoke(userMessage: "How are you?")
@@ -147,7 +147,7 @@ struct AgentTests {
     @Test("custom execution settings forwarded to connector")
     func customSettingsForwarded() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         let settings = makeExecutionSettings(temperature: 0.5, maxTokens: 256)
 
@@ -160,7 +160,7 @@ struct AgentTests {
     @Test("kernel builder to agent response")
     func kernelBuilderToAgentResponse() throws {
         let connector = RecordingConnector(reply: "World")
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
 
         let response = try agent.invoke(userMessage: "Hello")
@@ -173,7 +173,7 @@ struct AgentTests {
     @Test("invokeJson sets JSON constraint")
     func invokeJson() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         
         _ = try agent.invokeJson(userMessage: "Generate info")
@@ -185,7 +185,7 @@ struct AgentTests {
     @Test("invokeWithSchema sets schema constraint")
     func invokeWithSchema() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         let schema = "{\"type\":\"object\"}"
         
@@ -200,7 +200,7 @@ struct AgentTests {
     @Test("validateCapabilities throws when history has images but model lacks vision")
     func validateVisionFailure() throws {
         let connector = RecordingConnector(attributes: [:]) // supports_vision missing -> false
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         
         agent.history.addUserImage(imageData: Data([0]), mimeType: "image/png")
@@ -213,7 +213,7 @@ struct AgentTests {
     @Test("validateCapabilities succeeds when history has images and model supports vision")
     func validateVisionSuccess() throws {
         let connector = RecordingConnector(attributes: ["supports_vision": "true"])
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         
         agent.history.addUserImage(imageData: Data([0]), mimeType: "image/png")
@@ -224,7 +224,7 @@ struct AgentTests {
     @Test("validateCapabilities throws when history has audio but model lacks audio")
     func validateAudioFailure() throws {
         let connector = RecordingConnector(attributes: [:])
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         agent.history.addUserAudio(audioData: Data([1, 2, 3]))
         #expect(throws: Error.self) {
@@ -235,7 +235,7 @@ struct AgentTests {
     @Test("validateCapabilities succeeds when history has audio and model supports audio")
     func validateAudioSuccess() throws {
         let connector = RecordingConnector(attributes: ["supports_audio": "true"])
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         agent.history.addUserAudio(audioData: Data([1, 2, 3]))
         try agent.validateCapabilities()
@@ -246,7 +246,7 @@ struct AgentTests {
     @Test("reset clears conversation history")
     func resetClearsHistory() throws {
         let connector = RecordingConnector(reply: "reply")
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be terse.")
 
         _ = try agent.invoke(userMessage: "Turn 1")
@@ -263,7 +263,7 @@ struct AgentTests {
     @Test("reset preserves instructions for next conversation")
     func resetPreservesInstructions() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel, instructions: "Be helpful.")
 
         _ = try agent.invoke(userMessage: "Hello")
@@ -276,8 +276,8 @@ struct AgentTests {
     }
 
     @Test("reset on empty history is safe")
-    func resetOnEmptyHistoryIsSafe() {
-        let kernel = CortexKernel.builder().withChatCompletion(RecordingConnector()).build()
+    func resetOnEmptyHistoryIsSafe() throws {
+        let kernel = try CortexKernel.builder().withChatCompletion(RecordingConnector()).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         agent.reset()
         agent.reset()
@@ -286,7 +286,7 @@ struct AgentTests {
     @Test("reset clears lastToolCallLog")
     func resetClearsToolCallLog() throws {
         let connector = RecordingConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         _ = try agent.invoke(userMessage: "hello")
         agent.reset()

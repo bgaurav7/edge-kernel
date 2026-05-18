@@ -15,9 +15,9 @@ final class EmbeddingTests: XCTestCase {
 
     func testEmbeddingConnectorCanBeRegisteredAndRetrieved() throws {
         let connector = FakeEmbeddingConnector()
-        let kernel = CortexKernel.builder()
+        let kernel = try CortexKernel.builder()
             .withEmbeddings(connector)
-            .build()
+            .build(allowMissingChatCompletion: true)
 
         let retrieved = kernel.getService(EmbeddingConnector.self)
         XCTAssertNotNil(retrieved)
@@ -26,11 +26,11 @@ final class EmbeddingTests: XCTestCase {
         XCTAssertEqual(required.generateEmbedding(text: "test"), [0.1, 0.2])
     }
 
-    func testEmbeddingConnectorRegistrationViaBuilder() {
+    func testEmbeddingConnectorRegistrationViaBuilder() throws {
         let connector = FakeEmbeddingConnector()
-        let kernel = KernelBuilder()
+        let kernel = try KernelBuilder()
             .withEmbeddings(connector)
-            .build()
+            .build(allowMissingChatCompletion: true)
 
         XCTAssertNotNil(kernel.getService(EmbeddingConnector.self))
     }

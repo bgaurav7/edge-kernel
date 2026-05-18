@@ -22,7 +22,7 @@ class EmbeddingTest {
         val connector = FakeEmbeddingConnector()
         val kernel = CortexKernel.builder()
             .withEmbeddings(connector)
-            .build()
+            .build(allowMissingChatCompletion = true)
 
         val retrieved = kernel.getService<EmbeddingConnector>()
         assertNotNull(retrieved)
@@ -39,7 +39,7 @@ class EmbeddingTest {
         val connector = FakeEmbeddingConnector()
         val kernel = CortexKernel.builder()
             .withEmbeddings(connector)
-            .build()
+            .build(allowMissingChatCompletion = true)
 
         assertNotNull(kernel.getService<EmbeddingConnector>())
     }

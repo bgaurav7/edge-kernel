@@ -175,6 +175,13 @@ class ChatCompletionAgent(
         lastToolCallLog = log
     }
 
+    /** Idiomatic alias for [invokeStreaming]. */
+    fun invokeStreamingFlow(
+        userMessage: String,
+        options: AgentInvokeOptions = AgentInvokeOptions(),
+        plugins: PluginRegistry? = null,
+    ): Flow<StreamChunk> = invokeStreaming(userMessage, options, plugins)
+
     private fun resolveModelInfo(connector: ChatCompletionConnector): ModelInfo? {
         if (cachedModelInfo != null) return cachedModelInfo
         val info = connector.fetchModelInfo()

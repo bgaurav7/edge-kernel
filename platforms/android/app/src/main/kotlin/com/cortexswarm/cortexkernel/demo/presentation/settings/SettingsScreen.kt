@@ -167,6 +167,41 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
+            Text("Memory (demo)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Persist a user context note and recall it into system instructions. Uses CortexKernelMemory for a smoke greet.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            )
+            var contextDraft by rememberSaveable(uiState.savedUserContext) {
+                mutableStateOf(uiState.savedUserContext)
+            }
+            OutlinedTextField(
+                value = contextDraft,
+                onValueChange = { contextDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("User context") },
+                minLines = 2,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = { viewModel.saveUserContext(contextDraft) }) {
+                    Text("Save")
+                }
+                OutlinedButton(onClick = { viewModel.recallUserContext() }) {
+                    Text("Recall")
+                }
+            }
+            uiState.memoryStatusMessage?.let { msg ->
+                Text(msg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             Text("System Instructions", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Defines the assistant persona. Applying clears chat history.",

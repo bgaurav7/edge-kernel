@@ -64,4 +64,28 @@ public struct KernelPromptTemplate: Sendable {
         }
         return result
     }
+
+    /// Variable names in `template` still unresolved after `render`.
+    public func missingVariables(_ variables: [String: Any] = [:]) -> [String] {
+        let rendered = render(variables)
+        return self.variables.filter { rendered.contains("{{\($0)}}") }
+    }
+
+    /// Throws ``TemplateValidationError`` when required variables are missing.
+    public func validate(_ variables: [String: Any] = [:]) throws {
+        let missing = missingVariables(variables)
+        guard missing.isEmpty else {
+            let placeholders = missing.map { "{{\($0)}}" }.joined(separator: ", ")
+            throw TemplateValidationError(
+                "Missing required template variables: \(missing.joined(separator: ", ")). " +
+                    "Provide values for: \(placeholders)."
+            )
+        }
+    }
+
+    /// Renders after validation; throws ``TemplateValidationError`` on missing keys.
+    public func renderStrict(_ variables: [String: Any] = [:]) throws -> String {
+        try validate(variables)
+        return render(variables)
+    }
 }

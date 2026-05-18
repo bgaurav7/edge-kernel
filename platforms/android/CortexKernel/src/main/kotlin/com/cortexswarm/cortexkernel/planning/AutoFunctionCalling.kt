@@ -72,7 +72,13 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             }
         }
 
-        return Outcome("Maximum tool iterations ($maxIterations) reached.", totalUsage, toolLog, maxIterations)
+        return Outcome(
+            "Maximum tool iterations ($maxIterations) reached. " +
+                "Increase AgentInvokeOptions.maxToolIterations or simplify the tool loop.",
+            totalUsage,
+            toolLog,
+            maxIterations,
+        )
     }
 
     fun executeStreaming(

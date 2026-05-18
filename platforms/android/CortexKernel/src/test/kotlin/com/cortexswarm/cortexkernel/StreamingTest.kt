@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.connectors.runCompletionStreamingFlow
 import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.*
@@ -195,6 +196,35 @@ class StreamingTest {
         val collected = agent.invokeStreaming("empty").toList()
         assertEquals(1, collected.size)
         assertTrue(collected[0].isFinal)
+    }
+
+    @Test
+    fun `JNI synchronous onComplete delivers all chunks before runCompletionStreaming returns`() = runTest {
+        val connector = object : ChatCompletionConnector {
+            override fun runCompletion(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+            ) = makeInferenceResult(text = "sync")
+
+            override fun runCompletionStreaming(
+                messages: List<ChatMessage>,
+                settings: ExecutionSettings,
+                listener: StreamingListener,
+            ) {
+                listener.onChunk(StreamChunk("a", 0, emptyMap()))
+                listener.onChunk(StreamChunk("b", 1, emptyMap()))
+                val final = StreamChunk("", 2, emptyMap()).apply { finishReason = FinishReason.STOP }
+                listener.onChunk(final)
+                listener.onComplete(null)
+            }
+
+            override fun fetchModelInfo(): ModelInfo = ModelInfo("jni-sync", emptyMap())
+            override fun fetchModelId(): String = "jni-sync"
+            override fun fetchAttributes(): Map<String, String> = emptyMap()
+        }
+        val chunks = connector.runCompletionStreamingFlow(emptyList(), defaultExecutionSettings()).toList()
+        assertEquals(listOf("a", "b", ""), chunks.map { it.text })
+        assertTrue(chunks.last().isFinal)
     }
 
     @Test

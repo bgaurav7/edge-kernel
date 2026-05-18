@@ -7,6 +7,7 @@ public struct ServiceNotFoundError: Error, CustomStringConvertible {
     public var description: String {
         var msg = "Service not found: \(type)"
         if !id.isEmpty { msg += " (id='\(id)')" }
+        msg += ". Register with KernelBuilder.withChatCompletion(...) before build()."
         return msg
     }
 }

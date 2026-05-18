@@ -97,10 +97,10 @@ private func makeEchoPlugin() -> Plugin {
         ))
 }
 
-private func buildKernel(_ connector: any ChatCompletionConnector, plugin: Plugin? = nil) -> CortexKernel {
+private func buildKernel(_ connector: any ChatCompletionConnector, plugin: Plugin? = nil) throws -> CortexKernel {
     let builder = CortexKernel.builder().withChatCompletion(connector)
-    if let plugin { builder.withPlugin(plugin) }
-    return builder.build()
+    if let plugin { _ = try builder.withPlugin(plugin) }
+    return try builder.build()
 }
 
 // MARK: - TokenUsage
@@ -132,7 +132,7 @@ struct AgentDiagnosticsInvokeTests {
 
     @Test("invoke returns diagnostics")
     func diagnosticsPresent() throws {
-        let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FixedConnector()))
         let response = try agent.invoke(userMessage: "hello")
         #expect(response.diagnostics != nil)
     }
@@ -140,7 +140,7 @@ struct AgentDiagnosticsInvokeTests {
     @Test("diagnostics usage reflects connector report")
     func usageFromConnector() throws {
         let usage = TokenUsage(promptTokens: 12, completionTokens: 6, totalTokens: 18)
-        let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector(usage: usage)))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FixedConnector(usage: usage)))
         let diag = try agent.invoke(userMessage: "hello").diagnostics!
         #expect(diag.usage?.promptTokens == 12)
         #expect(diag.usage?.completionTokens == 6)
@@ -149,27 +149,27 @@ struct AgentDiagnosticsInvokeTests {
 
     @Test("diagnostics usage is nil when connector omits it")
     func usageNilWhenAbsent() throws {
-        let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector(usage: nil)))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FixedConnector(usage: nil)))
         #expect(try agent.invoke(userMessage: "hi").diagnostics!.usage == nil)
     }
 
     @Test("diagnostics thinking propagated from connector")
     func thinkingPropagated() throws {
         let connector = FixedConnector(thinking: "Let me reason...")
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector))
         #expect(try agent.invoke(userMessage: "think").diagnostics!.thinking == "Let me reason...")
     }
 
     @Test("diagnostics thinking is nil when connector omits it")
     func thinkingNilWhenAbsent() throws {
-        let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FixedConnector()))
         #expect(try agent.invoke(userMessage: "hi").diagnostics!.thinking == nil)
     }
 
     @Test("modelId derived from fetchModelInfo")
     func modelIdFromInfo() throws {
         let connector = FixedConnector(modelId: "gemma-3n")
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector))
         let response = try agent.invoke(userMessage: "hello")
         #expect(response.modelId == "gemma-3n")
         #expect(response.diagnostics?.modelInfo?.modelId == "gemma-3n")
@@ -183,14 +183,14 @@ struct ExecutionTimingsTests {
 
     @Test("timings totalMs is non-negative")
     func totalMsNonNegative() throws {
-        let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FixedConnector()))
         let timings = try agent.invoke(userMessage: "hi").diagnostics!.timings!
         #expect(timings.totalMs >= 0)
     }
 
     @Test("plain invoke has iterationCount of 1")
     func plainIterationCount() throws {
-        let agent = ChatCompletionAgent(kernel: buildKernel(FixedConnector()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FixedConnector()))
         #expect(try agent.invoke(userMessage: "hi").diagnostics!.timings!.iterationCount == 1)
     }
 }
@@ -203,7 +203,7 @@ struct ToolLoopDiagnosticsTests {
     @Test("tool calls populated after loop")
     func toolCallsPopulated() throws {
         let connector = ToolThenTextConnector()
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: makeEchoPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: makeEchoPlugin()))
         let diag = try agent.invoke(userMessage: "trigger").diagnostics!
         #expect(diag.toolCalls.count == 1)
         #expect(diag.toolCalls[0].call.name == "echo.echo")
@@ -214,7 +214,7 @@ struct ToolLoopDiagnosticsTests {
     func usageAccumulates() throws {
         let perTurn = TokenUsage(promptTokens: 10, completionTokens: 5, totalTokens: 15)
         let connector = ToolThenTextConnector(perTurnUsage: perTurn)
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: makeEchoPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: makeEchoPlugin()))
         let diag = try agent.invoke(userMessage: "trigger").diagnostics!
         #expect(diag.usage?.promptTokens == 20)
         #expect(diag.usage?.completionTokens == 10)
@@ -223,7 +223,7 @@ struct ToolLoopDiagnosticsTests {
     @Test("iteration count equals tool turns plus final answer turn")
     func iterationCount() throws {
         let connector = ToolThenTextConnector()
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: makeEchoPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: makeEchoPlugin()))
         let diag = try agent.invoke(userMessage: "trigger").diagnostics!
         #expect(diag.timings?.iterationCount == 2)
     }

@@ -20,6 +20,7 @@ class SettingsViewModel(
     private val showTemplateApplied = MutableStateFlow(false)
     private val templateError = MutableStateFlow<String?>(null)
     private val refreshPlugins = MutableStateFlow(0)
+    private val memoryStatus = MutableStateFlow<String?>(null)
 
     private val repositoryState = combine(
         repository.instructions,
@@ -36,7 +37,8 @@ class SettingsViewModel(
         },
         repository.executionPreferences,
         refreshPlugins,
-    ) { parts, prefs, _ ->
+        memoryStatus,
+    ) { parts, prefs, _, memStatus ->
         @Suppress("UNCHECKED_CAST")
         val repo = parts[0] as RepositoryTemplateState
         val confirmed = parts[1] as Boolean
@@ -62,6 +64,8 @@ class SettingsViewModel(
             showDiagnostics = prefs.showDiagnostics,
             modelInfo = repository.getModelInfo(),
             plugins = repository.getPlugins(),
+            savedUserContext = repository.getSavedUserContext(),
+            memoryStatusMessage = memStatus,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -154,6 +158,20 @@ class SettingsViewModel(
     fun setPluginEnabled(pluginName: String, enabled: Boolean) {
         repository.setPluginEnabled(pluginName, enabled)
         refreshPlugins.update { it + 1 }
+    }
+
+    fun saveUserContext(note: String) {
+        repository.saveUserContext(note)
+        memoryStatus.value = try {
+            "Saved. Memory module: ${repository.memoryModuleSmokeGreet()}"
+        } catch (e: Exception) {
+            "Saved locally. Memory smoke failed: ${e.message}"
+        }
+    }
+
+    fun recallUserContext() {
+        repository.recallUserContext()
+        memoryStatus.value = "Recalled into system instructions."
     }
 
     private data class RepositoryTemplateState(

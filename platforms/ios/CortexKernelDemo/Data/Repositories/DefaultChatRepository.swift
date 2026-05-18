@@ -1,6 +1,7 @@
 import CortexKernelCore
 
 import CortexKernel
+import CortexKernelMemoryKit
 import Foundation
 import Observation
 
@@ -495,5 +496,25 @@ func generateEmbedding(text: String) async throws -> [Float] {
 
     private static func estimateTokens(_ text: String) -> Int {
         max(text.count / 4, 1)
+    }
+
+    func getSavedUserContext() -> String {
+        DemoUserContextStore.load() ?? ""
+    }
+
+    func saveUserContext(_ note: String) {
+        DemoUserContextStore.save(note)
+    }
+
+    func recallUserContext() {
+        guard let saved = DemoUserContextStore.load() else { return }
+        let block = "User context (recalled):\n\(saved)\n\n"
+        let base = instructions.hasPrefix(block) ? String(instructions.dropFirst(block.count)) : instructions
+        instructions = block + base
+        agent = ChatCompletionAgent(kernel: kernel, instructions: instructions)
+    }
+
+    func memoryModuleSmokeGreet() -> String {
+        MemoryConnectorFactory.memory(name: "demo").greet(lang: .EN)
     }
 }

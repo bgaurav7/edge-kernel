@@ -81,22 +81,45 @@ struct KernelBuilderTests {
     @Test("builder() static method works")
     func builderStatic() throws {
         let connector = FakeConnector()
-        let kernel = CortexKernel.builder().withChatCompletion(connector).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let retrieved = try kernel.getRequiredService((any ChatCompletionConnector).self)
         #expect(retrieved === connector)
     }
 
     @Test("getService returns nil when no connector registered")
-    func getServiceNil() {
-        let kernel = CortexKernel.builder().build()
+    func getServiceNil() throws {
+        let kernel = try CortexKernel.builder().build(allowMissingChatCompletion: true)
         let result = kernel.getService((any ChatCompletionConnector).self)
         #expect(result == nil)
+    }
+
+    @Test("build fails without ChatCompletionConnector")
+    func buildRequiresChatConnector() {
+        #expect(throws: KernelConfigurationError.self) {
+            _ = try CortexKernel.builder().build()
+        }
+    }
+
+    @Test("duplicate plugin name fails at build")
+    func duplicatePluginFails() {
+        let plugin = Plugin(name: "Echo", description: "echo")
+            .addFunction(KernelFunctionDefinition(
+                metadata: KernelFunctionMetadata(pluginName: "Echo", name: "echo", description: "echo"),
+                handler: { _ in .success("ok") }
+            ))
+        #expect(throws: KernelConfigurationError.self) {
+            _ = try CortexKernel.builder()
+                .withChatCompletion(FakeConnector())
+                .withPlugin(plugin)
+                .withPlugin(plugin)
+                .build()
+        }
     }
 
     @Test("KernelFactory createWithConnector produces usable kernel")
     func kernelFactory() throws {
         let connector = FakeConnector()
-        let kernel = KernelFactory.createWithConnector(connector)
+        let kernel = try KernelFactory.createWithConnector(connector)
         let retrieved = try kernel.getRequiredService((any ChatCompletionConnector).self)
         #expect(retrieved === connector)
     }
@@ -104,16 +127,15 @@ struct KernelBuilderTests {
     @Test("builder wires connector")
     func builderWiresConnector() throws {
         let connector = FakeConnector()
-        let kernel = KernelBuilder()
-            .withChatCompletion(connector)
-            .build()
+        let kernel = try KernelBuilder()
+            .withChatCompletion(connector).build()
         let retrieved = try kernel.getRequiredService((any ChatCompletionConnector).self)
         #expect(retrieved === connector)
     }
 
     @Test("connector completion flow returns response with Core InferenceResult")
     func connectorCompletionFlow() throws {
-        let kernel = CortexKernel.builder().withChatCompletion(FakeConnector()).build()
+        let kernel = try CortexKernel.builder().withChatCompletion(FakeConnector()).build()
         let history = ChatHistory()
         history.addUserMessage("Hello")
 

@@ -5,9 +5,13 @@ import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.history.ChatHistory
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
+import com.cortexswarm.cortexkernel.kernel.KernelConfigurationException
 import com.cortexswarm.cortexkernel.kernel.KernelFactory
 import com.cortexswarm.cortexkernel.kernel.ServiceNotFoundException
 import com.cortexswarm.cortexkernel.kernel.ServiceRegistry
+import com.cortexswarm.cortexkernel.plugins.Plugin
+import com.cortexswarm.cortexkernel.plugins.kernelFunction
+import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -119,8 +123,25 @@ class KernelTest {
 
     @Test
     fun `getService returns null when no connector registered`() {
-        val kernel = CortexKernel.builder().build()
+        val kernel = CortexKernel.builder().build(allowMissingChatCompletion = true)
         assertNull(kernel.getService<ChatCompletionConnector>())
+    }
+
+    @Test(expected = KernelConfigurationException::class)
+    fun `build fails without ChatCompletionConnector`() {
+        CortexKernel.builder().build()
+    }
+
+    @Test(expected = KernelConfigurationException::class)
+    fun `duplicate plugin name fails at build`() {
+        val plugin = Plugin.builder("Echo")
+            .addFunction(kernelFunction("echo") { FunctionResult.Success("ok") })
+            .build()
+        CortexKernel.builder()
+            .withChatCompletion(fakeConnector)
+            .withPlugin(plugin)
+            .withPlugin(plugin)
+            .build()
     }
 
     @Test

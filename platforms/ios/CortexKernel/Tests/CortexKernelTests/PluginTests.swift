@@ -160,29 +160,35 @@ struct PluginTests {
     }
 
     @Test("KernelBuilder withPlugin makes plugin available on kernel")
-    func builderWithPlugin() {
-        let kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+    func builderWithPlugin() throws {
+        let kernel = try CortexKernel.builder()
+            .withPlugin(echoPlugin())
+            .build(allowMissingChatCompletion: true)
         #expect(kernel.plugins.getPlugin(named: "Echo") != nil)
     }
 
     @Test("plugin function invoke returns success for valid call")
     func kernelInvokeSuccess() throws {
-        let kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+        let kernel = try CortexKernel.builder()
+            .withPlugin(echoPlugin())
+            .build(allowMissingChatCompletion: true)
         let result = try invokeFunctionForTest(on: kernel, pluginName: "Echo", functionName: "echo", arguments: ["text": "hello"])
         #expect(result.value == "hello")
     }
 
     @Test("plugin function invoke throws PluginNotFoundError for unknown plugin")
-    func kernelInvokeUnknownPlugin() {
-        let kernel = CortexKernel.builder().build()
+    func kernelInvokeUnknownPlugin() throws {
+        let kernel = try CortexKernel.builder().build(allowMissingChatCompletion: true)
         #expect(throws: PluginNotFoundError.self) {
             _ = try invokeFunctionForTest(on: kernel, pluginName: "Ghost", functionName: "fn")
         }
     }
 
     @Test("plugin function invoke throws FunctionNotFoundError for unknown function")
-    func kernelInvokeUnknownFunction() {
-        let kernel = CortexKernel.builder().withPlugin(echoPlugin()).build()
+    func kernelInvokeUnknownFunction() throws {
+        let kernel = try CortexKernel.builder()
+            .withPlugin(echoPlugin())
+            .build(allowMissingChatCompletion: true)
         #expect(throws: FunctionNotFoundError.self) {
             _ = try invokeFunctionForTest(on: kernel, pluginName: "Echo", functionName: "nonexistent")
         }
@@ -195,19 +201,23 @@ struct PluginTests {
                 metadata: KernelFunctionMetadata(pluginName: "Test", name: "fail"),
                 handler: { _ in .failure("deliberate") }
             ))
-        let kernel = CortexKernel.builder().withPlugin(plugin).build()
+        let kernel = try CortexKernel.builder()
+            .withPlugin(plugin)
+            .build(allowMissingChatCompletion: true)
         let result = try invokeFunctionForTest(on: kernel, pluginName: "Test", functionName: "fail")
         #expect(result.isSuccess == false)
     }
 
     @Test("plugin function invoke wraps handler throw in FunctionInvocationError")
-    func kernelInvokeHandlerThrows() {
+    func kernelInvokeHandlerThrows() throws {
         let plugin = Plugin(name: "Test")
             .addFunction(KernelFunctionDefinition(
                 metadata: KernelFunctionMetadata(pluginName: "Test", name: "boom"),
                 handler: { _ in throw FunctionInvocationError(message: "BOOM") }
             ))
-        let kernel = CortexKernel.builder().withPlugin(plugin).build()
+        let kernel = try CortexKernel.builder()
+            .withPlugin(plugin)
+            .build(allowMissingChatCompletion: true)
         #expect(throws: FunctionInvocationError.self) {
             _ = try invokeFunctionForTest(on: kernel, pluginName: "Test", functionName: "boom")
         }
@@ -243,7 +253,9 @@ struct PluginTests {
                 parameters: [KernelParameterMetadata(name: "name", description: "Name")]
             ) { args in .success("Hi \(args["name"] ?? "?")") })
 
-        let kernel = CortexKernel.builder().withPlugin(plugin).build()
+        let kernel = try CortexKernel.builder()
+            .withPlugin(plugin)
+            .build(allowMissingChatCompletion: true)
         let result = try invokeFunctionForTest(on: kernel, pluginName: "Greeter", functionName: "greet", arguments: ["name": "Bob"])
         #expect(result.value == "Hi Bob")
     }
@@ -267,7 +279,9 @@ struct PluginTests {
                 }
             ))
 
-        let kernel = CortexKernel.builder().withPlugin(plugin).build()
+        let kernel = try CortexKernel.builder()
+            .withPlugin(plugin)
+            .build(allowMissingChatCompletion: true)
         let result = try invokeFunctionForTest(on: kernel, pluginName: "Calc", functionName: "add", arguments: ["a": "3", "b": "4"])
         #expect(result.value == "7.0")
     }

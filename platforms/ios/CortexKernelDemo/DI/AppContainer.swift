@@ -1,5 +1,6 @@
 import CortexKernel
 import CortexKernelAiLiteRtLmKit
+import CortexKernelMemoryKit
 import Foundation
 
 @MainActor
@@ -23,11 +24,12 @@ final class AppContainer {
         let modelPath = ModelPathResolver.resolve(relative)
         let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
         let embeddingConnector = LiteRtLmConnectorFactory.embedding(modelPath: modelPath)
-        let kernel = CortexKernel.builder()
+        guard let kernel = try? CortexKernel.builder()
             .withChatCompletion(chatConnector)
             .withEmbeddings(embeddingConnector)
             .withPlugin(EchoPlugin.plugin)
             .build()
+        else { return nil }
         let repository = DefaultChatRepository(kernel: kernel, chatConnector: chatConnector)
         return AppContainer(repository: repository)
     }

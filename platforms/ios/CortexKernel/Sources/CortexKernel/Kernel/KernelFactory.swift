@@ -8,7 +8,7 @@ public enum KernelFactory {
 
     public static func createWithConnector(
         _ connector: any ChatCompletionConnector
-    ) -> CortexKernel {
-        KernelBuilder().withChatCompletion(connector).build()
+    ) throws -> CortexKernel {
+        try KernelBuilder().withChatCompletion(connector).build()
     }
 }

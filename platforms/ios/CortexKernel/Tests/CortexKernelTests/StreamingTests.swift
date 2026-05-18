@@ -34,8 +34,8 @@ private final class FakeStreamingConnector: ChatCompletionConnector, @unchecked 
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fake-v1", attributes: [:]) }
 }
 
-private func buildKernel(_ connector: any ChatCompletionConnector) -> CortexKernel {
-    CortexKernel.builder().withChatCompletion(connector).build()
+private func buildKernel(_ connector: any ChatCompletionConnector) throws -> CortexKernel {
+    try CortexKernel.builder().withChatCompletion(connector).build()
 }
 
 // MARK: - StreamChunk model
@@ -157,7 +157,7 @@ struct StreamChunkOrderTests {
         }
         fakeChunks.append(StreamChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
 
-        let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
         var collected: [StreamChunk] = []
         for try await chunk in try agent.invokeStreaming(userMessage: "hi") {
             collected.append(chunk)
@@ -176,7 +176,7 @@ struct StreamChunkOrderTests {
             StreamChunk(text: " rocks", index: 1, metadata: [:]),
             StreamChunk(text: "", index: 2, finishReason: .stop, metadata: [:]),
         ]
-        let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
 
         for try await chunk in try agent.invokeStreaming(userMessage: "tell me") {
             if chunk.isFinal { break }
@@ -194,7 +194,7 @@ struct StreamChunkOrderTests {
         let fakeChunks: [StreamChunk] = [
             StreamChunk(text: "", index: 0, finishReason: .stop, metadata: [:]),
         ]
-        let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: fakeChunks)))
 
         var collected: [StreamChunk] = []
         for try await chunk in try agent.invokeStreaming(userMessage: "empty") {
@@ -203,6 +203,38 @@ struct StreamChunkOrderTests {
         }
         #expect(collected.count == 1)
         #expect(collected[0].isFinal == true)
+    }
+}
+
+@Suite("Connector streaming flow")
+struct ConnectorStreamingFlowTests {
+
+    @Test("JNI synchronous onComplete delivers all chunks before runCompletionStreaming returns")
+    func jniSyncComplete() async throws {
+        final class SyncConnector: ChatCompletionConnector, @unchecked Sendable {
+            func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
+                makeInferenceResult(text: "sync")
+            }
+            func runCompletionStreaming(
+                history: [ChatMessage],
+                settings: ExecutionSettings,
+                listener: any StreamingListener
+            ) {
+                listener.onChunk(chunk: StreamChunk(text: "a", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamChunk(text: "b", index: 1, metadata: [:]))
+                listener.onChunk(chunk: StreamChunk(text: "", index: 2, finishReason: .stop, metadata: [:]))
+                listener.onComplete(usage: nil)
+            }
+            func fetchModelId() -> String { "jni-sync" }
+            func fetchAttributes() -> [String: String] { [:] }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "jni-sync", attributes: [:]) }
+        }
+        let connector = SyncConnector()
+        var texts: [String] = []
+        for try await chunk in connector.runCompletionStreamingAsync(history: [], settings: makeExecutionSettings()) {
+            texts.append(chunk.text)
+        }
+        #expect(texts == ["a", "b", ""])
     }
 }
 
@@ -221,7 +253,7 @@ struct StreamingCancellationTests {
         }
         chunks.append(StreamChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
 
-        let agent = ChatCompletionAgent(kernel: buildKernel(FakeStreamingConnector(chunks: chunks)))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: chunks)))
 
         var partialCount = 0
         for try await chunk in try agent.invokeStreaming(userMessage: "go") {

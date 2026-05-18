@@ -83,10 +83,10 @@ private func calcPlugin() -> Plugin {
 private func buildKernel(
     _ connector: any ChatCompletionConnector,
     plugin: Plugin? = nil
-) -> CortexKernel {
+) throws -> CortexKernel {
     let b = CortexKernel.builder().withChatCompletion(connector)
-    if let plugin { b.withPlugin(plugin) }
-    return b.build()
+    if let plugin { _ = try b.withPlugin(plugin) }
+    return try b.build()
 }
 
 // MARK: - Single tool call
@@ -101,7 +101,7 @@ struct AutoFunctionCallingSingleTests {
             makeInferenceResult(text: "It is Sunny, 30°C in Mumbai.")
         )
         let agent = ChatCompletionAgent(
-            kernel: buildKernel(connector, plugin: weatherPlugin()),
+            kernel: try buildKernel(connector, plugin: weatherPlugin()),
             instructions: "You are a weather assistant."
         )
 
@@ -116,7 +116,7 @@ struct AutoFunctionCallingSingleTests {
     @Test("tool schemas injected into ExecutionSettings when plugins registered")
     func toolSchemasInjected() throws {
         let connector = ScriptedConnector(makeInferenceResult(text: "No tools needed."))
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         _ = try agent.invoke(userMessage: "Hello")
 
@@ -158,7 +158,7 @@ struct AutoFunctionCallingSingleTests {
     @Test("no tool schemas sent when no plugins registered")
     func noSchemasWithoutPlugins() throws {
         let connector = ScriptedConnector(makeInferenceResult(text: "Hello!"))
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector))
 
         _ = try agent.invoke(userMessage: "Hello")
 
@@ -168,7 +168,7 @@ struct AutoFunctionCallingSingleTests {
     @Test("toolCallLog empty when model returns text directly")
     func toolCallLogEmptyWhenNoTools() throws {
         let connector = ScriptedConnector(makeInferenceResult(text: "No tools needed."))
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         let response = try agent.invoke(userMessage: "How are you?")
 
@@ -189,7 +189,7 @@ struct AutoFunctionCallingMultiStepTests {
             makeInferenceResult(toolCalls: [ToolCall(id: "c2", name: "Weather.getForecast", arguments: ["city": "Bangalore"])]),
             makeInferenceResult(text: "Delhi: Sunny; Bangalore: Cloudy.")
         )
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         let response = try agent.invoke(userMessage: "Compare weather in Delhi and Bangalore.")
 
@@ -209,7 +209,7 @@ struct AutoFunctionCallingMultiStepTests {
             ]),
             makeInferenceResult(text: "First sum is 5.0, second sum is 30.0.")
         )
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: calcPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: calcPlugin()))
 
         let response = try agent.invoke(userMessage: "Add 2+3 and 10+20.")
 
@@ -231,7 +231,7 @@ struct AutoFunctionCallingIterationLimitTests {
             toolCalls: [ToolCall(id: "cx", name: "Weather.getForecast", arguments: ["city": "X"])]
         )
         let connector = ScriptedConnector(infiniteTool, infiniteTool)
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         let response = try agent.invoke(
             userMessage: "Loop forever.",
@@ -266,7 +266,7 @@ struct AutoFunctionCallingUnknownFunctionTests {
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Ghost.noSuchFn", arguments: [:])]),
             makeInferenceResult(text: "I could not find that function.")
         )
-        let agent = ChatCompletionAgent(kernel: buildKernel(connector, plugin: weatherPlugin()))
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         let response = try agent.invoke(userMessage: "Call a function that doesn't exist.")
 
@@ -331,7 +331,7 @@ struct StreamingAfcSingleCallTests {
         let connector = CountingScriptedConnector(
             makeInferenceResult(text: "Direct text response.")
         )
-        let kernel = buildKernel(connector, plugin: weatherPlugin())
+        let kernel = try buildKernel(connector, plugin: weatherPlugin())
         let afc = AutoFunctionCalling()
         let history = ChatHistory()
         history.addUserMessage("hi")
@@ -361,7 +361,7 @@ struct StreamingAfcSingleCallTests {
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Delhi"])]),
             makeInferenceResult(text: "Delhi is Sunny.")
         )
-        let kernel = buildKernel(connector, plugin: weatherPlugin())
+        let kernel = try buildKernel(connector, plugin: weatherPlugin())
         let afc = AutoFunctionCalling()
         let history = ChatHistory()
         history.addUserMessage("weather?")
@@ -403,7 +403,7 @@ struct StreamingAfcCancellationTests {
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "slow", attributes: [:]) }
         }
         let connector = SlowConnector()
-        let kernel = buildKernel(connector)
+        let kernel = try buildKernel(connector)
         let agent = ChatCompletionAgent(kernel: kernel)
 
         let task = Task<[StreamChunk], Error> {
@@ -420,7 +420,7 @@ struct StreamingAfcCancellationTests {
     }
 
     @Test("Task.cancel() causes AFC executeStreaming to throw CancellationError")
-    func explicitCancellationThrows() async {
+    func explicitCancellationThrows() async throws {
         final class BlockingConnector: ChatCompletionConnector, @unchecked Sendable {
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
                 listener.onChunk(chunk: StreamChunk(text: "done", index: 0, metadata: [:]))
@@ -430,7 +430,7 @@ struct StreamingAfcCancellationTests {
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "blocking", attributes: [:]) }
         }
-        let kernel = buildKernel(BlockingConnector(), plugin: weatherPlugin())
+        let kernel = try buildKernel(BlockingConnector(), plugin: weatherPlugin())
         let afc = AutoFunctionCalling()
         let history = ChatHistory()
         history.addUserMessage("go")
@@ -468,7 +468,7 @@ struct AutoFunctionCallingFullFlowTests {
             makeInferenceResult(text: "The weather in Mumbai is Sunny, 30°C.")
         )
         let agent = ChatCompletionAgent(
-            kernel: buildKernel(connector, plugin: weatherPlugin()),
+            kernel: try buildKernel(connector, plugin: weatherPlugin()),
             instructions: "You are a helpful weather assistant."
         )
 

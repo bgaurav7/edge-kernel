@@ -198,6 +198,26 @@ agent.invokeStreaming("Tell me a story.")
   └── onCompletion: assembled text → history.addAssistantMessage(...)
 ```
 
+### Connector-level streaming helpers
+
+Kotlin (`runCompletionStreamingFlow`) wraps JNI/native callbacks in a `callbackFlow` on `Dispatchers.IO`. Native connectors may call `onComplete` synchronously before `runCompletionStreaming` returns; the Flow still receives every chunk.
+
+```kotlin
+connector.runCompletionStreamingFlow(messages, settings).collect { chunk ->
+    if (!chunk.isFinal) print(chunk.text)
+}
+```
+
+Swift (`runCompletionStreaming` / `runCompletionStreamingAsync`) exposes the same pattern:
+
+```swift
+for try await chunk in connector.runCompletionStreamingAsync(history: messages, settings: settings) {
+    if !chunk.isFinal { print(chunk.text, terminator: "") }
+}
+```
+
+Agent-level aliases: `ChatCompletionAgent.invokeStreamingFlow` (Kotlin) delegates to `invokeStreaming`.
+
 ---
 
 ## Dependency Wiring

@@ -71,6 +71,14 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    MemoryContextSection(viewModel: viewModel)
+                } header: {
+                    Text("Memory (demo)")
+                } footer: {
+                    Text("Persist a user context note and recall it into system instructions. Uses CortexKernelMemory for a smoke greet.")
+                }
+
+                Section {
                     TextEditor(text: $draft)
                         .frame(minHeight: 120)
                 } header: {
@@ -192,6 +200,24 @@ struct SettingsView: View {
             } message: {
                 Text("System instructions updated. Chat history cleared.")
             }
+        }
+    }
+}
+
+private struct MemoryContextSection: View {
+    @Bindable var viewModel: SettingsViewModel
+    @State private var contextDraft = ""
+
+    var body: some View {
+        TextField("User context", text: $contextDraft, axis: .vertical)
+            .lineLimit(2...6)
+            .onAppear { contextDraft = viewModel.savedUserContext }
+        HStack {
+            Button("Save") { viewModel.saveUserContext(contextDraft) }
+            Button("Recall") { viewModel.recallUserContext() }
+        }
+        if let status = viewModel.memoryStatusMessage {
+            Text(status).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

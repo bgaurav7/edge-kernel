@@ -41,8 +41,12 @@ struct InfoView: View {
                     if !diag.toolCalls.isEmpty {
                         Section("Last tool calls") {
                             ForEach(diag.toolCalls, id: \.call.id) { record in
+                                let plugin = record.call.name.split(separator: ".").first.map(String.init) ?? ""
+                                let function = record.call.name.split(separator: ".").dropFirst().joined(separator: ".")
+                                let label = function.isEmpty ? record.call.name : "\(plugin).\(function)"
+                                let ok = !record.result.hasPrefix("Error:")
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("\(record.call.name)")
+                                    Text("\(label) — \(ok ? "ok" : "failed") (0 ms)")
                                         .font(.caption.weight(.semibold))
                                     Text(record.result)
                                         .font(.caption2.monospaced())

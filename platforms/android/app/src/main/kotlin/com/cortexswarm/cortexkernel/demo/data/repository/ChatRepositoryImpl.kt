@@ -5,7 +5,10 @@ import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.jsonDecoding
+import com.cortexswarm.cortexkernel.demo.data.DemoUserContextStore
 import com.cortexswarm.cortexkernel.demo.data.connector.ModelNotStagedException
+import com.cortexswarm.cortexkernel.memory.inmemory.LanguageCode
+import com.cortexswarm.cortexkernel.memory.inmemory.MemoryConnectorFactory
 import com.cortexswarm.cortexkernel.demo.domain.ChatMessage
 import com.cortexswarm.cortexkernel.demo.domain.ExecutionPreferences
 import com.cortexswarm.cortexkernel.demo.domain.FunctionInvocationResult
@@ -41,6 +44,7 @@ import kotlin.system.measureTimeMillis
 
 class ChatRepositoryImpl(
     private val kernel: CortexKernel,
+    private val userContextStore: DemoUserContextStore,
 ) : ChatRepository {
 
     private var agent = ChatCompletionAgent(
@@ -495,6 +499,25 @@ class ChatRepositoryImpl(
             }
         }
         return kernelTemplate.render(vars)
+    }
+
+    override fun getSavedUserContext(): String = userContextStore.load().orEmpty()
+
+    override fun saveUserContext(note: String) {
+        userContextStore.save(note)
+    }
+
+    override fun recallUserContext() {
+        val saved = userContextStore.load() ?: return
+        val block = "User context (recalled):\n$saved\n\n"
+        val base = _instructions.value.removePrefix(block)
+        _instructions.value = block + base
+        agent = ChatCompletionAgent(kernel, instructions = _instructions.value)
+    }
+
+    override fun memoryModuleSmokeGreet(): String {
+        MemoryConnectorFactory.ensureNativeLibrariesLoaded()
+        return MemoryConnectorFactory.memory("demo").greet(LanguageCode.EN)
     }
 
     companion object {

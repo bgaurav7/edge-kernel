@@ -81,13 +81,13 @@ class EdgeCaseTest {
 
     @Test(expected = ServiceNotFoundException::class)
     fun `invoke throws when no connector registered`() {
-        val agent = ChatCompletionAgent(CortexKernel.builder().build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().build(allowMissingChatCompletion = true))
         agent.invoke("hello")
     }
 
     @Test(expected = ServiceNotFoundException::class)
     fun `invokeStreaming throws when no connector registered`() = runTest {
-        val agent = ChatCompletionAgent(CortexKernel.builder().build())
+        val agent = ChatCompletionAgent(CortexKernel.builder().build(allowMissingChatCompletion = true))
         agent.invokeStreaming("hello").toList()
     }
 

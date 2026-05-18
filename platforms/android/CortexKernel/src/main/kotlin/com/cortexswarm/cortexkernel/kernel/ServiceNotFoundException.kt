@@ -8,5 +8,6 @@ class ServiceNotFoundException(type: Class<*>, id: String = "") : Exception(
     buildString {
         append("Service not found: ${type.simpleName}")
         if (id.isNotEmpty()) append(" (id='$id')")
+        append(". Register with KernelBuilder.withChatCompletion(...) before build().")
     }
 )
