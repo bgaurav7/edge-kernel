@@ -97,8 +97,10 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
 
             val toolAssembler = ToolCallChunkAssembler()
             var lastFinishReason: FinishReason? = null
+            val iterationAssembled = StringBuilder()
 
             connector.runCompletionStreamingFlow(history.messages, settingsWithTools).collect { chunk ->
+                if (chunk.text.isNotEmpty()) iterationAssembled.append(chunk.text)
                 send(chunk)
                 chunk.toolCallChunk?.let { toolAssembler.processChunk(it) }
                 if (chunk.finishReason != null) lastFinishReason = chunk.finishReason
@@ -111,7 +113,7 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             ensureActive()  // check cancellation before plugin execution
 
             val toolCalls = toolAssembler.finalizeInference()
-            history.addAssistantWithToolCallsMessage(toolCalls)
+            history.addAssistantWithToolCallsMessage(toolCalls, iterationAssembled.toString())
 
             for (call in toolCalls) {
                 val functionResult = try {

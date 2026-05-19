@@ -150,7 +150,9 @@ class ChatCompletionAgent(
 
             if (chunk.finishReason != null) {
                 if (pluginsEnabled) {
-                    if (chunk.finishReason != FinishReason.TOOL_CALL && assembled.isNotEmpty()) {
+                    if (chunk.finishReason == FinishReason.TOOL_CALL) {
+                        assembled.setLength(0)
+                    } else if (assembled.isNotEmpty()) {
                         history.addAssistantMessage(assembled.toString())
                     }
                 } else {

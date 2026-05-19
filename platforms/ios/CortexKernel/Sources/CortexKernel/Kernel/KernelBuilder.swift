@@ -21,6 +21,12 @@ public final class KernelBuilder: @unchecked Sendable {
     }
 
     @discardableResult
+    public func withMemory(_ store: any MemoryStore) -> KernelBuilder {
+        services.register(MemoryStore.self, instance: store)
+        return self
+    }
+
+    @discardableResult
     public func withPlugin(_ plugin: Plugin) throws -> KernelBuilder {
         guard pluginNames.insert(plugin.name).inserted else {
             throw KernelConfigurationError(

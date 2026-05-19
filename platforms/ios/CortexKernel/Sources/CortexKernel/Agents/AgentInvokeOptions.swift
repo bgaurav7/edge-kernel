@@ -38,12 +38,5 @@ public struct AgentInvokeOptions: @unchecked Sendable {
 
 /// Returns a `CortexKernelCore.ExecutionSettings` value with all-default values.
 public func defaultExecutionSettings() -> ExecutionSettings {
-    ExecutionSettings(
-        temperature: 0.0,
-        maxTokens: 0,
-        topP: 1.0,
-        stopSequences: [],
-        candidateCount: 1,
-        tools: []
-    )
+    ExecutionSettingsDefaults.default()
 }

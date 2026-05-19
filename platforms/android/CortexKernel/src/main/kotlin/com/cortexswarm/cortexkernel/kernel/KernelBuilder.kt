@@ -2,6 +2,7 @@ package com.cortexswarm.cortexkernel.kernel
 
 import com.cortexswarm.cortexkernel.connectors.ChatCompletionConnector
 import com.cortexswarm.cortexkernel.connectors.EmbeddingConnector
+import com.cortexswarm.cortexkernel.connectors.MemoryStore
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.plugins.Plugin
 
@@ -17,6 +18,11 @@ class KernelBuilder {
 
     fun withEmbeddings(connector: EmbeddingConnector): KernelBuilder {
         services.register(EmbeddingConnector::class.java, connector)
+        return this
+    }
+
+    fun withMemory(store: MemoryStore): KernelBuilder {
+        services.register(MemoryStore::class.java, store)
         return this
     }
 

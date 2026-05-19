@@ -34,37 +34,17 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                 totalUsage = totalUsage == nil ? iterationUsage : totalUsage! + iterationUsage
             }
 
-            if result.finishReason != .toolCall && result.toolCalls.isEmpty {
+            if result.finishReason != FinishReason.toolCall && result.toolCalls.isEmpty {
                 return Outcome(text: result.text, usage: totalUsage, toolCallLog: toolLog, iterationCount: iteration + 1, thinkingContent: result.thinkingContent)
             }
 
-            history.addAssistantWithToolCallsMessage(result.toolCalls)
-
-            for call in result.toolCalls {
-                let functionResult: FunctionResult
-                do {
-                    let (pluginName, functionName) = parseToolName(call.name)
-                    if let plugin = plugins.getPlugin(named: pluginName), let function = plugin.functions[functionName] {
-                        functionResult = try function.invoke(arguments: call.arguments)
-                    } else {
-                        functionResult = .failure("Plugin '\(pluginName)' not found")
-                    }
-                } catch {
-                    functionResult = .failure(error.localizedDescription)
-                }
-
-                let resultText: String
-                var isError = false
-                switch functionResult {
-                case .success(let value): resultText = value
-                case .failure(let message):
-                    resultText = "Error: \(message)"
-                    isError = true
-                }
-
-                toolLog.append(ToolCallRecord(call: call, result: resultText))
-                history.addToolResultMessage(toolCallId: call.id, toolName: call.name, result: resultText, isError: isError)
-            }
+            let records = try processToolCalls(
+                result.toolCalls,
+                content: result.text,
+                plugins: plugins,
+                history: history
+            )
+            toolLog.append(contentsOf: records)
         }
 
         return Outcome(
@@ -97,6 +77,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
 
                         let toolAssembler = ToolCallChunkAssembler()
                         var lastFinishReason: FinishReason?
+                        var iterationAssembled = ""
 
                         let stream = sendableConnector.connector.runCompletionStreaming(
                             history: history.messages,
@@ -104,6 +85,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                         )
                         for try await chunk in stream {
                             continuation.yield(chunk)
+                            if !chunk.text.isEmpty { iterationAssembled += chunk.text }
                             if let tcChunk = chunk.toolCallChunk {
                                 _ = toolAssembler.processChunk(tcChunk)
                             }
@@ -112,7 +94,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                             }
                         }
 
-                        if lastFinishReason != .toolCall {
+                        if lastFinishReason != FinishReason.toolCall {
                             continuation.finish()
                             return
                         }
@@ -120,12 +102,15 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                         try Task.checkCancellation()  // check before plugin execution
 
                         let toolCalls = toolAssembler.finalizeInference()
-                        try processToolCalls(
+                        let records = try processToolCalls(
                             toolCalls,
+                            content: iterationAssembled,
                             plugins: plugins,
-                            history: history,
-                            logAccumulator: logAccumulator
+                            history: history
                         )
+                        for record in records {
+                            logAccumulator?.append(record)
+                        }
                     }
                     continuation.finish()
                 } catch {
@@ -138,13 +123,15 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         }
     }
 
+    @discardableResult
     private func processToolCalls(
         _ toolCalls: [ToolCall],
+        content: String?,
         plugins: PluginRegistry,
-        history: ChatHistory,
-        logAccumulator: ToolCallLogAccumulator?
-    ) throws {
-        history.addAssistantWithToolCallsMessage(toolCalls)
+        history: ChatHistory
+    ) throws -> [ToolCallRecord] {
+        history.addAssistantWithToolCallsMessage(toolCalls, content: content)
+        var records: [ToolCallRecord] = []
 
         for call in toolCalls {
             let functionResult: FunctionResult
@@ -171,7 +158,8 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                 isError = true
             }
 
-            logAccumulator?.append(ToolCallRecord(call: call, result: resultText))
+            let record = ToolCallRecord(call: call, result: resultText)
+            records.append(record)
             history.addToolResultMessage(
                 toolCallId: call.id,
                 toolName: call.name,
@@ -179,6 +167,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                 isError: isError
             )
         }
+        return records
     }
 
     private func buildToolDefinitions(plugins: PluginRegistry) -> [ToolDefinition] {

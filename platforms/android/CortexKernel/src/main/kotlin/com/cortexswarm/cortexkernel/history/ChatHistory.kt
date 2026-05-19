@@ -24,9 +24,14 @@ class ChatHistory {
         _messages += ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
     }
 
-    fun addAssistantWithToolCallsMessage(toolCalls: List<ToolCall>) {
+    fun addAssistantWithToolCallsMessage(toolCalls: List<ToolCall>, content: String? = null) {
         val meta = mapOf("__tool_calls" to encodeToolCalls(toolCalls))
-        _messages += ChatMessage(ChatRole.ASSISTANT, emptyList(), emptyList(), meta)
+        val parts = if (!content.isNullOrEmpty()) {
+            listOf(ContentPart(ContentPartType.TEXT, emptyMap()).apply { text = content })
+        } else {
+            emptyList<ContentPart>()
+        }
+        _messages += ChatMessage(ChatRole.ASSISTANT, parts, emptyList(), meta)
     }
 
     fun addToolResultMessage(toolCallId: String, toolName: String, result: String, isError: Boolean = false) {

@@ -33,8 +33,7 @@ fun specificToolChoice(name: String): ToolChoice {
  *
  * Temperature 0.0 (deterministic), maxTokens 0 (backend default), no tools until injected.
  */
-fun defaultExecutionSettings(): ExecutionSettings =
-    ExecutionSettings(0.0f, 0, 1.0f, emptyList(), 1, emptyList())
+fun defaultExecutionSettings(): ExecutionSettings = ExecutionSettingsDefaults.default()
 
 // Compatibility helpers for tests
 val InferenceResult.thinkingContent: String?

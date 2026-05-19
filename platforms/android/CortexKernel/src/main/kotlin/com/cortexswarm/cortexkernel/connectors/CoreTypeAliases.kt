@@ -33,4 +33,5 @@ typealias StreamingCapability = com.cortexswarm.cortexkernel.core.StreamingCapab
 // Core connector interfaces — register these on KernelBuilder; implementations come from Core modules.
 typealias ChatCompletionConnector = com.cortexswarm.cortexkernel.core.ChatCompletionConnector
 typealias EmbeddingConnector = com.cortexswarm.cortexkernel.core.EmbeddingConnector
+typealias MemoryStore = com.cortexswarm.cortexkernel.core.MemoryStore
 typealias StreamingListener = com.cortexswarm.cortexkernel.core.StreamingListener

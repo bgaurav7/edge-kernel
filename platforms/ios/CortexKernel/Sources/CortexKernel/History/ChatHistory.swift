@@ -21,9 +21,15 @@ public final class ChatHistory: @unchecked Sendable {
         _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
     }
 
-    public func addAssistantWithToolCallsMessage(_ toolCalls: [ToolCall]) {
+    public func addAssistantWithToolCallsMessage(_ toolCalls: [ToolCall], content: String? = nil) {
         let meta = ["__tool_calls": encodeToolCalls(toolCalls)]
-        _messages.append(ChatMessage(role: .assistant, parts: [], toolResults: [], metadata: meta))
+        let parts: [ContentPart]
+        if let content = content, !content.isEmpty {
+            parts = [ContentPart(type: .text, text: content, metadata: [:])]
+        } else {
+            parts = []
+        }
+        _messages.append(ChatMessage(role: .assistant, parts: parts, toolResults: [], metadata: meta))
     }
 
     public func addToolResultMessage(toolCallId: String, toolName: String, result: String, isError: Bool = false) {

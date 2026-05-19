@@ -159,7 +159,9 @@ public final class ChatCompletionAgent: @unchecked Sendable {
 
                         if chunk.finishReason != nil {
                             if pluginsEnabled {
-                                if chunk.finishReason != .toolCall, !assembled.value.isEmpty {
+                                if chunk.finishReason == .toolCall {
+                                    assembled.value = ""
+                                } else if !assembled.value.isEmpty {
                                     history.addAssistantMessage(assembled.value)
                                 }
                             } else {
