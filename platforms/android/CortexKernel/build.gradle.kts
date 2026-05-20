@@ -39,6 +39,9 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
 
+    // Kotlin Coroutines — exposed transitively so consumers can use Flow APIs.
+    api(libs.kotlinx.coroutines.core)
+
     // cortexkernel-core AAR — resolved from mavenLocal() after publishToMavenLocal
     api(libs.cortexkernel.core)
 

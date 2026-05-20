@@ -15,5 +15,5 @@ data class PromptVariable(
     val name: String,
     val description: String = "",
     val defaultValue: String = "",
-    val isRequired: Boolean = false,
+    val isRequired: Boolean = true,
 )

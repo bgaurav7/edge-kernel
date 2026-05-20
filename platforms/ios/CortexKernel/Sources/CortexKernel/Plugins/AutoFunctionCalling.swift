@@ -147,7 +147,10 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                    let function = plugin.functions[functionName] {
                     functionResult = try function.invoke(arguments: call.arguments)
                 } else {
-                    functionResult = .failure("Plugin '\(pluginName)' not found")
+                    functionResult = .failure(
+                        "Plugin or function not found: '\(call.name)'. " +
+                            "Ensure the plugin is registered via KernelBuilder.withPlugin()."
+                    )
                 }
             } catch {
                 functionResult = .failure(error.localizedDescription)

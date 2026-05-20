@@ -129,7 +129,10 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             val functionResult = try {
                 val (pluginName, functionName) = parseToolName(call.name)
                 plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(call.arguments)
-                    ?: FunctionResult.Error("Plugin '$pluginName' not found")
+                    ?: FunctionResult.Error(
+                        "Plugin or function not found: '${call.name}'. " +
+                            "Ensure the plugin is registered with KernelBuilder.withPlugin()."
+                    )
             } catch (e: Exception) {
                 FunctionResult.Error(e.message ?: "Unknown error")
             }
