@@ -30,18 +30,6 @@ class AppContainer(context: Context) {
         userContextStore = DemoUserContextStore(appContext),
     )
 
-    val chatViewModel: ChatViewModel by lazy {
-        ChatViewModel(repository = chatRepository)
-    }
-
-    val settingsViewModel: SettingsViewModel by lazy {
-        SettingsViewModel(repository = chatRepository)
-    }
-
-    val infoViewModel: InfoViewModel by lazy {
-        InfoViewModel(repository = chatRepository)
-    }
-
     private companion object {
         fun stagedModelPath(context: Context): String {
             val relative = ModelPathResolver.DEFAULT_MODEL_RELATIVE

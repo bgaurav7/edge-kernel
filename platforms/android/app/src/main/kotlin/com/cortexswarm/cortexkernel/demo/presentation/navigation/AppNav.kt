@@ -16,10 +16,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cortexswarm.cortexkernel.demo.di.AppContainer
 import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatScreen
+import com.cortexswarm.cortexkernel.demo.presentation.chat.ChatViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.info.InfoScreen
+import com.cortexswarm.cortexkernel.demo.presentation.info.InfoViewModel
 import com.cortexswarm.cortexkernel.demo.presentation.settings.SettingsScreen
+import com.cortexswarm.cortexkernel.demo.presentation.settings.SettingsViewModel
+import com.cortexswarm.cortexkernel.demo.presentation.util.ViewModelFactory
 
 private enum class AppTab(val label: String) {
     Chat("Chat"),
@@ -34,6 +39,7 @@ fun AppNav(
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = AppTab.entries
+    val factory = ViewModelFactory(container)
 
     Scaffold(
         modifier = modifier,
@@ -61,15 +67,15 @@ fun AppNav(
     ) { padding ->
         when (tabs[selectedTab]) {
             AppTab.Chat -> ChatScreen(
-                viewModel = container.chatViewModel,
+                viewModel = viewModel(factory = factory),
                 modifier = Modifier.padding(padding),
             )
             AppTab.Settings -> SettingsScreen(
-                viewModel = container.settingsViewModel,
+                viewModel = viewModel(factory = factory),
                 modifier = Modifier.padding(padding),
             )
             AppTab.Info -> InfoScreen(
-                viewModel = container.infoViewModel,
+                viewModel = viewModel(factory = factory),
                 modifier = Modifier.padding(padding),
             )
         }

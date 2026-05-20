@@ -62,7 +62,6 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
 
     // Sync local demo messages
     messages.append(ConversationMessage(role: .user, text: "[Image attached]", imageData: imageData))
-    messages.append(ConversationMessage(role: .user, text: prompt))
 
     streamingTask = Task {
         if executionPreferences.isStreamingEnabled {
@@ -80,7 +79,6 @@ func sendAudio(_ audioData: Data, mimeType: String, prompt: String) async {
     error = nil
     agent.history.addUserAudio(audioData: audioData)
     messages.append(ConversationMessage(role: .user, text: "[Audio attached]"))
-    messages.append(ConversationMessage(role: .user, text: prompt))
     streamingTask = Task {
         if executionPreferences.isStreamingEnabled {
             await sendMessageStreaming(prompt)
