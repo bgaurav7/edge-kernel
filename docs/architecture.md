@@ -72,8 +72,15 @@ through Gluecodium-generated Kotlin and Swift bindings.
 
 | Type | Responsibility |
 |------|----------------|
-| `ChatHistory` | Ordered list of `ChatMessage`s (from `CortexKernelCore`). Mutated by `ChatCompletionAgent` across turns. Provides ergonomic helpers (`addUserMessage`, `addAssistantMessage`, etc.). |
+| `ChatHistory` | Ordered list of `ChatMessage`s (from `CortexKernelCore`). Provides ergonomic helpers (`addUserMessage`, `addAssistantMessage`, etc.). |
 | `ChatMessage` | Canonical type from `CortexKernelCore`. Holds `role: ChatRole`, `parts: [ContentPart]`, `toolResults`, and `metadata`. |
+
+**History Ownership (Mutation Rules):**
+To ensure consistency across complex tool-calling loops, CortexKernel defines strict ownership of `ChatHistory` writes:
+- **Assistant/Tool Messages**:
+  - When **plugins are registered**, `AutoFunctionCalling` is the **single writer** to history for assistant and tool rows. It appends prefatory text, tool requests, and function results. `ChatCompletionAgent` does NOT mutate history in this path.
+  - When **no plugins** are registered, `ChatCompletionAgent` appends the final assistant message after inference completes.
+- **User/System Messages**: Always managed by the `ChatCompletionAgent` (or explicitly by the caller).
 
 ### `templates/`
 
@@ -175,9 +182,12 @@ agent.invoke("What's the weather in Mumbai?")
   │     YES → AutoFunctionCalling.execute(history, connector, plugins, settings)
   │             ├── connector.runCompletion(messages, settings+toolDefs)
   │             ├── [tool calls in result?]
-  │             │     YES → invoke each via PluginRegistry → add tool results to history → repeat
-  │             │     NO  → return AutoFunctionCallingResult
+  │             │     YES → history.addAssistantWithToolCallsMessage(toolCalls, text)
+  │             │           → invoke each via PluginRegistry → history.addToolResultMessage(...)
+  │             │           → repeat
+  │             │     NO  → history.addAssistantMessage(text) → return Outcome
   │     NO  → connector.runCompletion(history.messages, settings)
+  │           → history.addAssistantMessage(text)
   │
   └── AgentResponse(text, toolCallLog, diagnostics)
 ```
@@ -191,11 +201,19 @@ agent.invokeStreaming("Tell me a story.")
   │
   ├── [returns Flow<StreamChunk> (Kotlin) or AsyncThrowingStream<StreamChunk, Error> (Swift)]
   │
-  ├── connector.runCompletionStreaming(messages, settings)
-  │       emits StreamChunk(text=…, isFinal=false) × N
-  │       emits StreamChunk(text="", isFinal=true, finishReason=…)
+  ├── [plugins registered?]
+  │     YES → AutoFunctionCalling.executeStreaming(history, connector, plugins, settings)
+  │             ├── [iteration loop]
+  │             │     ├── connector.runCompletionStreaming(...) → emit chunks
+  │             │     ├── [finishReason == TOOL_CALL?]
+  │             │     │     YES → history.addAssistantWithToolCallsMessage(toolCalls, assembled)
+  │             │     │           → invoke plugins → history.addToolResultMessage(...)
+  │             │     │           → next iteration
+  │             │     │     NO  → history.addAssistantMessage(assembled) → return
+  │     NO  → connector.runCompletionStreaming(history.messages, settings)
+  │           → assemble stream; on completion: history.addAssistantMessage(...)
   │
-  └── onCompletion: assembled text → history.addAssistantMessage(...)
+  └── stream terminated
 ```
 
 ### Connector-level streaming helpers
@@ -217,6 +235,16 @@ for try await chunk in connector.runCompletionStreamingAsync(history: messages, 
 ```
 
 Agent-level aliases: `ChatCompletionAgent.invokeStreamingFlow` (Kotlin) delegates to `invokeStreaming`.
+
+### Cancellation
+
+CortexKernel supports prompt, end-to-end cancellation of in-flight inference:
+1. **Trigger**: SDK-layer cancellation (e.g. `Flow` cancellation on Android, `Task.cancel()` on iOS) calls `ChatCompletionConnector.cancel()`.
+2. **Session**: `LiteRtLmChatSession::cancel_active_stream()` is invoked. It captures the active `LiteRtLmStreamingContext` and notifies the native engine.
+3. **Native**: `Conversation::CancelProcess()` interrupts the LiteRT-LM inference loop immediately.
+4. **Completion**: The context emits a final `StreamChunk` with `FinishReason.CANCELLED`, followed by an `on_error` signal to the listener.
+
+*Note: To avoid deadlocks during setup, the native `pre_terminate_fn` re-acquires the session mutex. Callers must ensure cancellation is triggered outside the main session lock.*
 
 ---
 

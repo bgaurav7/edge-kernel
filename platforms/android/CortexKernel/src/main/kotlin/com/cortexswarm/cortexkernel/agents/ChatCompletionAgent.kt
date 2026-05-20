@@ -64,7 +64,6 @@ class ChatCompletionAgent(
             settings = options.executionSettings,
         )
 
-        history.addAssistantMessage(outcome.text)
         lastToolLog(outcome.toolCallLog)
         val elapsed = System.currentTimeMillis() - start
 
@@ -150,11 +149,7 @@ class ChatCompletionAgent(
 
             if (chunk.finishReason != null) {
                 if (pluginsEnabled) {
-                    if (chunk.finishReason == FinishReason.TOOL_CALL) {
-                        assembled.setLength(0)
-                    } else if (assembled.isNotEmpty()) {
-                        history.addAssistantMessage(assembled.toString())
-                    }
+                    // History handled by AutoFunctionCalling
                 } else {
                     val finalToolCalls = toolAssembler.finalizeInference()
                     if (finalToolCalls.isNotEmpty()) {

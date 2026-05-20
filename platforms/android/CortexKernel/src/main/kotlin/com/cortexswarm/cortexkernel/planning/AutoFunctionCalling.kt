@@ -48,29 +48,19 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             }
 
             if (result.finishReason != FinishReason.TOOL_CALL && result.toolCalls.isEmpty()) {
+                if (result.text.isNotEmpty()) {
+                    history.addAssistantMessage(result.text)
+                }
                 return Outcome(result.text, totalUsage, toolLog, iteration + 1, result.metadata["thinking"])
             }
 
-            history.addAssistantWithToolCallsMessage(result.toolCalls)
-
-            for (call in result.toolCalls) {
-                val functionResult = try {
-                    val (pluginName, functionName) = parseToolName(call.name)
-                    plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(call.arguments)
-                        ?: FunctionResult.Error("Plugin '$pluginName' not found")
-                } catch (e: Exception) {
-                    FunctionResult.Error(e.message ?: "Unknown error")
-                }
-
-                val resultText = when (functionResult) {
-                    is FunctionResult.Success -> functionResult.value
-                    is FunctionResult.Error -> "Error: ${functionResult.message}"
-                    else -> "Unknown error"
-                }
-
-                toolLog += ToolCallRecord(call, resultText)
-                history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)
-            }
+            val records = processToolCalls(
+                result.toolCalls,
+                result.text,
+                history,
+                plugins
+            )
+            toolLog.addAll(records)
         }
 
         return Outcome(
@@ -107,34 +97,53 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             }
 
             if (lastFinishReason != FinishReason.TOOL_CALL) {
+                if (iterationAssembled.isNotEmpty()) {
+                    history.addAssistantMessage(iterationAssembled.toString())
+                }
                 return@channelFlow
             }
 
             ensureActive()  // check cancellation before plugin execution
 
             val toolCalls = toolAssembler.finalizeInference()
-            history.addAssistantWithToolCallsMessage(toolCalls, iterationAssembled.toString())
-
-            for (call in toolCalls) {
-                val functionResult = try {
-                    val (pluginName, functionName) = parseToolName(call.name)
-                    plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(call.arguments)
-                        ?: FunctionResult.Error("Plugin '$pluginName' not found")
-                } catch (e: Exception) {
-                    FunctionResult.Error(e.message ?: "Unknown error")
-                }
-
-                val resultText = when (functionResult) {
-                    is FunctionResult.Success -> functionResult.value
-                    is FunctionResult.Error -> "Error: ${functionResult.message}"
-                    else -> "Unknown error"
-                }
-
-                val record = ToolCallRecord(call, resultText)
-                outLog?.add(record)
-                history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)
-            }
+            val records = processToolCalls(
+                toolCalls,
+                iterationAssembled.toString(),
+                history,
+                plugins
+            )
+            outLog?.addAll(records)
         }
+    }
+
+    private fun processToolCalls(
+        toolCalls: List<ToolCall>,
+        content: String,
+        history: ChatHistory,
+        plugins: PluginRegistry,
+    ): List<ToolCallRecord> {
+        val records = mutableListOf<ToolCallRecord>()
+        history.addAssistantWithToolCallsMessage(toolCalls, content)
+
+        for (call in toolCalls) {
+            val functionResult = try {
+                val (pluginName, functionName) = parseToolName(call.name)
+                plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(call.arguments)
+                    ?: FunctionResult.Error("Plugin '$pluginName' not found")
+            } catch (e: Exception) {
+                FunctionResult.Error(e.message ?: "Unknown error")
+            }
+
+            val resultText = when (functionResult) {
+                is FunctionResult.Success -> functionResult.value
+                is FunctionResult.Error -> "Error: ${functionResult.message}"
+                else -> "Unknown error"
+            }
+
+            records += ToolCallRecord(call, resultText)
+            history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)
+        }
+        return records
     }
 
     private fun buildToolDefinitions(plugins: PluginRegistry): List<ToolDefinition> =

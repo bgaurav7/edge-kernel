@@ -35,6 +35,9 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             }
 
             if result.finishReason != FinishReason.toolCall && result.toolCalls.isEmpty {
+                if !result.text.isEmpty {
+                    history.addAssistantMessage(result.text)
+                }
                 return Outcome(text: result.text, usage: totalUsage, toolCallLog: toolLog, iterationCount: iteration + 1, thinkingContent: result.thinkingContent)
             }
 
@@ -95,6 +98,9 @@ public final class AutoFunctionCalling: @unchecked Sendable {
                         }
 
                         if lastFinishReason != FinishReason.toolCall {
+                            if !iterationAssembled.isEmpty {
+                                history.addAssistantMessage(iterationAssembled)
+                            }
                             continuation.finish()
                             return
                         }

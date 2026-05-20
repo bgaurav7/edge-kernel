@@ -58,7 +58,6 @@ public final class ChatCompletionAgent: @unchecked Sendable {
             settings: options.executionSettings
         )
 
-        history.addAssistantMessage(outcome.text)
         lastToolLog.value = outcome.toolCallLog
         let elapsed = Date().timeIntervalSince(start)
 
@@ -159,11 +158,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
 
                         if chunk.finishReason != nil {
                             if pluginsEnabled {
-                                if chunk.finishReason == .toolCall {
-                                    assembled.value = ""
-                                } else if !assembled.value.isEmpty {
-                                    history.addAssistantMessage(assembled.value)
-                                }
+                                // History handled by AutoFunctionCalling
                             } else {
                                 let finalToolCalls = toolAssembler.finalizeInference()
                                 if !finalToolCalls.isEmpty {

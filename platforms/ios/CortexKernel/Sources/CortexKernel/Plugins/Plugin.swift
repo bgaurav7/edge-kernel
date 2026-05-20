@@ -59,4 +59,9 @@ public final class Plugin {
         functions[stamped.metadata.name] = stamped
         return self
     }
+
+    /// Builder terminal for parity with Kotlin.
+    public func build() -> Plugin {
+        self
+    }
 }
