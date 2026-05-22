@@ -134,9 +134,24 @@ ergonomic extensions via `CoreExtensions.kt` / `CoreExtensions.swift`.
 
 The `ChatHistory` stores canonical `ChatMessage` objects. To preserve tool-call intent across turns without modifying the provider-agnostic Core `ChatMessage` structure, CortexKernel uses a metadata convention:
 
-- **Metadata Key**: `toolCalls` (`MetadataKeys.TOOL_CALLS`; distinct from LiteRT wire `tool_calls` in `JsonKeys`)
-- **Format**: A compact JSON array of tool requests.
-- **Role**: Attached to `.assistant` messages that requested tools.
+- **Metadata key**: `toolCalls` (`MetadataKeys.TOOL_CALLS` in Lime). This is **not** the LiteRT/OpenAI message field `tool_calls` (`JsonKeys.TOOL_CALLS`).
+- **Metadata value**: A JSON **array** string (not a message object wrapping a `tool_calls` property).
+- **Element shape** (encoded by `ChatHistory.addAssistantWithToolCallsMessage` on Android and iOS): each element is an object with `id`, `name`, and `arguments`, where `arguments` is a flat object of string key/value pairs (tool parameter values as strings).
+- **Role**: Attached to `assistant` messages that requested tools, alongside optional text `ContentPart`s.
+
+Example value stored under `metadata["toolCalls"]`:
+
+```json
+[
+  {
+    "id": "call_1",
+    "name": "Weather.getForecast",
+    "arguments": {"city": "Mumbai", "units": "celsius"}
+  }
+]
+```
+
+**Consumer behavior:** On-device LiteRT-LM (`LiteRtLmChatMapping`) parses this array from `ChatMessage.metadata` and, when building the assistant turn for the model, places it on the wire under `JsonKeys.TOOL_CALLS` (`"tool_calls"`) as proper LiteRT message JSON. SDK history encoding and model wire JSON therefore use different key namespaces by design: camelCase `MetadataKeys` on `ChatMessage.metadata`, snake_case `JsonKeys` inside serialized model messages.
 
 This allows connectors to reconstruct the full multi-turn context (including tool results) when building native prompt payloads for on-device or remote backends.
 
