@@ -192,7 +192,9 @@ class AgentTest {
 
     @Test
     fun `validateCapabilities succeeds when history has images and model supports vision`() {
-        val connector = RecordingConnector(attributes = mapOf("supports_vision" to "true"))
+        val connector = RecordingConnector(
+            attributes = mapOf(MetadataKeys.SUPPORTS_VISION to MetadataValues.VALUE_TRUE),
+        )
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         
         agent.history.addUserImage(byteArrayOf(0), "image/png")
@@ -209,7 +211,9 @@ class AgentTest {
 
     @Test
     fun `validateCapabilities succeeds when history has audio and model supports audio`() {
-        val connector = RecordingConnector(attributes = mapOf("supports_audio" to "true"))
+        val connector = RecordingConnector(
+            attributes = mapOf(MetadataKeys.SUPPORTS_AUDIO to MetadataValues.VALUE_TRUE),
+        )
         val agent = ChatCompletionAgent(kernel = kernel(connector))
         agent.history.addUserAudio(byteArrayOf(1, 2, 3))
         agent.validateCapabilities()

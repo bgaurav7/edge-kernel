@@ -32,7 +32,7 @@ class DiagnosticsTest {
         ) = makeInferenceResult(
             text = text,
             usage = usage,
-            metadata = if (thinking != null) mapOf("thinking" to thinking) else emptyMap(),
+            metadata = if (thinking != null) mapOf(MetadataKeys.THINKING to thinking) else emptyMap(),
         )
 
         override fun runCompletionStreaming(
@@ -40,7 +40,7 @@ class DiagnosticsTest {
             settings: ExecutionSettings,
             listener: StreamingListener
         ) {
-            val chunk = StreamChunk(text, 0, if (thinking != null) mapOf("thinking" to thinking) else emptyMap())
+            val chunk = StreamChunk(text, 0, if (thinking != null) mapOf(MetadataKeys.THINKING to thinking) else emptyMap())
             chunk.finishReason = FinishReason.STOP
             listener.onChunk(chunk)
             listener.onComplete(usage)

@@ -45,7 +45,7 @@ struct ChatHistoryTests {
         h.addAssistantWithToolCallsMessage([tc])
         let msg = h.messages[0]
         #expect(msg.role == .assistant)
-        #expect(msg.metadata["__tool_calls"] != nil)
+        #expect(msg.metadata[MetadataKeys.toolCalls] != nil)
     }
 
     @Test("addToolResultMessage stores tool role with ToolResult")
@@ -83,22 +83,21 @@ struct ChatHistoryTests {
         #expect(h.messages.isEmpty)
     }
 
-    @Test("addUserImage stores image data and detail")
+    @Test("addUserImage stores base64 data and mime type")
     func addUserImage() {
         let history = ChatHistory()
         let data = Data([1, 2, 3])
-        history.addUserImage(imageData: data, mimeType: "image/png", detail: .high)
+        history.addUserImage(imageData: data, mimeType: "image/png")
 
         #expect(history.messages.count == 1)
         #expect(history.messages[0].role == .user)
         let part = history.messages[0].parts[0]
         #expect(part.type == .image)
-        #expect(part.imageBytes == data.map { Int8(bitPattern: $0) })
-        #expect(part.imageMimeType == "image/png")
-        #expect(part.imageDetail == .high)
+        #expect(part.data == data.base64EncodedString())
+        #expect(part.mimeType == "image/png")
     }
 
-    @Test("addUserAudio stores audio bytes")
+    @Test("addUserAudio stores base64 data and mime type")
     func addUserAudio() {
         let history = ChatHistory()
         let data = Data([1, 2, 3])
@@ -107,6 +106,7 @@ struct ChatHistoryTests {
         #expect(history.messages.count == 1)
         let part = history.messages[0].parts[0]
         #expect(part.type == .audio)
-        #expect(part.audioBytes == data.map { Int8(bitPattern: $0) })
+        #expect(part.data == data.base64EncodedString())
+        #expect(part.mimeType == "audio/wav")
     }
 }

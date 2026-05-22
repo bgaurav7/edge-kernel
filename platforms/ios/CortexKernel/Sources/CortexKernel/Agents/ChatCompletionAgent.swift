@@ -62,7 +62,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         let elapsed = Date().timeIntervalSince(start)
 
         var meta: [String: String] = [:]
-        if let thinking = outcome.thinkingContent { meta["thinking"] = thinking }
+        if let thinking = outcome.thinkingContent { meta[MetadataKeys.thinking] = thinking }
         var finalResult = InferenceResult(
             text: outcome.text,
             finishReason: .stop,
@@ -125,7 +125,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         userMessage: String,
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
-    ) throws -> AsyncThrowingStream<StreamChunk, Error> {
+    ) throws -> AsyncThrowingStream<StreamingChunk, Error> {
         if history.messages.isEmpty && !instructions.isEmpty {
             history.addSystemMessage(instructions)
         }
@@ -138,7 +138,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         let streamLog = ToolCallLogAccumulator()
         let pluginsEnabled = !registry.isEmpty
 
-        let source: AsyncThrowingStream<StreamChunk, Error>
+        let source: AsyncThrowingStream<StreamingChunk, Error>
         if pluginsEnabled {
             let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
             source = afc.executeStreaming(history: history, connector: connector, plugins: registry, settings: options.executionSettings, logAccumulator: streamLog)

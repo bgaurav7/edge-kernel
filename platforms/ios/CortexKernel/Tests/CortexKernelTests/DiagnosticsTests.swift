@@ -30,9 +30,9 @@ private final class FixedConnector: ChatCompletionConnector {
     ) {
         var metadata: [String: String] = [:]
         if let thinking = thinking {
-            metadata["thinking"] = thinking
+            metadata[MetadataKeys.thinking] = thinking
         }
-        listener.onChunk(chunk: StreamChunk(text: text, index: 0, metadata: metadata))
+        listener.onChunk(chunk: StreamingChunk(text: text, index: 0, metadata: metadata))
         listener.onComplete(usage: usage)
     }
 
@@ -64,7 +64,7 @@ private final class ToolThenTextConnector: ChatCompletionConnector, @unchecked S
         callCount += 1
         if callCount == 1 {
             let call = ToolCall(id: "c1", name: "echo.echo", arguments: ["text": "hello"])
-            var chunk = StreamChunk(text: "", index: 0, metadata: [:])
+            var chunk = StreamingChunk(text: "", index: 0, metadata: [:])
             chunk.toolCallChunk = ToolCallChunk(
                 index: 0,
                 id: call.id,
@@ -72,10 +72,10 @@ private final class ToolThenTextConnector: ChatCompletionConnector, @unchecked S
                 argumentsDelta: "{\"text\":\"hello\"}"
             )
             listener.onChunk(chunk: chunk)
-            listener.onChunk(chunk: StreamChunk(text: "", index: 1, finishReason: .toolCall, metadata: [:]))
+            listener.onChunk(chunk: StreamingChunk(text: "", index: 1, finishReason: .toolCall, metadata: [:]))
             listener.onComplete(usage: perTurnUsage)
         } else {
-            listener.onChunk(chunk: StreamChunk(text: toolText, index: 0, metadata: [:]))
+            listener.onChunk(chunk: StreamingChunk(text: toolText, index: 0, metadata: [:]))
             listener.onComplete(usage: perTurnUsage)
         }
     }

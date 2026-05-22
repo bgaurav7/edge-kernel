@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Default streaming adapter**: `runCompletionStreaming` fallback preserves metadata, tool-call chunks, and usage.
 - Refactored `AutoFunctionCalling` to handle streaming tool calls using the new assembler.
 - Standardized `ExecutionSettings` to include `enableThinking` and `constrainedDecoding`.
-- Updated `ChatHistory` to persist tool calls in assistant messages via metadata (`__tool_calls`).
+- `ChatHistory` tool-call metadata key is now camelCase `toolCalls` (`MetadataKeys.TOOL_CALLS`), aligned with other metadata keys; LiteRT wire JSON still uses `tool_calls` (`JsonKeys`).
 
 ### Fixed
 - **Demo apps**: Streaming chat bubbles now show tool timelines; iOS shows image thumbnails; audio attach + embedding demo on Info tab.

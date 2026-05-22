@@ -66,7 +66,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         plugins: PluginRegistry,
         settings: ExecutionSettings,
         logAccumulator: ToolCallLogAccumulator? = nil
-    ) -> AsyncThrowingStream<StreamChunk, Error> {
+    ) -> AsyncThrowingStream<StreamingChunk, Error> {
         let settingsWithTools = copySettingsWithTools(
             settings,
             tools: buildToolDefinitions(plugins: plugins)
@@ -181,21 +181,19 @@ public final class AutoFunctionCalling: @unchecked Sendable {
 
     private func buildToolDefinitions(plugins: PluginRegistry) -> [ToolDefinition] {
         plugins.allFunctions.map { meta in
-            var def = ToolDefinition(
+            ToolDefinition(
                 name: meta.fullyQualifiedName,
                 description: meta.description,
                 parameters: meta.parameters.map { p in
                     ToolParameter(
                         name: p.name,
-                        description: p.description,
                         type: .string,
+                        description: p.description,
                         required: p.isRequired,
                         enumValues: p.enumValues
                     )
                 }
             )
-            def.returnDescription = meta.returnDescription
-            return def
         }
     }
 

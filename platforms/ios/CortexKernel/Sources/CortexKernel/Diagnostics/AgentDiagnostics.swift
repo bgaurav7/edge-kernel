@@ -15,7 +15,7 @@ public struct AgentDiagnostics: @unchecked Sendable {
     /// Ordered record of every function invoked during the tool-call loop.
     public let toolCalls: [ToolCallRecord]
 
-    /// Chain-of-thought text from `InferenceResult.metadata["thinking"]`; nil when absent.
+    /// Chain-of-thought text from `InferenceResult.metadata[MetadataKeys.thinking]`; nil when absent.
     public let thinking: String?
 
     /// Wall-clock measurements for the invocation.

@@ -25,11 +25,11 @@ private final class ScriptedConnector: ChatCompletionConnector, @unchecked Senda
         callCount += 1
         
         if !result.text.isEmpty {
-            listener.onChunk(chunk: StreamChunk(text: result.text, index: 0, metadata: result.metadata))
+            listener.onChunk(chunk: StreamingChunk(text: result.text, index: 0, metadata: result.metadata))
         }
         
         for (i, call) in result.toolCalls.enumerated() {
-            var chunk = StreamChunk(text: "", index: Int32(i + (result.text.isEmpty ? 0 : 1)), metadata: [:])
+            var chunk = StreamingChunk(text: "", index: Int32(i + (result.text.isEmpty ? 0 : 1)), metadata: [:])
             chunk.toolCallChunk = ToolCallChunk(
                 index: Int32(i),
                 id: call.id,
@@ -126,7 +126,7 @@ struct AutoFunctionCallingSingleTests {
         #expect(settings.tools[0].name == "Weather.getForecast")
     }
 
-    @Test("enumValues and returnDescription flow into tool schemas")
+    @Test("enumValues flow into tool schemas")
     func enrichedToolSchemas() throws {
         let fn = KernelFunctionDefinition(
             metadata: KernelFunctionMetadata(
@@ -135,8 +135,7 @@ struct AutoFunctionCallingSingleTests {
                 description: "Forecast",
                 parameters: [
                     KernelParameterMetadata(name: "unit", description: "Unit", enumValues: ["C", "F"]),
-                ],
-                returnDescription: "Conditions text"
+                ]
             ),
             handler: { _ in .success("ok") }
         )
@@ -153,7 +152,6 @@ struct AutoFunctionCallingSingleTests {
         )
         let tool = connector.capturedSettings.first!.tools[0]
         #expect(tool.parameters[0].enumValues == ["C", "F"])
-        #expect(tool.returnDescription == "Conditions text")
     }
 
     @Test("no tool schemas sent when no plugins registered")
@@ -297,13 +295,13 @@ private final class CountingScriptedConnector: ChatCompletionConnector, @uncheck
         
         var idx: Int32 = 0
         if !result.text.isEmpty {
-            listener.onChunk(chunk: StreamChunk(text: result.text, index: idx, metadata: result.metadata))
+            listener.onChunk(chunk: StreamingChunk(text: result.text, index: idx, metadata: result.metadata))
             idx += 1
         }
         for (i, call) in result.toolCalls.enumerated() {
             let argsJson = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
             let delta = argsJson.isEmpty ? "{}" : "{\(argsJson)}"
-            var chunk = StreamChunk(text: "", index: idx, metadata: [:])
+            var chunk = StreamingChunk(text: "", index: idx, metadata: [:])
             chunk.toolCallChunk = ToolCallChunk(
                 index: Int32(i),
                 id: call.id,
@@ -315,7 +313,7 @@ private final class CountingScriptedConnector: ChatCompletionConnector, @uncheck
         }
         
         let finish: FinishReason = result.toolCalls.isEmpty ? result.finishReason : .toolCall
-        listener.onChunk(chunk: StreamChunk(text: "", index: idx, finishReason: finish, metadata: result.metadata))
+        listener.onChunk(chunk: StreamingChunk(text: "", index: idx, finishReason: finish, metadata: result.metadata))
         listener.onComplete(usage: nil)
     }
 
@@ -339,7 +337,7 @@ struct StreamingAfcSingleCallTests {
         history.addUserMessage("hi")
         let logAccumulator = ToolCallLogAccumulator()
 
-        var chunks: [StreamChunk] = []
+        var chunks: [StreamingChunk] = []
         for try await chunk in afc.executeStreaming(
             history: history,
             connector: connector,
@@ -369,7 +367,7 @@ struct StreamingAfcSingleCallTests {
         history.addUserMessage("weather?")
         let logAccumulator = ToolCallLogAccumulator()
 
-        var chunks: [StreamChunk] = []
+        var chunks: [StreamingChunk] = []
         for try await chunk in afc.executeStreaming(
             history: history,
             connector: connector,
@@ -409,8 +407,8 @@ struct StreamingAfcCancellationTests {
         let kernel = try buildKernel(connector)
         let agent = ChatCompletionAgent(kernel: kernel)
 
-        let task = Task<[StreamChunk], Error> {
-            var result: [StreamChunk] = []
+        let task = Task<[StreamingChunk], Error> {
+            var result: [StreamingChunk] = []
             for try await chunk in try agent.invokeStreaming(userMessage: "go") {
                 result.append(chunk)
                 if result.count >= 1 { break }
@@ -426,7 +424,7 @@ struct StreamingAfcCancellationTests {
     func explicitCancellationThrows() async throws {
         final class BlockingConnector: ChatCompletionConnector, @unchecked Sendable {
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
-                listener.onChunk(chunk: StreamChunk(text: "done", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "done", index: 0, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelId() -> String { "blocking" }
@@ -440,7 +438,7 @@ struct StreamingAfcCancellationTests {
         history.addUserMessage("go")
 
         let task = Task {
-            var saw: [StreamChunk] = []
+            var saw: [StreamingChunk] = []
             for try await chunk in afc.executeStreaming(
                 history: history,
                 connector: BlockingConnector(),

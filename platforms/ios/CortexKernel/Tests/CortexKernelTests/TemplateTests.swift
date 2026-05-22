@@ -11,7 +11,7 @@ private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable 
     }
     func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
         lastMessage = history.last?.textContent ?? ""
-        listener.onChunk(chunk: StreamChunk(text: "echo: \(lastMessage)", index: 0, metadata: [:]))
+        listener.onChunk(chunk: StreamingChunk(text: "echo: \(lastMessage)", index: 0, metadata: [:]))
         listener.onComplete(usage: nil)
     }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "echo", attributes: [:]) }
@@ -28,7 +28,7 @@ private final class SettingsCapturingConnector: ChatCompletionConnector, @unchec
     }
     func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
         lastSettings = settings
-        listener.onChunk(chunk: StreamChunk(text: "ok", index: 0, metadata: [:]))
+        listener.onChunk(chunk: StreamingChunk(text: "ok", index: 0, metadata: [:]))
         listener.onComplete(usage: nil)
     }
     func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "capture", attributes: [:]) }

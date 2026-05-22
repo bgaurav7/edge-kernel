@@ -17,7 +17,7 @@ private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable 
     func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
         callCount += 1
         let last = history.last(where: { $0.role == .user })?.textContent ?? ""
-        listener.onChunk(chunk: StreamChunk(text: "Echo: \(last)", index: 0, metadata: [:]))
+        listener.onChunk(chunk: StreamingChunk(text: "Echo: \(last)", index: 0, metadata: [:]))
         listener.onComplete(usage: nil)
     }
 
@@ -56,7 +56,7 @@ private final class ScriptedConnector: ChatCompletionConnector, @unchecked Senda
         capturedSettings.append(settings)
         let result = turns[callCount]
         callCount += 1
-        listener.onChunk(chunk: StreamChunk(text: result.text, index: 0, metadata: result.metadata))
+        listener.onChunk(chunk: StreamingChunk(text: result.text, index: 0, metadata: result.metadata))
         listener.onComplete(usage: result.usage)
     }
 
@@ -173,9 +173,9 @@ struct StreamingAgentTests {
                 makeInferenceResult(text: "done")
             }
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
-                listener.onChunk(chunk: StreamChunk(text: "Hello", index: 0, metadata: [:]))
-                listener.onChunk(chunk: StreamChunk(text: " world", index: 1, metadata: [:]))
-                listener.onChunk(chunk: StreamChunk(text: "", index: 2, finishReason: .stop, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "Hello", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: " world", index: 1, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "", index: 2, finishReason: .stop, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "m1", attributes: [:]) }
@@ -206,8 +206,8 @@ struct StreamingAgentTests {
             }
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
                 callCount += 1
-                listener.onChunk(chunk: StreamChunk(text: "reply\(callCount)", index: 0, metadata: [:]))
-                listener.onChunk(chunk: StreamChunk(text: "", index: 1, finishReason: .stop, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "reply\(callCount)", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "", index: 1, finishReason: .stop, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "two", attributes: [:]) }
@@ -240,9 +240,9 @@ struct StopGenerationTests {
             }
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
                 for i: Int32 in 0..<1000 {
-                    listener.onChunk(chunk: StreamChunk(text: "t\(i)", index: i, metadata: [:]))
+                    listener.onChunk(chunk: StreamingChunk(text: "t\(i)", index: i, metadata: [:]))
                 }
-                listener.onChunk(chunk: StreamChunk(text: "", index: 1000, finishReason: .stop, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "", index: 1000, finishReason: .stop, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "inf", attributes: [:]) }

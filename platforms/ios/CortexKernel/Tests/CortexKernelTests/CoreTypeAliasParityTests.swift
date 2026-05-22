@@ -40,9 +40,9 @@ struct CoreTypeAliasFoundationalTests {
         #expect(info.modelId == "parity-test-v1")
     }
 
-    @Test("StreamChunk alias constructs")
+    @Test("StreamingChunk alias constructs")
     func streamChunkAlias() {
-        let chunk = StreamChunk(text: "hello", index: 0, metadata: [:])
+        let chunk = StreamingChunk(text: "hello", index: 0, metadata: [:])
         #expect(chunk.text == "hello")
         #expect(chunk.index == 0)
     }
@@ -114,15 +114,24 @@ struct CoreTypeAliasAdvancedTests {
         #expect(metatype == ConstraintType.self)
     }
 
-    @Test("ImageDetail alias resolves via metatype")
-    func imageDetailAlias() {
-        let metatype: ImageDetail.Type = ImageDetail.self
-        #expect(metatype == ImageDetail.self)
-    }
-
     @Test("StreamingCapability alias resolves via metatype")
     func streamingCapabilityAlias() {
         let metatype: StreamingCapability.Type = StreamingCapability.self
         #expect(metatype == StreamingCapability.self)
+    }
+
+    @Test("ChatCompletionConnector alias resolves to core protocol")
+    func chatCompletionConnectorAlias() {
+        #expect((any ChatCompletionConnector).self == (any CortexKernelCore.ChatCompletionConnector).self)
+    }
+
+    @Test("EmbeddingConnector alias resolves to core protocol")
+    func embeddingConnectorAlias() {
+        #expect((any EmbeddingConnector).self == (any CortexKernelCore.EmbeddingGenerationConnector).self)
+    }
+
+    @Test("StreamingListener alias resolves to core protocol")
+    func streamingListenerAlias() {
+        #expect((any StreamingListener).self == (any CortexKernelCore.StreamingCallback).self)
     }
 }

@@ -9,7 +9,7 @@ private final class StaticConnector: ChatCompletionConnector {
     private let text: String
     init(_ text: String = "ok") { self.text = text }
     func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
-        listener.onChunk(chunk: StreamChunk(text: text, index: 0, metadata: [:]))
+        listener.onChunk(chunk: StreamingChunk(text: text, index: 0, metadata: [:]))
         listener.onComplete(usage: nil)
     }
     func fetchModelId() -> String { "static" }
@@ -23,10 +23,10 @@ private final class AlwaysToolConnector: ChatCompletionConnector, @unchecked Sen
     func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
         callCount += 1
         let call = ToolCall(id: "cx", name: "Echo.echo", arguments: ["text": "hi"])
-        var chunk = StreamChunk(text: "", index: 0, metadata: [:])
+        var chunk = StreamingChunk(text: "", index: 0, metadata: [:])
         chunk.toolCallChunk = ToolCallChunk(index: 0, id: call.id, name: call.name, argumentsDelta: "{\"text\":\"hi\"}")
         listener.onChunk(chunk: chunk)
-        listener.onChunk(chunk: StreamChunk(text: "", index: 1, finishReason: .toolCall, metadata: [:]))
+        listener.onChunk(chunk: StreamingChunk(text: "", index: 1, finishReason: .toolCall, metadata: [:]))
         listener.onComplete(usage: nil)
     }
     func fetchModelId() -> String { "always-tool" }
@@ -112,7 +112,7 @@ struct PluginVisibilityTests {
             nonisolated(unsafe) var lastSettings: ExecutionSettings?
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
                 lastSettings = settings
-                listener.onChunk(chunk: StreamChunk(text: "done", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "done", index: 0, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelId() -> String { "capture" }
@@ -143,7 +143,7 @@ struct EmptyPromptEdgeCaseTests {
     func emptyPrompt() throws {
         final class OkConnector: ChatCompletionConnector {
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
-                listener.onChunk(chunk: StreamChunk(text: "", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "", index: 0, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelId() -> String { "ok" }
@@ -160,7 +160,7 @@ struct EmptyPromptEdgeCaseTests {
     func whitespacePrompt() throws {
         final class OkConnector: ChatCompletionConnector {
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
-                listener.onChunk(chunk: StreamChunk(text: "ok", index: 0, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "ok", index: 0, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelId() -> String { "ok" }
@@ -232,7 +232,7 @@ struct EmptyStreamResponseTests {
     func emptyStreamResponse() async throws {
         final class EmptyStreamConnector: ChatCompletionConnector, @unchecked Sendable {
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
-                listener.onChunk(chunk: StreamChunk(text: "", index: 0, finishReason: .stop, metadata: [:]))
+                listener.onChunk(chunk: StreamingChunk(text: "", index: 0, finishReason: .stop, metadata: [:]))
                 listener.onComplete(usage: nil)
             }
             func fetchModelId() -> String { "empty" }
@@ -241,7 +241,7 @@ struct EmptyStreamResponseTests {
             func cancel() {}
         }
         let agent = ChatCompletionAgent(kernel: try CortexKernel.builder().withChatCompletion(EmptyStreamConnector()).build())
-        var chunks: [StreamChunk] = []
+        var chunks: [StreamingChunk] = []
         for try await chunk in try agent.invokeStreaming(userMessage: "empty") {
             chunks.append(chunk)
             if chunk.isFinal { break }

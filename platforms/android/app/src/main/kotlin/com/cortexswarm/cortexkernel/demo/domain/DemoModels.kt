@@ -55,7 +55,6 @@ data class FunctionSummary(
     val name: String,
     val description: String,
     val parameters: List<FunctionParameter>,
-    val returnDescription: String? = null,
 )
 
 data class FunctionParameter(

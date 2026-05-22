@@ -8,7 +8,6 @@ data class KernelFunctionMetadata(
     val name: String,
     val description: String = "",
     val parameters: List<KernelParameterMetadata> = emptyList(),
-    val returnDescription: String = "",
 ) {
     val fullyQualifiedName: String get() = "$pluginName.$name"
 }

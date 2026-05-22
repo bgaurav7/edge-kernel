@@ -69,7 +69,7 @@ class ChatCompletionAgent(
 
         val meta = mutableMapOf<String, String>()
         if (outcome.thinkingContent != null) {
-            meta["thinking"] = outcome.thinkingContent
+            meta[MetadataKeys.THINKING] = outcome.thinkingContent
         }
         val finalResult = InferenceResult(outcome.text, FinishReason.STOP, emptyList(), meta)
         finalResult.usage = outcome.usage

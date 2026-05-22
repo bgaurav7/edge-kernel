@@ -76,7 +76,7 @@ public func makeInferenceResult(
     metadata: [String: String] = [:]
 ) -> InferenceResult {
     var meta = metadata
-    if let thinkingContent { meta["thinking"] = thinkingContent }
+    if let thinkingContent { meta[MetadataKeys.thinking] = thinkingContent }
     var result = InferenceResult(
         text: text,
         finishReason: finishReason,
@@ -100,11 +100,11 @@ extension InferenceResult {
     public var textContent: String { text }
 
     public var thinkingContent: String? {
-        metadata["thinking"]
+        metadata[MetadataKeys.thinking]
     }
 }
 
-extension StreamChunk {
+extension StreamingChunk {
     public var textContent: String { text }
 
     public var isFinal: Bool { finishReason != nil }
@@ -112,7 +112,7 @@ extension StreamChunk {
     public var textDelta: String { text }
 
     public var thinkingDelta: String? {
-        metadata["thinking_delta"]
+        metadata[MetadataKeys.thinkingDelta]
     }
 }
 
@@ -135,9 +135,9 @@ extension TokenUsage {
 }
 
 public enum StreamingMetadataKeys {
-    public static let usagePrompt = "usage.prompt_tokens"
-    public static let usageCompletion = "usage.completion_tokens"
-    public static let usageTotal = "usage.total_tokens"
+    public static let usagePrompt = MetadataKeys.usagePrompt
+    public static let usageCompletion = MetadataKeys.usageCompletion
+    public static let usageTotal = MetadataKeys.usageTotal
 }
 
 extension Dictionary where Key == String, Value == String {
@@ -175,15 +175,15 @@ func toolCallArgumentsJson(_ arguments: [String: String]) -> String {
     return "{\(body)}"
 }
 
-func inferenceResultToStreamChunks(_ result: InferenceResult) -> [StreamChunk] {
-    var chunks: [StreamChunk] = []
+func inferenceResultToStreamingChunks(_ result: InferenceResult) -> [StreamingChunk] {
+    var chunks: [StreamingChunk] = []
     var index: Int32 = 0
     if !result.text.isEmpty {
-        chunks.append(StreamChunk(text: result.text, index: index, metadata: result.metadata))
+        chunks.append(StreamingChunk(text: result.text, index: index, metadata: result.metadata))
         index += 1
     }
     for (i, call) in result.toolCalls.enumerated() {
-        var chunk = StreamChunk(text: "", index: index, metadata: [:])
+        var chunk = StreamingChunk(text: "", index: index, metadata: [:])
         chunk.toolCallChunk = ToolCallChunk(
             index: Int32(i),
             id: call.id,
@@ -197,6 +197,6 @@ func inferenceResultToStreamChunks(_ result: InferenceResult) -> [StreamChunk] {
     if let usage = result.usage {
         for (k, v) in usage.toStreamingMetadata() { finalMeta[k] = v }
     }
-    chunks.append(StreamChunk(text: "", index: index, finishReason: result.finishReason, metadata: finalMeta))
+    chunks.append(StreamingChunk(text: "", index: index, finishReason: result.finishReason, metadata: finalMeta))
     return chunks
 }

@@ -444,7 +444,7 @@ class AutoFunctionCallingTest {
     }
 
     @Test
-    fun `buildToolDefinitions populates enumValues and returnDescription`() {
+    fun `buildToolDefinitions populates enumValues`() {
         val plugin = Plugin.builder("Weather", "Weather data")
             .addFunction(
                 kernelFunction(
@@ -453,7 +453,6 @@ class AutoFunctionCallingTest {
                     parameters = listOf(
                         KernelParameterMetadata("unit", "Temperature unit", enumValues = listOf("C", "F")),
                     ),
-                    returnDescription = "Current conditions string",
                 ) { FunctionResult.Success("ok") },
             )
             .build()
@@ -462,7 +461,6 @@ class AutoFunctionCallingTest {
         AutoFunctionCalling().execute(ChatHistory(), connector, registry, defaultExecutionSettings())
         val tool = connector.capturedSettings.single().tools.single()
         assertEquals(listOf("C", "F"), tool.parameters.single().enumValues)
-        assertEquals("Current conditions string", tool.returnDescription)
     }
 
     @Test

@@ -68,7 +68,6 @@ Plugin metadata can enrich the Core `ToolDefinition` sent to the model:
 | Metadata field | Maps to |
 |----------------|---------|
 | `KernelParameterMetadata.enumValues` | `ToolParameter.enumValues` |
-| `KernelFunctionMetadata.returnDescription` | `ToolDefinition.returnDescription` |
 
 ### Example with enum parameter (Android)
 
@@ -83,7 +82,6 @@ kernelFunction(
             enumValues = listOf("light", "dark", "auto"),
         ),
     ),
-    returnDescription = "Confirmation message",
 ) { args -> FunctionResult.Success("Mode set") }
 ```
 

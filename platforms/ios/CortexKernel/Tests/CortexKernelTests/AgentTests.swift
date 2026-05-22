@@ -32,7 +32,7 @@ private final class RecordingConnector: ChatCompletionConnector, @unchecked Send
     ) {
         calls.append(history)
         lastSettings = settings
-        listener.onChunk(chunk: StreamChunk(text: reply, index: 0, metadata: [:]))
+        listener.onChunk(chunk: StreamingChunk(text: reply, index: 0, metadata: [:]))
         listener.onComplete(usage: nil)
     }
 
@@ -214,7 +214,7 @@ struct AgentTests {
 
     @Test("validateCapabilities succeeds when history has images and model supports vision")
     func validateVisionSuccess() throws {
-        let connector = RecordingConnector(attributes: ["supports_vision": "true"])
+        let connector = RecordingConnector(attributes: [MetadataKeys.supportsVision: MetadataValues.valueTrue])
         let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         
@@ -236,7 +236,7 @@ struct AgentTests {
 
     @Test("validateCapabilities succeeds when history has audio and model supports audio")
     func validateAudioSuccess() throws {
-        let connector = RecordingConnector(attributes: ["supports_audio": "true"])
+        let connector = RecordingConnector(attributes: [MetadataKeys.supportsAudio: MetadataValues.valueTrue])
         let kernel = try CortexKernel.builder().withChatCompletion(connector).build()
         let agent = ChatCompletionAgent(kernel: kernel)
         agent.history.addUserAudio(audioData: Data([1, 2, 3]))

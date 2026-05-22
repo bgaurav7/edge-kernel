@@ -12,7 +12,7 @@ The easiest way to send multimodal content is via `ChatHistory`.
 val history = ChatHistory()
 
 // Add an image from bytes
-history.addUserImage(imageBytes, "image/jpeg", ImageDetail.HIGH)
+history.addUserImage(imageBytes, "image/jpeg")
 
 // Add an image from a URL
 history.addUserImage("https://example.com/photo.jpg")
@@ -27,7 +27,7 @@ history.addUserAudio(wavBytes)
 let history = ChatHistory()
 
 // Add an image from Data
-history.addUserImage(imageData: data, mimeType: "image/jpeg", detail: .high)
+history.addUserImage(imageData: data, mimeType: "image/jpeg")
 
 // Add an image from a URL
 history.addUserImage(imageUrl: "https://example.com/photo.jpg")

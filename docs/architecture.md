@@ -134,7 +134,7 @@ ergonomic extensions via `CoreExtensions.kt` / `CoreExtensions.swift`.
 
 The `ChatHistory` stores canonical `ChatMessage` objects. To preserve tool-call intent across turns without modifying the provider-agnostic Core `ChatMessage` structure, CortexKernel uses a metadata convention:
 
-- **Metadata Key**: `__tool_calls`
+- **Metadata Key**: `toolCalls` (`MetadataKeys.TOOL_CALLS`; distinct from LiteRT wire `tool_calls` in `JsonKeys`)
 - **Format**: A compact JSON array of tool requests.
 - **Role**: Attached to `.assistant` messages that requested tools.
 

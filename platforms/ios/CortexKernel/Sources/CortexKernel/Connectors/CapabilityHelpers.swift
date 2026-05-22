@@ -6,22 +6,22 @@ import CortexKernelCore
  */
 extension ModelInfo {
     public func supportsVision() -> Bool {
-        attributes["supports_vision"]?.lowercased() == "true"
+        attributes[MetadataKeys.supportsVision]?.lowercased() == MetadataValues.valueTrue
     }
 
     public func supportsAudio() -> Bool {
-        attributes["supports_audio"]?.lowercased() == "true"
+        attributes[MetadataKeys.supportsAudio]?.lowercased() == MetadataValues.valueTrue
     }
 
     public func supportsToolCalling() -> Bool {
-        attributes["supports_tool_calling"]?.lowercased() == "true"
+        attributes[MetadataKeys.supportsToolCalling]?.lowercased() == MetadataValues.valueTrue
     }
 
     public func supportsStructuredOutput() -> Bool {
-        attributes["supports_structured_output"]?.lowercased() == "true"
+        attributes[MetadataKeys.supportsStructuredOutput]?.lowercased() == MetadataValues.valueTrue
     }
 
     public func supportsEmbeddings() -> Bool {
-        attributes["supports_embeddings"]?.lowercased() == "true"
+        attributes[MetadataKeys.supportsEmbeddings]?.lowercased() == MetadataValues.valueTrue
     }
 }

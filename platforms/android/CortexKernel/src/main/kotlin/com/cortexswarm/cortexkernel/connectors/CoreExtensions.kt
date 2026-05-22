@@ -37,10 +37,10 @@ fun defaultExecutionSettings(): ExecutionSettings = ExecutionSettingsDefaults.de
 
 // Compatibility helpers for tests
 val InferenceResult.thinkingContent: String?
-    get() = metadata["thinking"]
+    get() = metadata[MetadataKeys.THINKING]
 
 val StreamChunk.thinkingDelta: String?
-    get() = metadata["thinking_delta"]
+    get() = metadata[MetadataKeys.THINKING_DELTA]
 
 val StreamChunk.isFinal: Boolean
     get() = finishReason != null
@@ -74,9 +74,9 @@ fun makeInferenceResult(
 
 /** Metadata keys for reconstructing [TokenUsage] from a final [StreamChunk]. */
 object StreamingMetadataKeys {
-    const val USAGE_PROMPT = "usage.prompt_tokens"
-    const val USAGE_COMPLETION = "usage.completion_tokens"
-    const val USAGE_TOTAL = "usage.total_tokens"
+    val USAGE_PROMPT = MetadataKeys.USAGE_PROMPT
+    val USAGE_COMPLETION = MetadataKeys.USAGE_COMPLETION
+    val USAGE_TOTAL = MetadataKeys.USAGE_TOTAL
 }
 
 fun TokenUsage.toStreamingMetadata(): Map<String, String> = mapOf(

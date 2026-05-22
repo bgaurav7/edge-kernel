@@ -16,7 +16,7 @@ extension ExecutionSettings: @unchecked @retroactive Sendable {}
 extension FinishReason: @unchecked @retroactive Sendable {}
 extension InferenceResult: @unchecked @retroactive Sendable {}
 extension ModelInfo: @unchecked @retroactive Sendable {}
-extension StreamChunk: @unchecked @retroactive Sendable {}
+extension StreamingChunk: @unchecked @retroactive Sendable {}
 extension TokenUsage: @unchecked @retroactive Sendable {}
 extension ToolCall: @unchecked @retroactive Sendable {}
 extension ToolDefinition: @unchecked @retroactive Sendable {}

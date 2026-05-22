@@ -11,21 +11,23 @@ public final class ChatHistory: @unchecked Sendable {
     public func addUserMessage(_ content: String) { append(role: .user, text: content) }
     public func addAssistantMessage(_ content: String) { append(role: .assistant, text: content) }
 
-    public func addUserImage(imageData: Data, mimeType: String, detail: ImageDetail = .auto) {
-        let part = ContentPart(type: .image, imageBytes: imageData.map { Int8(bitPattern: $0) }, imageMimeType: mimeType, imageDetail: detail, metadata: [:])
+    public func addUserImage(imageData: Data, mimeType: String) {
+        let base64 = imageData.base64EncodedString()
+        let part = ContentPart(type: .image, text: nil, data: base64, mimeType: mimeType)
         _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
     }
 
     public func addUserAudio(audioData: Data) {
-        let part = ContentPart(type: .audio, audioBytes: audioData.map { Int8(bitPattern: $0) }, metadata: [:])
+        let base64 = audioData.base64EncodedString()
+        let part = ContentPart(type: .audio, text: nil, data: base64, mimeType: "audio/wav")
         _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
     }
 
     public func addAssistantWithToolCallsMessage(_ toolCalls: [ToolCall], content: String? = nil) {
-        let meta = ["__tool_calls": encodeToolCalls(toolCalls)]
+        let meta = [MetadataKeys.toolCalls: encodeToolCalls(toolCalls)]
         let parts: [ContentPart]
         if let content = content, !content.isEmpty {
-            parts = [ContentPart(type: .text, text: content, metadata: [:])]
+            parts = [ContentPart(type: .text, text: content, data: nil, mimeType: nil)]
         } else {
             parts = []
         }
@@ -43,7 +45,7 @@ public final class ChatHistory: @unchecked Sendable {
 
     private func append(role: ChatRole, text: String) {
         guard !text.isEmpty else { return }
-        let part = ContentPart(type: .text, text: text, metadata: [:])
+        let part = ContentPart(type: .text, text: text, data: nil, mimeType: nil)
         _messages.append(ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:]))
     }
 

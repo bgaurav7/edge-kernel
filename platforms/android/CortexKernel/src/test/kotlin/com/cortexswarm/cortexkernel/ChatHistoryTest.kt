@@ -2,6 +2,7 @@ package com.cortexswarm.cortexkernel
 
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.history.ChatHistory
+import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,8 +57,8 @@ class ChatHistoryTest {
 
         val msg = history.messages[0]
         assertEquals(ChatRole.ASSISTANT, msg.role)
-        assertTrue(msg.metadata.containsKey("__tool_calls"))
-        val encoded = msg.metadata["__tool_calls"] ?: ""
+        assertTrue(msg.metadata.containsKey(MetadataKeys.TOOL_CALLS))
+        val encoded = msg.metadata[MetadataKeys.TOOL_CALLS] ?: ""
         assertTrue(encoded.contains("\"id\":\"c1\""))
         assertTrue(encoded.contains("\"name\":\"Calc.add\""))
     }
@@ -71,22 +72,21 @@ class ChatHistoryTest {
     }
 
     @Test
-    fun `addUserImage stores image bytes and detail`() {
+    fun `addUserImage stores base64 data and mime type`() {
         val history = ChatHistory()
         val bytes = byteArrayOf(1, 2, 3)
-        history.addUserImage(bytes, "image/png", ImageDetail.HIGH)
+        history.addUserImage(bytes, "image/png")
 
         val msg = history.messages[0]
         assertEquals(ChatRole.USER, msg.role)
         val part = msg.parts[0]
         assertEquals(ContentPartType.IMAGE, part.type)
-        assertEquals(bytes.toList(), part.imageBytes)
-        assertEquals("image/png", part.imageMimeType)
-        assertEquals(ImageDetail.HIGH, part.imageDetail)
+        assertEquals(Base64.getEncoder().encodeToString(bytes), part.data)
+        assertEquals("image/png", part.mimeType)
     }
 
     @Test
-    fun `addUserAudio stores audio bytes`() {
+    fun `addUserAudio stores base64 data and mime type`() {
         val history = ChatHistory()
         val bytes = byteArrayOf(1, 2, 3)
         history.addUserAudio(bytes)
@@ -94,6 +94,7 @@ class ChatHistoryTest {
         val msg = history.messages[0]
         val part = msg.parts[0]
         assertEquals(ContentPartType.AUDIO, part.type)
-        assertEquals(bytes.toList(), part.audioBytes)
+        assertEquals(Base64.getEncoder().encodeToString(bytes), part.data)
+        assertEquals("audio/wav", part.mimeType)
     }
 }

@@ -51,7 +51,13 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
                 if (result.text.isNotEmpty()) {
                     history.addAssistantMessage(result.text)
                 }
-                return Outcome(result.text, totalUsage, toolLog, iteration + 1, result.metadata["thinking"])
+                return Outcome(
+                    result.text,
+                    totalUsage,
+                    toolLog,
+                    iteration + 1,
+                    result.metadata[MetadataKeys.THINKING],
+                )
             }
 
             val records = processToolCalls(
@@ -155,16 +161,12 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
                 meta.fullyQualifiedName,
                 meta.description,
                 meta.parameters.map { p ->
-                    ToolParameter(
-                        p.name,
-                        p.description,
-                        ToolParameterType.STRING,
-                        p.isRequired,
-                        p.enumValues
-                    )
+                    ToolParameter(p.name, ToolParameterType.STRING, p.description).apply {
+                        required = p.isRequired
+                        enumValues = p.enumValues
+                    }
                 }
             )
-            def.returnDescription = meta.returnDescription
             def
         }
 

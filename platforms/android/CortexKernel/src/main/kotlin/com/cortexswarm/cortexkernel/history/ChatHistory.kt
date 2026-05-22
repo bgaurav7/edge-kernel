@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.history
 
 import com.cortexswarm.cortexkernel.connectors.*
+import java.util.Base64
 
 class ChatHistory {
     private val _messages = mutableListOf<ChatMessage>()
@@ -10,24 +11,26 @@ class ChatHistory {
     fun addUserMessage(content: String) = addText(ChatRole.USER, content)
     fun addAssistantMessage(content: String) = addText(ChatRole.ASSISTANT, content)
 
-    fun addUserImage(imageData: ByteArray, mimeType: String, detail: ImageDetail = ImageDetail.AUTO) {
-        val part = ContentPart(ContentPartType.IMAGE, emptyMap())
-        part.imageBytes = imageData.toList()
-        part.imageMimeType = mimeType
-        part.imageDetail = detail
+    fun addUserImage(imageData: ByteArray, mimeType: String) {
+        val part = ContentPart(ContentPartType.IMAGE).apply {
+            data = Base64.getEncoder().encodeToString(imageData)
+            this.mimeType = mimeType
+        }
         _messages += ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
     }
 
-    fun addUserAudio(audioData: ByteArray) {
-        val part = ContentPart(ContentPartType.AUDIO, emptyMap())
-        part.audioBytes = audioData.toList()
+    fun addUserAudio(audioData: ByteArray, mimeType: String = "audio/wav") {
+        val part = ContentPart(ContentPartType.AUDIO).apply {
+            data = Base64.getEncoder().encodeToString(audioData)
+            this.mimeType = mimeType
+        }
         _messages += ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
     }
 
     fun addAssistantWithToolCallsMessage(toolCalls: List<ToolCall>, content: String? = null) {
-        val meta = mapOf("__tool_calls" to encodeToolCalls(toolCalls))
+        val meta = mapOf(MetadataKeys.TOOL_CALLS to encodeToolCalls(toolCalls))
         val parts = if (!content.isNullOrEmpty()) {
-            listOf(ContentPart(ContentPartType.TEXT, emptyMap()).apply { text = content })
+            listOf(ContentPart(ContentPartType.TEXT).apply { text = content })
         } else {
             emptyList<ContentPart>()
         }
@@ -45,8 +48,7 @@ class ChatHistory {
 
     private fun addText(role: ChatRole, text: String) {
         if (text.isEmpty()) return
-        val part = ContentPart(ContentPartType.TEXT, emptyMap())
-        part.text = text
+        val part = ContentPart(ContentPartType.TEXT).apply { this.text = text }
         _messages += ChatMessage(role, listOf(part), emptyList(), emptyMap())
     }
 

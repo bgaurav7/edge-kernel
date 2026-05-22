@@ -8,7 +8,6 @@ import com.cortexswarm.cortexkernel.connectors.ContentPart
 import com.cortexswarm.cortexkernel.connectors.ContentPartType
 import com.cortexswarm.cortexkernel.connectors.ExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.FinishReason
-import com.cortexswarm.cortexkernel.connectors.ImageDetail
 import com.cortexswarm.cortexkernel.connectors.InferenceResult
 import com.cortexswarm.cortexkernel.connectors.ModelInfo
 import com.cortexswarm.cortexkernel.connectors.StreamChunk
@@ -141,12 +140,6 @@ class CoreTypeAliasParityTest {
     @Test
     fun `ConstraintType alias class reference resolves`() {
         val cls: Class<ConstraintType> = ConstraintType::class.java
-        assertNotNull(cls)
-    }
-
-    @Test
-    fun `ImageDetail alias class reference resolves`() {
-        val cls: Class<ImageDetail> = ImageDetail::class.java
         assertNotNull(cls)
     }
 

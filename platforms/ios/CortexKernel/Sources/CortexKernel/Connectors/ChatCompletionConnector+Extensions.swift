@@ -10,7 +10,7 @@ private final class CompletionCollector: StreamingListener, @unchecked Sendable 
     private var usage: TokenUsage?
     private var index: Int32 = 0
 
-    func onChunk(chunk: StreamChunk) {
+    func onChunk(chunk: StreamingChunk) {
         if !chunk.text.isEmpty {
             text += chunk.text
         }
@@ -66,7 +66,7 @@ public extension ChatCompletionConnector {
         listener: any StreamingListener
     ) {
         let result = runCompletion(history: history, settings: settings)
-        for chunk in inferenceResultToStreamChunks(result) {
+        for chunk in inferenceResultToStreamingChunks(result) {
             listener.onChunk(chunk: chunk)
         }
         listener.onComplete(usage: result.usage)
@@ -76,7 +76,7 @@ public extension ChatCompletionConnector {
     func runCompletionStreaming(
         history: [ChatMessage],
         settings: ExecutionSettings
-    ) -> AsyncThrowingStream<StreamChunk, Error> {
+    ) -> AsyncThrowingStream<StreamingChunk, Error> {
         runCompletionStreamingAsync(history: history, settings: settings)
     }
 
@@ -84,7 +84,7 @@ public extension ChatCompletionConnector {
     func runCompletionStreamingAsync(
         history: [ChatMessage],
         settings: ExecutionSettings
-    ) -> AsyncThrowingStream<StreamChunk, Error> {
+    ) -> AsyncThrowingStream<StreamingChunk, Error> {
         AsyncThrowingStream { continuation in
             // Track whether the last chunk had CANCELLED finish reason so onError
             // can be mapped to CancellationError instead of a generic error.
@@ -97,7 +97,7 @@ public extension ChatCompletionConnector {
                 onComplete: { usage in
                     if let usage {
                         // Emit final usage as a metadata-only chunk if provided
-                        continuation.yield(StreamChunk(text: "", index: -1, metadata: usage.toStreamingMetadata()))
+                        continuation.yield(StreamingChunk(text: "", index: -1, metadata: usage.toStreamingMetadata()))
                     }
                     continuation.finish()
                 },
@@ -136,12 +136,12 @@ public extension ChatCompletionConnector {
 
 /// A simple bridge that implements `StreamingListener` by calling closures.
 private final class StreamingListenerBridge: StreamingListener {
-    private let onChunk: (StreamChunk) -> Void
+    private let onChunk: (StreamingChunk) -> Void
     private let onComplete: (TokenUsage?) -> Void
     private let onError: (String) -> Void
 
     init(
-        onChunk: @escaping (StreamChunk) -> Void,
+        onChunk: @escaping (StreamingChunk) -> Void,
         onComplete: @escaping (TokenUsage?) -> Void,
         onError: @escaping (String) -> Void
     ) {
@@ -150,7 +150,7 @@ private final class StreamingListenerBridge: StreamingListener {
         self.onError = onError
     }
 
-    func onChunk(chunk: StreamChunk) {
+    func onChunk(chunk: StreamingChunk) {
         onChunk(chunk)
     }
 

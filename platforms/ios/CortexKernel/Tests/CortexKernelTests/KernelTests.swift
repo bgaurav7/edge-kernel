@@ -16,7 +16,7 @@ private final class FakeConnector: ChatCompletionConnector {
         settings: ExecutionSettings,
         listener: any StreamingListener
     ) {
-        listener.onChunk(chunk: StreamChunk(text: "pong", index: 0, metadata: [:]))
+        listener.onChunk(chunk: StreamingChunk(text: "pong", index: 0, metadata: [:]))
         listener.onComplete(usage: nil)
     }
 

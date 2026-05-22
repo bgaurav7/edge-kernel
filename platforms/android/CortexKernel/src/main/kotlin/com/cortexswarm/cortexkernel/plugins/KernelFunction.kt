@@ -18,7 +18,6 @@ fun kernelFunction(
     name: String,
     description: String = "",
     parameters: List<KernelParameterMetadata> = emptyList(),
-    returnDescription: String = "",
     handler: (arguments: Map<String, String>) -> FunctionResult,
 ): KernelFunctionDefinition = KernelFunctionDefinition(
     metadata = KernelFunctionMetadata(
@@ -26,7 +25,6 @@ fun kernelFunction(
         name = name,
         description = description,
         parameters = parameters,
-        returnDescription = returnDescription,
     ),
     handler = handler,
 )
