@@ -7,7 +7,7 @@ import com.cortexswarm.cortexkernel.connectors.defaultExecutionSettings
 import com.cortexswarm.cortexkernel.connectors.jsonDecoding
 import com.cortexswarm.cortexkernel.demo.data.DemoUserContextStore
 import com.cortexswarm.cortexkernel.demo.data.connector.ModelNotStagedException
-import com.cortexswarm.cortexkernel.memory.inmemory.LanguageCode
+import com.cortexswarm.cortexkernel.core.memory.LanguageCode
 import com.cortexswarm.cortexkernel.memory.inmemory.MemoryConnectorFactory
 import com.cortexswarm.cortexkernel.demo.domain.ChatMessage
 import com.cortexswarm.cortexkernel.demo.domain.ExecutionPreferences
