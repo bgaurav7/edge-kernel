@@ -10,6 +10,7 @@ import com.cortexswarm.cortexkernel.plugins.FunctionResult
 import com.cortexswarm.cortexkernel.plugins.KernelParameterMetadata
 import com.cortexswarm.cortexkernel.plugins.Plugin
 import com.cortexswarm.cortexkernel.plugins.kernelFunction
+import com.cortexswarm.cortexkernel.testing.StubChatCompletionConnector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -25,7 +26,7 @@ class DiagnosticsTest {
         private val modelId: String = "test-model",
         private val usage: TokenUsage? = null,
         private val thinking: String? = null,
-    ) : ChatCompletionConnector {
+    ) : StubChatCompletionConnector() {
         override fun runCompletion(
             messages: List<ChatMessage>,
             settings: ExecutionSettings,
@@ -57,7 +58,7 @@ class DiagnosticsTest {
     private class ToolThenTextConnector(
         private val toolText: String = "done after tool",
         private val perTurnUsage: TokenUsage = TokenUsage(10, 5, 15),
-    ) : ChatCompletionConnector {
+    ) : StubChatCompletionConnector() {
         private var callCount = 0
 
         override fun runCompletion(

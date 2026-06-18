@@ -3,50 +3,7 @@ import CortexKernelCore
 import Testing
 @testable import CortexKernel
 
-// MARK: - Test doubles
-
-/// Returns each scripted InferenceResult in sequence.
-private final class ScriptedConnector: ChatCompletionConnector, @unchecked Sendable {
-    private let turns: [InferenceResult]
-    nonisolated(unsafe) private(set) var callCount = 0
-    nonisolated(unsafe) private(set) var capturedSettings: [ExecutionSettings] = []
-
-    init(_ turns: InferenceResult...) {
-        self.turns = turns
-    }
-
-    func runCompletionStreaming(
-        history: [ChatMessage],
-        settings: ExecutionSettings,
-        listener: any StreamingListener
-    ) {
-        capturedSettings.append(settings)
-        let result = turns[callCount]
-        callCount += 1
-        
-        if !result.text.isEmpty {
-            listener.onChunk(chunk: StreamingChunk(text: result.text, index: 0, metadata: result.metadata))
-        }
-        
-        for (i, call) in result.toolCalls.enumerated() {
-            var chunk = StreamingChunk(text: "", index: Int32(i + (result.text.isEmpty ? 0 : 1)), metadata: [:])
-            chunk.toolCallChunk = ToolCallChunk(
-                index: Int32(i),
-                id: call.id,
-                name: call.name,
-                argumentsDelta: call.arguments.isEmpty ? "{}" : "{\(call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ","))}"
-            )
-            listener.onChunk(chunk: chunk)
-        }
-        
-        listener.onComplete(usage: nil)
-    }
-
-    func fetchModelId() -> String { "scripted" }
-    func fetchAttributes() -> [String: String] { [:] }
-    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "scripted", attributes: [:]) }
-    func cancel() {}
-}
+// MARK: - Test helpers
 
 private func weatherPlugin() -> Plugin {
     Plugin(name: "Weather", description: "Provides weather data")
@@ -97,7 +54,7 @@ struct AutoFunctionCallingSingleTests {
 
     @Test("model requests function, result injected, final text returned")
     func singleToolCall() throws {
-        let connector = ScriptedConnector(
+        let connector = ScriptedChatConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Mumbai"])]),
             makeInferenceResult(text: "It is Sunny, 30°C in Mumbai.")
         )
@@ -116,7 +73,7 @@ struct AutoFunctionCallingSingleTests {
 
     @Test("tool schemas injected into ExecutionSettings when plugins registered")
     func toolSchemasInjected() throws {
-        let connector = ScriptedConnector(makeInferenceResult(text: "No tools needed."))
+        let connector = ScriptedChatConnector(makeInferenceResult(text: "No tools needed."))
         let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         _ = try agent.invoke(userMessage: "Hello")
@@ -142,7 +99,7 @@ struct AutoFunctionCallingSingleTests {
         let plugin = Plugin(name: "Weather", description: "Weather").addFunction(fn)
         let registry = PluginRegistry()
         registry.add(plugin)
-        let connector = ScriptedConnector(makeInferenceResult(text: "done"))
+        let connector = ScriptedChatConnector(makeInferenceResult(text: "done"))
         let afc = AutoFunctionCalling()
         _ = try afc.execute(
             history: ChatHistory(),
@@ -156,7 +113,7 @@ struct AutoFunctionCallingSingleTests {
 
     @Test("no tool schemas sent when no plugins registered")
     func noSchemasWithoutPlugins() throws {
-        let connector = ScriptedConnector(makeInferenceResult(text: "Hello!"))
+        let connector = ScriptedChatConnector(makeInferenceResult(text: "Hello!"))
         let agent = ChatCompletionAgent(kernel: try buildKernel(connector))
 
         _ = try agent.invoke(userMessage: "Hello")
@@ -166,7 +123,7 @@ struct AutoFunctionCallingSingleTests {
 
     @Test("toolCallLog empty when model returns text directly")
     func toolCallLogEmptyWhenNoTools() throws {
-        let connector = ScriptedConnector(makeInferenceResult(text: "No tools needed."))
+        let connector = ScriptedChatConnector(makeInferenceResult(text: "No tools needed."))
         let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         let response = try agent.invoke(userMessage: "How are you?")
@@ -183,7 +140,7 @@ struct AutoFunctionCallingMultiStepTests {
 
     @Test("two sequential tool calls before final answer")
     func multiStep() throws {
-        let connector = ScriptedConnector(
+        let connector = ScriptedChatConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Delhi"])]),
             makeInferenceResult(toolCalls: [ToolCall(id: "c2", name: "Weather.getForecast", arguments: ["city": "Bangalore"])]),
             makeInferenceResult(text: "Delhi: Sunny; Bangalore: Cloudy.")
@@ -201,7 +158,7 @@ struct AutoFunctionCallingMultiStepTests {
 
     @Test("parallel tool calls — multiple calls in single turn")
     func parallelToolCalls() throws {
-        let connector = ScriptedConnector(
+        let connector = ScriptedChatConnector(
             makeInferenceResult(toolCalls: [
                 ToolCall(id: "c1", name: "Calc.add", arguments: ["a": "2", "b": "3"]),
                 ToolCall(id: "c2", name: "Calc.add", arguments: ["a": "10", "b": "20"]),
@@ -229,7 +186,7 @@ struct AutoFunctionCallingIterationLimitTests {
         let infiniteTool = makeInferenceResult(
             toolCalls: [ToolCall(id: "cx", name: "Weather.getForecast", arguments: ["city": "X"])]
         )
-        let connector = ScriptedConnector(infiniteTool, infiniteTool)
+        let connector = ScriptedChatConnector(infiniteTool, infiniteTool)
         let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: weatherPlugin()))
 
         let response = try agent.invoke(
@@ -261,7 +218,7 @@ struct AutoFunctionCallingUnknownFunctionTests {
 
     @Test("unknown function call recorded as error result and loop continues")
     func unknownFunctionError() throws {
-        let connector = ScriptedConnector(
+        let connector = ScriptedChatConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Ghost.noSuchFn", arguments: [:])]),
             makeInferenceResult(text: "I could not find that function.")
         )
@@ -277,58 +234,12 @@ struct AutoFunctionCallingUnknownFunctionTests {
 
 // MARK: - Streaming AFC — single connector call guarantee
 
-private final class CountingScriptedConnector: ChatCompletionConnector, @unchecked Sendable {
-    private let turns: [InferenceResult]
-    nonisolated(unsafe) private(set) var completionCallCount = 0
-    nonisolated(unsafe) private(set) var streamingCallCount = 0
-
-    init(_ turns: InferenceResult...) { self.turns = turns }
-
-    func runCompletionStreaming(
-        history: [ChatMessage],
-        settings: ExecutionSettings,
-        listener: any StreamingListener
-    ) {
-        let turnIndex = streamingCallCount
-        streamingCallCount += 1
-        let result = turns[min(turnIndex, turns.count - 1)]
-        
-        var idx: Int32 = 0
-        if !result.text.isEmpty {
-            listener.onChunk(chunk: StreamingChunk(text: result.text, index: idx, metadata: result.metadata))
-            idx += 1
-        }
-        for (i, call) in result.toolCalls.enumerated() {
-            let argsJson = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
-            let delta = argsJson.isEmpty ? "{}" : "{\(argsJson)}"
-            var chunk = StreamingChunk(text: "", index: idx, metadata: [:])
-            chunk.toolCallChunk = ToolCallChunk(
-                index: Int32(i),
-                id: call.id,
-                name: call.name,
-                argumentsDelta: delta
-            )
-            listener.onChunk(chunk: chunk)
-            idx += 1
-        }
-        
-        let finish: FinishReason = result.toolCalls.isEmpty ? result.finishReason : .toolCall
-        listener.onChunk(chunk: StreamingChunk(text: "", index: idx, finishReason: finish, metadata: result.metadata))
-        listener.onComplete(usage: nil)
-    }
-
-    func fetchModelId() -> String { "counting" }
-    func fetchAttributes() -> [String: String] { [:] }
-    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "counting", attributes: [:]) }
-    func cancel() {}
-}
-
 @Suite("Streaming AFC — single connector call")
 struct StreamingAfcSingleCallTests {
 
     @Test("plugins enabled + no tool calls → exactly one runCompletionStreaming")
     func textOnlyTurnSingleCall() async throws {
-        let connector = CountingScriptedConnector(
+        let connector = CountingScriptedChatConnector(
             makeInferenceResult(text: "Direct text response.")
         )
         let kernel = try buildKernel(connector, plugin: weatherPlugin())
@@ -357,7 +268,7 @@ struct StreamingAfcSingleCallTests {
 
     @Test("plugins enabled + tool calls via streaming chunks → tool loop completes")
     func toolCallThenTextNoExtraStream() async throws {
-        let connector = CountingScriptedConnector(
+        let connector = CountingScriptedChatConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Weather.getForecast", arguments: ["city": "Delhi"])]),
             makeInferenceResult(text: "Delhi is Sunny.")
         )
@@ -465,7 +376,7 @@ struct AutoFunctionCallingFullFlowTests {
 
     @Test("kernel with plugin auto-calls Weather getForecast")
     func fullFlow() throws {
-        let connector = ScriptedConnector(
+        let connector = ScriptedChatConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "id1", name: "Weather.getForecast", arguments: ["city": "Mumbai"])]),
             makeInferenceResult(text: "The weather in Mumbai is Sunny, 30°C.")
         )

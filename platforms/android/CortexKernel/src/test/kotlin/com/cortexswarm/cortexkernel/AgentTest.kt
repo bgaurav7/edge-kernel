@@ -7,6 +7,7 @@ import com.cortexswarm.cortexkernel.agents.AgentInvokeOptions
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
+import com.cortexswarm.cortexkernel.testing.StubChatCompletionConnector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +21,7 @@ class AgentTest {
         private val reply: String = "pong",
         private val modelId: String? = null,
         private val attributes: Map<String, String> = emptyMap(),
-    ) : ChatCompletionConnector {
+    ) : StubChatCompletionConnector() {
         val calls = mutableListOf<List<ChatMessage>>()
         var lastSettings: ExecutionSettings? = null
 

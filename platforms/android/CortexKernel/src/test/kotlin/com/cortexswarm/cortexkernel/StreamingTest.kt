@@ -6,6 +6,7 @@ import com.cortexswarm.cortexkernel.connectors.StreamingListener
 import com.cortexswarm.cortexkernel.agents.ChatCompletionAgent
 import com.cortexswarm.cortexkernel.connectors.*
 import com.cortexswarm.cortexkernel.kernel.CortexKernel
+import com.cortexswarm.cortexkernel.testing.StubChatCompletionConnector
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +28,7 @@ class StreamingTest {
     private class FakeStreamingConnector(
         private val chunks: List<StreamChunk>,
         private val fallbackText: String = "non-streaming reply",
-    ) : ChatCompletionConnector {
+    ) : StubChatCompletionConnector() {
 
         override fun runCompletion(
             messages: List<ChatMessage>,
@@ -84,7 +85,7 @@ class StreamingTest {
 
     @Test
     fun `runCompletionStreamingFlow converts results to flow`() = runTest {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
@@ -116,7 +117,7 @@ class StreamingTest {
 
     @Test
     fun `streaming Flow emits tool chunks metadata and usage`() = runTest {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
@@ -206,7 +207,7 @@ class StreamingTest {
 
     @Test
     fun `JNI synchronous onComplete delivers all chunks before runCompletionStreaming returns`() = runTest {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,
@@ -254,7 +255,7 @@ class StreamingTest {
     /** Spy connector that records cancel() calls and blocks until unblocked. */
     private class SpyChatConnector(
         private val chunks: List<StreamChunk> = emptyList(),
-    ) : ChatCompletionConnector {
+    ) : StubChatCompletionConnector() {
         val cancelCount = AtomicInteger(0)
 
         override fun cancel() { cancelCount.incrementAndGet() }

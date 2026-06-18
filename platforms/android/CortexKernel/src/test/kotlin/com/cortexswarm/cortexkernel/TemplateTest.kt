@@ -10,6 +10,7 @@ import com.cortexswarm.cortexkernel.kernel.CortexKernel
 import com.cortexswarm.cortexkernel.templates.KernelPromptTemplate
 import com.cortexswarm.cortexkernel.templates.PromptVariable
 import com.cortexswarm.cortexkernel.templates.TemplateValidationException
+import com.cortexswarm.cortexkernel.testing.StubChatCompletionConnector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -21,7 +22,7 @@ class TemplateTest {
 
     // ── Fakes ──────────────────────────────────────────────────────────────
 
-    private inner class EchoConnector : ChatCompletionConnector {
+    private inner class EchoConnector : StubChatCompletionConnector() {
         var lastMessage: String = ""
         override fun runCompletion(
             messages: List<ChatMessage>,
@@ -165,7 +166,7 @@ class TemplateTest {
     @Test
     fun `agent invoke with template respects invoke options`() {
         var capturedSettings: ExecutionSettings? = null
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,

@@ -23,6 +23,9 @@ import com.cortexswarm.cortexkernel.plugins.KernelParameterMetadata
 import com.cortexswarm.cortexkernel.plugins.Plugin
 import com.cortexswarm.cortexkernel.plugins.PluginRegistry
 import com.cortexswarm.cortexkernel.plugins.kernelFunction
+import com.cortexswarm.cortexkernel.testing.CountingScriptedChatConnector
+import com.cortexswarm.cortexkernel.testing.ScriptedChatConnector
+import com.cortexswarm.cortexkernel.testing.StubChatCompletionConnector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
@@ -32,92 +35,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoFunctionCallingTest {
-
-    private class ScriptedConnector(vararg val responses: InferenceResult) : ChatCompletionConnector {
-        private var index = 0
-        val capturedSettings = mutableListOf<ExecutionSettings>()
-        var callCount = 0
-
-        override fun runCompletion(messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>, settings: ExecutionSettings): InferenceResult {
-            capturedSettings.add(settings)
-            callCount++
-            return responses[index++]
-        }
-
-        override fun runCompletionStreaming(
-            messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
-            settings: ExecutionSettings,
-            listener: StreamingListener,
-        ) {
-            capturedSettings.add(settings)
-            val result = responses[minOf(index, responses.size - 1)]
-            index++
-            callCount++
-            var chunkIndex = 0
-            if (result.text.isNotEmpty()) {
-                listener.onChunk(StreamChunk(result.text, chunkIndex++, result.metadata))
-            }
-            result.toolCalls.forEachIndexed { i, call ->
-                val chunk = StreamChunk("", chunkIndex++, emptyMap())
-                chunk.toolCallChunk = ToolCallChunk(
-                    i,
-                    if (call.arguments.isEmpty()) "{}" else call.arguments.entries.joinToString(",", "{", "}") { "\"${it.key}\":\"${it.value}\"" },
-                ).apply {
-                    id = call.id
-                    name = call.name
-                }
-                listener.onChunk(chunk)
-            }
-            val finish = StreamChunk("", chunkIndex, result.metadata)
-            finish.finishReason = if (result.toolCalls.isEmpty()) result.finishReason else FinishReason.TOOL_CALL
-            listener.onChunk(finish)
-            listener.onComplete(null)
-        }
-
-        override fun fetchModelInfo(): ModelInfo = ModelInfo("scripted", emptyMap())
-        override fun fetchModelId(): String = "scripted"
-        override fun fetchAttributes(): Map<String, String> = emptyMap()
-        override fun cancel() {}
-    }
-
-    private class CountingScriptedConnector(vararg val responses: InferenceResult) : ChatCompletionConnector {
-        var streamingCallCount = 0
-
-        override fun runCompletion(
-            messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
-            settings: ExecutionSettings,
-        ): InferenceResult = responses.first()
-
-        override fun runCompletionStreaming(
-            messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
-            settings: ExecutionSettings,
-            listener: StreamingListener,
-        ) {
-            val turnIndex = streamingCallCount++
-            val result = responses[minOf(turnIndex, responses.size - 1)]
-            var idx = 0
-            if (result.text.isNotEmpty()) {
-                listener.onChunk(StreamChunk(result.text, idx++, result.metadata))
-            }
-            result.toolCalls.forEachIndexed { i, call ->
-                val chunk = StreamChunk("", idx++, emptyMap())
-                chunk.toolCallChunk = ToolCallChunk(i, "{}").apply {
-                    id = call.id
-                    name = call.name
-                }
-                listener.onChunk(chunk)
-            }
-            val finish = StreamChunk("", idx, result.metadata)
-            finish.finishReason = if (result.toolCalls.isEmpty()) FinishReason.STOP else FinishReason.TOOL_CALL
-            listener.onChunk(finish)
-            listener.onComplete(null)
-        }
-
-        override fun fetchModelInfo(): ModelInfo = ModelInfo("counting", emptyMap())
-        override fun fetchModelId(): String = "counting"
-        override fun fetchAttributes(): Map<String, String> = emptyMap()
-        override fun cancel() {}
-    }
 
     private fun weatherPlugin(): Plugin = Plugin.builder("Weather", "Weather data")
         .addFunction(
@@ -154,7 +71,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `model requests function, result injected, final text returned`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Mumbai")))),
             makeInferenceResult(text = "It is Sunny, 30°C in Mumbai."),
         )
@@ -171,7 +88,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `tool schemas injected into ExecutionSettings when plugins registered`() {
-        val connector = ScriptedConnector(makeInferenceResult(text = "No tools needed."))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "No tools needed."))
         val agent = ChatCompletionAgent(buildKernel(connector, weatherPlugin()))
         agent.invoke("Hello")
         assertEquals(1, connector.capturedSettings.single().tools.size)
@@ -180,7 +97,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `no tool schemas sent when no plugins registered`() {
-        val connector = ScriptedConnector(makeInferenceResult(text = "Hello!"))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "Hello!"))
         val agent = ChatCompletionAgent(buildKernel(connector))
         agent.invoke("Hello")
         assertTrue(connector.capturedSettings.single().tools.isEmpty())
@@ -188,7 +105,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `toolCallLog empty when model returns text directly`() {
-        val connector = ScriptedConnector(makeInferenceResult(text = "No tools needed."))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "No tools needed."))
         val agent = ChatCompletionAgent(buildKernel(connector, weatherPlugin()))
         val response = agent.invoke("How are you?")
         assertTrue(response.toolCallLog.isEmpty())
@@ -197,7 +114,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `two sequential tool calls before final answer`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Delhi")))),
             makeInferenceResult("", toolCalls = listOf(ToolCall("c2", "Weather.getForecast", mapOf("city" to "Bangalore")))),
             makeInferenceResult(text = "Delhi: Sunny; Bangalore: Cloudy."),
@@ -212,7 +129,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `parallel tool calls — multiple calls in single turn`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult(
                 "",
                 toolCalls = listOf(
@@ -235,7 +152,7 @@ class AutoFunctionCallingTest {
             "",
             toolCalls = listOf(ToolCall("cx", "Weather.getForecast", mapOf("city" to "X"))),
         )
-        val connector = ScriptedConnector(infiniteTool, infiniteTool)
+        val connector = ScriptedChatConnector(infiniteTool, infiniteTool)
         val agent = ChatCompletionAgent(buildKernel(connector, weatherPlugin()))
         val response = agent.invoke(
             "Loop forever.",
@@ -259,7 +176,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `unknown function call recorded as error result and loop continues`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Ghost.noSuchFn", emptyMap()))),
             makeInferenceResult(text = "I could not find that function."),
         )
@@ -272,7 +189,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `plugins enabled + no tool calls → exactly one runCompletionStreaming`() {
         runBlocking {
-        val connector = CountingScriptedConnector(makeInferenceResult(text = "Direct text response."))
+        val connector = CountingScriptedChatConnector(makeInferenceResult(text = "Direct text response."))
         val kernel = buildKernel(connector, weatherPlugin())
         val afc = AutoFunctionCalling()
         val history = ChatHistory().apply { addUserMessage("hi") }
@@ -287,7 +204,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `plugins enabled + tool calls via streaming chunks → tool loop completes`() {
         runBlocking {
-        val connector = CountingScriptedConnector(
+        val connector = CountingScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Delhi")))),
             makeInferenceResult(text = "Delhi is Sunny."),
         )
@@ -310,7 +227,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `cancellation exits streaming AFC promptly`() {
         runBlocking {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
                 settings: ExecutionSettings,
@@ -349,7 +266,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `full flow kernel with plugin auto-calls Weather getForecast`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("id1", "Weather.getForecast", mapOf("city" to "Mumbai")))),
             makeInferenceResult(text = "The weather in Mumbai is Sunny, 30°C."),
         )
@@ -364,7 +281,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `executes single tool call loop via AFC execute`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Mumbai")))),
             makeInferenceResult(text = "It is Sunny, 30°C in Mumbai.", finishReason = FinishReason.STOP),
         )
@@ -385,7 +302,7 @@ class AutoFunctionCallingTest {
             "",
             toolCalls = listOf(ToolCall("c1", "Loop.call", emptyMap())),
         )
-        val connector = ScriptedConnector(infiniteTool, infiniteTool, infiniteTool)
+        val connector = ScriptedChatConnector(infiniteTool, infiniteTool, infiniteTool)
         val plugins = PluginRegistry().apply {
             add(
                 Plugin.builder("Loop")
@@ -407,7 +324,7 @@ class AutoFunctionCallingTest {
     fun `executeStreaming forwards chunks from channelFlow connector`() {
         runBlocking {
         val deltas = listOf("hello", " world")
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
                 settings: ExecutionSettings,
@@ -457,7 +374,7 @@ class AutoFunctionCallingTest {
             )
             .build()
         val registry = PluginRegistry().apply { add(plugin) }
-        val connector = ScriptedConnector(makeInferenceResult(text = "done"))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "done"))
         AutoFunctionCalling().execute(ChatHistory(), connector, registry, defaultExecutionSettings())
         val tool = connector.capturedSettings.single().tools.single()
         assertEquals(listOf("C", "F"), tool.parameters.single().enumValues)
@@ -468,7 +385,7 @@ class AutoFunctionCallingTest {
         runBlocking {
         var callCount = 0
         // Connector that always returns TOOL_CALL to drive more iterations.
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<com.cortexswarm.cortexkernel.connectors.ChatMessage>,
                 settings: ExecutionSettings,
