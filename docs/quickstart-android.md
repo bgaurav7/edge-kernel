@@ -1,7 +1,7 @@
 # Quick Start — Android
 
 This guide takes you from zero to a working on-device chat conversation on Android using
-`CortexKernel`.
+`LiteKernel`.
 
 ---
 
@@ -14,13 +14,13 @@ This guide takes you from zero to a working on-device chat conversation on Andro
 | Kotlin | 1.9+ |
 | Min SDK | **28 (Android 9.0)** |
 | Supported ABIs | **arm64-v8a, x86_64** (64-bit devices only) |
-| `cortexkernel-core` | Sibling directory, AARs published to `mavenLocal` |
+| `litekernel-core` | Sibling directory, AARs published to `mavenLocal` |
 
 Clone both repos side by side:
 
 ```bash
-git clone https://github.com/cortexswarm/cortexkernel-core
-git clone https://github.com/cortexswarm/cortexkernel
+git clone https://github.io/github/bgaurav7/litekernel-core
+git clone https://github.io/github/bgaurav7/litekernel
 ```
 
 ---
@@ -28,7 +28,7 @@ git clone https://github.com/cortexswarm/cortexkernel
 ## Step 1 — Build the native layer
 
 ```bash
-cd cortexkernel-core
+cd litekernel-core
 
 # Build AARs and publish to ~/.m2 (one-time, or when core changes)
 make platform a
@@ -41,29 +41,29 @@ make download-model gemma-4-e2b
 
 ## Step 2 — Add the SDK
 
-In your project's `settings.gradle.kts`, add `mavenLocal()` and include the `:CortexKernel`
+In your project's `settings.gradle.kts`, add `mavenLocal()` and include the `:LiteKernel`
 module:
 
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()   // resolves cortexkernel-core AARs
+        mavenLocal()   // resolves litekernel-core AARs
         google()
         mavenCentral()
     }
 }
 
-include(":CortexKernel")
-project(":CortexKernel").projectDir =
-    file("../cortexkernel/platforms/android/CortexKernel")
+include(":LiteKernel")
+project(":LiteKernel").projectDir =
+    file("../litekernel/platforms/android/LiteKernel")
 ```
 
 In `app/build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation(project(":CortexKernel"))
+    implementation(project(":LiteKernel"))
 }
 ```
 
@@ -71,8 +71,8 @@ dependencies {
 
 ## Step 3 — Wire a connector
 
-`ChatCompletionConnector` is defined in **CortexKernelCore** and re-exported under
-`com.cortexswarm.cortexkernel.connectors`. On-device inference comes from **CortexKernelAiLiteRtLm**
+`ChatCompletionConnector` is defined in **LiteKernelCore** and re-exported under
+`io.github.bgaurav7.litekernel.connectors`. On-device inference comes from **LiteKernelAI**
 via `LiteRtLmConnectorFactory`, which returns a Core connector implementation.
 
 Add the optional AAR to your app:
@@ -80,18 +80,18 @@ Add the optional AAR to your app:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(project(":CortexKernel"))
-    implementation(libs.cortexkernel.core)
-    implementation(libs.cortexkernel.ai.litertlm)
+    implementation(project(":LiteKernel"))
+    implementation(libs.litekernel.core)
+    implementation(libs.litekernel.ai.litertlm)
 }
 ```
 
 Native libraries load automatically when you create connectors via
-`com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmConnectorFactory` — no `Application` subclass
+`io.github.bgaurav7.litekernel.ai.litertlm.LiteRtLmConnectorFactory` — no `Application` subclass
 or `System.loadLibrary` calls are required.
 
 ```kotlin
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmConnectorFactory
+import io.github.bgaurav7.litekernel.ai.litertlm.LiteRtLmConnectorFactory
 
 val modelPath = "/path/to/your/model.litertlm"
 val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
@@ -100,7 +100,7 @@ val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 See `platforms/android/app/.../di/AppContainer.kt` for a full wiring example. Stage a `.litertlm`
 model with `make dev a` (copies into `filesDir/litertlm/`).
 
-For unit tests inside `:CortexKernel`, use in-memory fakes that implement **Core**
+For unit tests inside `:LiteKernel`, use in-memory fakes that implement **Core**
 `ChatCompletionConnector` — no LiteRT-LM required. Use `runCompletionStreamingFlow` for `Flow`
 streaming in tests.
 
@@ -112,7 +112,7 @@ streaming in tests.
 val modelPath = "/path/to/your/model.litertlm"
 val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 
-val kernel = CortexKernel.builder()
+val kernel = Kernel.builder()
     .withChatCompletion(chatConnector)
     .withEmbeddings(LiteRtLmConnectorFactory.embedding(modelPath))
     .build()
@@ -164,7 +164,7 @@ val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
     })
     .build()
 
-val kernelWithPlugins = CortexKernel.builder()
+val kernelWithPlugins = Kernel.builder()
     .withChatCompletion(chatConnector)
     .withPlugin(weatherPlugin)
     .build()
@@ -210,10 +210,10 @@ viewModelScope.launch(Dispatchers.IO) {
 viewModelScope.launch(Dispatchers.IO) {
     val response = agent.invoke("Explain quantum computing in one sentence.")
     response.diagnostics?.let { d ->
-        Log.d("CortexKernel", "Tokens total: ${d.usage?.totalTokens}")
-        Log.d("CortexKernel", "Time: ${d.timings?.totalMs} ms")
-        Log.d("CortexKernel", "Iterations: ${d.timings?.iterationCount}")
-        Log.d("CortexKernel", "Model: ${response.modelId}")
+        Log.d("LiteKernel", "Tokens total: ${d.usage?.totalTokens}")
+        Log.d("LiteKernel", "Time: ${d.timings?.totalMs} ms")
+        Log.d("LiteKernel", "Iterations: ${d.timings?.iterationCount}")
+        Log.d("LiteKernel", "Model: ${response.modelId}")
     }
 }
 ```
@@ -223,7 +223,7 @@ viewModelScope.launch(Dispatchers.IO) {
 ## Run the demo app
 
 ```bash
-# From cortexkernel/ root
+# From litekernel/ root
 make dev a
 ```
 
@@ -232,7 +232,7 @@ Or manually:
 ```bash
 cd platforms/android
 ./gradlew :app:installDebug
-adb shell am start -n com.cortexswarm.cortexkernel.demo/.presentation.MainActivity
+adb shell am start -n io.github.bgaurav7.litekernel.demo/.presentation.MainActivity
 ```
 
 ---
@@ -242,11 +242,11 @@ adb shell am start -n com.cortexswarm.cortexkernel.demo/.presentation.MainActivi
 ## Run unit tests
 
 ```bash
-# From cortexkernel/ root
+# From litekernel/ root
 make test a
 
 # Or directly (from platforms/android/):
-./gradlew :CortexKernel:testDebugUnitTest
+./gradlew :LiteKernel:testDebugUnitTest
 ./gradlew :app:testDebugUnitTest
 ```
 

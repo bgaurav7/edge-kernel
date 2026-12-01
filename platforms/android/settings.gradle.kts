@@ -14,15 +14,15 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // cortexkernel-core AARs are resolved from the local Maven cache.
+        // litekernel-core AARs are resolved from the local Maven cache.
         // Publish them once before opening this project:
-        //   cd cortexkernel-core/platforms/android && ./gradlew publishToMavenLocal
+        //   cd litekernel-core/platforms/android && ./gradlew publishToMavenLocal
         mavenLocal()
         google()
         mavenCentral()
     }
 }
 
-rootProject.name = "CortexKernel"
+rootProject.name = "LiteKernel"
 include(":app")
-include(":CortexKernel")
+include(":LiteKernel")

@@ -1,6 +1,6 @@
 # Structured Output (Constrained Decoding)
 
-CortexKernel allows you to constrain model output to specific formats like JSON or a particular JSON Schema.
+LiteKernel allows you to constrain model output to specific formats like JSON or a particular JSON Schema.
 
 ## JSON Mode
 

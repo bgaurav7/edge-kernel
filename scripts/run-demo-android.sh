@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Install/run the CortexKernel Android demo (requires cortexkernel-core AARs: make platform a).
+# Install/run the LiteKernel Android demo (requires litekernel-core AARs: make platform a).
 # Starts an emulator if none is connected, launches the app, then foreground adb logcat.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-CORE_ROOT="${CORE_ROOT:-$(cd "${ROOT}/../cortexkernel-core" 2>/dev/null && pwd || true)}"
-APP_ID="com.cortexswarm.cortexkernel.demo"
+CORE_ROOT="${CORE_ROOT:-$(cd "${ROOT}/../litekernel-core" 2>/dev/null && pwd || true)}"
+APP_ID="io.github.bgaurav7.litekernel.demo"
 MAIN_ACTIVITY="${APP_ID}/.presentation.MainActivity"
 DEMO_ANDROID="${ROOT}/platforms/android"
 LIBS_VERSIONS="${DEMO_ANDROID}/gradle/libs.versions.toml"
@@ -21,7 +21,7 @@ MODEL_DEST_SUBDIR="litertlm"
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Builds :app:assembleDebug, installs with adb, launches, logcat." >&2
-  printf '%s\n' "  Prerequisites: cortexkernel-core make platform a, model downloaded, ANDROID_HOME." >&2
+  printf '%s\n' "  Prerequisites: litekernel-core make platform a, model downloaded, ANDROID_HOME." >&2
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -30,7 +30,7 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 if [[ -z "${CORE_ROOT}" || ! -d "${CORE_ROOT}" ]]; then
-  printf '%s\n' "cortexkernel-core not found. Set CORE_ROOT or clone as sibling of cortexkernel." >&2
+  printf '%s\n' "litekernel-core not found. Set CORE_ROOT or clone as sibling of litekernel." >&2
   exit 1
 fi
 
@@ -146,7 +146,7 @@ start_emulator_if_needed() {
 }
 
 ensure_adb_target() {
-  local max_reconnect="${CORTEX_SAMPLE_ADB_RECONNECT_SEC:-25}"
+  local max_reconnect="${LITEKERNEL_SAMPLE_ADB_RECONNECT_SEC:-25}"
   local avd
   avd="$(first_avd_name)"
   export_android_serial && return 0
@@ -170,11 +170,11 @@ stage_model() {
   local model_src="${SOURCE_MODEL}"
   local model_name
   model_name="$(basename "${model_src}")"
-  local tmp="/data/local/tmp/ck_${model_name}"
+  local tmp="/data/local/tmp/litekernel_${model_name}"
 
   if [[ ! -f "${model_src}" ]]; then
     printf '%s\n' "ERROR: model not found at ${model_src}" >&2
-    printf '%s\n' "In cortexkernel-core: make download-model ${MODEL_ID}" >&2
+    printf '%s\n' "In litekernel-core: make download-model ${MODEL_ID}" >&2
     exit 1
   fi
 
@@ -244,21 +244,21 @@ install_apk_retry() {
   adb -s "${ANDROID_SERIAL}" install -r "$apk" || return 1
 }
 
-require_cortexkernel_maven_local() {
+require_litekernel_maven_local() {
   local version
-  version="$(grep -E 'cortexKernelCore[[:space:]]*=[[:space:]]*"' "${LIBS_VERSIONS}" \
+  version="$(grep -E 'liteKernelCore[[:space:]]*=[[:space:]]*"' "${LIBS_VERSIONS}" \
     | head -1 | sed -n 's/.*"\([^"]*\)".*/\1/p' | tr -d '[:space:]')"
   if [[ -z "${version}" ]]; then
-    printf '%s\n' "cortexKernelCore version missing in ${LIBS_VERSIONS}" >&2
+    printf '%s\n' "liteKernelCore version missing in ${LIBS_VERSIONS}" >&2
     exit 1
   fi
-  local m2_root="${M2_REPO:-${HOME}/.m2/repository}/com/cortexswarm/cortexkernel"
+  local m2_root="${M2_REPO:-${HOME}/.m2/repository}/io/github/bgaurav7/litekernel"
   local artifact aar
-  for artifact in CortexKernelCore CortexKernelMemory CortexKernelAiLiteRtLm; do
+  for artifact in litekernel-core litekernel-memory litekernel-ai; do
     aar="${m2_root}/${artifact}/${version}/${artifact}-${version}.aar"
     if [[ ! -f "${aar}" ]]; then
       printf '%s\n' "Missing Maven Local artifact: ${aar}" >&2
-      printf '%s\n' "Publish cortexkernel-core AARs first: cd cortexkernel-core && make platform a" >&2
+      printf '%s\n' "Publish litekernel-core AARs first: cd litekernel-core && make platform a" >&2
       exit 1
     fi
   done
@@ -274,7 +274,7 @@ wait_for_android_serial 60 || {
 
 wait_for_boot_completed || exit 1
 
-require_cortexkernel_maven_local
+require_litekernel_maven_local
 
 cd "${DEMO_ANDROID}" || exit 1
 # --no-daemon: do not leave a Gradle JVM running after the build (see test-android.sh).

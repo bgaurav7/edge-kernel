@@ -1,6 +1,6 @@
 # Thread Safety — Android & iOS
 
-This document describes the threading model and concurrency guarantees for `CortexKernel` on both platforms.
+This document describes the threading model and concurrency guarantees for `LiteKernel` on both platforms.
 
 ---
 

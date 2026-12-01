@@ -1,6 +1,6 @@
 # Embeddings
 
-CortexKernel exposes dense vector generation through an optional `EmbeddingConnector` registered on the kernel.
+LiteKernel exposes dense vector generation through an optional `EmbeddingConnector` registered on the kernel.
 
 ---
 
@@ -9,7 +9,7 @@ CortexKernel exposes dense vector generation through an optional `EmbeddingConne
 ### Android
 
 ```kotlin
-val kernel = CortexKernel.builder()
+val kernel = Kernel.builder()
     .withChatCompletion(chatConnector)
     .withEmbeddings(embeddingConnector)
     .build()
@@ -18,7 +18,7 @@ val kernel = CortexKernel.builder()
 ### iOS
 
 ```swift
-let kernel = CortexKernel.builder()
+let kernel = Kernel.builder()
     .withChatCompletion(chatConnector)
     .withEmbeddings(embeddingConnector)
     .build()

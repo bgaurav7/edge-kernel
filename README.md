@@ -1,10 +1,12 @@
-# CortexKernel
+# LiteKernel
+
+An on-device agent kernel for LiteRT-LM. Not affiliated with Google.
 
 > Thin Semantic Kernel–style orchestration SDK for on-device AI — Kotlin (Android) and Swift (iOS).
 
-`CortexKernel` is a lightweight orchestration SDK on top of [`cortexkernel-core`](../cortexkernel-core/README.md).
-The SDK depends only on **CortexKernelCore** (canonical types and contracts). Optional runtime modules
-such as **CortexKernelAiLiteRtLm** are composed by your app or the included demo apps — not bundled
+`LiteKernel` is a lightweight orchestration SDK on top of [`litekernel-core`](../litekernel-core/README.md).
+The SDK depends only on **LiteKernelCore** (canonical types and contracts). Optional runtime modules
+such as **LiteKernelAI** are composed by your app or the included demo apps — not bundled
 into the public SDK.
 
 ---
@@ -44,13 +46,13 @@ into the public SDK.
 
 ### Android — Gradle
 
-`CortexKernel` is distributed as a module inside this repository. Add the `:CortexKernel`
-module to your project (or publish to Maven Local from `cortexkernel-core` first).
+`LiteKernel` is distributed as a module inside this repository. Add the `:LiteKernel`
+module to your project (or publish to Maven Local from `litekernel-core` first).
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(project(":CortexKernel"))  // api-transitive: CortexKernelCore only
+    implementation(project(":LiteKernel"))  // api-transitive: LiteKernelCore only
 }
 ```
 
@@ -63,11 +65,11 @@ For on-device LiteRT-LM inference, add the optional AAR and register connectors 
 
 ```swift
 // Package.swift
-.package(path: "path/to/cortexkernel/platforms/ios/CortexKernel")
+.package(path: "path/to/litekernel/platforms/ios/LiteKernel")
 ```
 
-Link native layers via `CortexKernelCoreKit` / `CortexKernelAiLiteRtLmKit` from
-`cortexkernel-core` (see [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for link vs
+Link native layers via `LiteKernelCoreKit` / `LiteKernelAIKit` from
+`litekernel-core` (see [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for link vs
 `import` rules).
 
 > Requires **iOS 17+** and **Swift 6**.
@@ -80,7 +82,7 @@ Link native layers via `CortexKernelCoreKit` / `CortexKernelAiLiteRtLmKit` from
 
 ```kotlin
 // 1. Build the kernel (connector from LiteRtLmConnectorFactory or your own Core implementation)
-val kernel = CortexKernel.builder()
+val kernel = Kernel.builder()
     .withChatCompletion(connector)
     .withEmbeddings(embeddingConnector) // optional
     .withPlugin(weatherPlugin)
@@ -101,7 +103,7 @@ println(response.text)
 
 ```swift
 // 1. Build the kernel
-let kernel = CortexKernel.builder()
+let kernel = Kernel.builder()
     .withChatCompletion(connector)
     .withEmbeddings(embeddingConnector)
     .withPlugin(weatherPlugin)
@@ -135,7 +137,7 @@ print(response.text)
 make test
 
 # Android only (from platforms/android/)
-cd platforms/android && ./gradlew :CortexKernel:testDebugUnitTest
+cd platforms/android && ./gradlew :LiteKernel:testDebugUnitTest
 
 # iOS only
 scripts/test-ios.sh
@@ -151,9 +153,9 @@ scripts/test-ios.sh
 └────────────────────────┬─────────────────────────────────┘
                          │ imports
 ┌────────────────────────▼─────────────────────────────────┐
-│                    CortexKernel SDK                       │
+│                    LiteKernel SDK                       │
 │                                                           │
-│  KernelBuilder → CortexKernel                            │
+│  KernelBuilder → LiteKernel                            │
 │       ├── PluginRegistry  ←→ KernelFunction              │
 │       ├── ServiceRegistry ←→ Connectors                  │
 │       └── ChatHistory (Multimodal)                        │
@@ -163,14 +165,14 @@ scripts/test-ios.sh
 │                                                           │
 │  KernelPromptTemplate                                     │
 └────────────────────────┬─────────────────────────────────┘
-                         │ api(CortexKernelCore)
+                         │ api(LiteKernelCore)
 ┌────────────────────────▼─────────────────────────────────┐
-│                  cortexkernel-core                        │
+│                  litekernel-core                        │
 │  LimeIDL → Gluecodium → Kotlin/Swift bindings            │
 └────────────────────────┬─────────────────────────────────┘
                          │ optional (app / demo)
 ┌────────────────────────▼─────────────────────────────────┐
-│  CortexKernelAiLiteRtLm · CortexKernelMemory (future)     │
+│  LiteKernelAI · LiteKernelMemory (future)     │
 └──────────────────────────────────────────────────────────┘
 ```
 

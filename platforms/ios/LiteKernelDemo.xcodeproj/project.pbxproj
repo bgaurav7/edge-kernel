@@ -1,0 +1,398 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A0B3AE01000000000038AA02 /* LiteKernel in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE02000000000038AA02 /* LiteKernel */; };
+		A0B3AE04000000000038AA02 /* LiteKernelCoreKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE05000000000038AA02 /* LiteKernelCoreKit */; };
+		A0B3AE06000000000038AA02 /* LiteKernelAIKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE07000000000038AA02 /* LiteKernelAIKit */; };
+		A0B3AE0A000000000038AA02 /* LiteKernelMemoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE0B000000000038AA02 /* LiteKernelMemoryKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		9FF904892FB3AE3000A38AA2 /* LiteKernelDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LiteKernelDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		9FF9048B2FB3AE3000A38AA2 /* LiteKernelDemo */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LiteKernelDemo;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		9FF904862FB3AE3000A38AA2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0B3AE01000000000038AA02 /* LiteKernel in Frameworks */,
+				A0B3AE04000000000038AA02 /* LiteKernelCoreKit in Frameworks */,
+				A0B3AE06000000000038AA02 /* LiteKernelAIKit in Frameworks */,
+				A0B3AE0A000000000038AA02 /* LiteKernelMemoryKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		9FF904802FB3AE3000A38AA2 = {
+			isa = PBXGroup;
+			children = (
+				9FF9048B2FB3AE3000A38AA2 /* LiteKernelDemo */,
+				9FF9048A2FB3AE3000A38AA2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9FF9048A2FB3AE3000A38AA2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9FF904892FB3AE3000A38AA2 /* LiteKernelDemo.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9FF904882FB3AE3000A38AA2 /* LiteKernelDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9FF904942FB3AE3200A38AA2 /* Build configuration list for PBXNativeTarget "LiteKernelDemo" */;
+			buildPhases = (
+				9FF904852FB3AE3000A38AA2 /* Sources */,
+				9FF904862FB3AE3000A38AA2 /* Frameworks */,
+				9FF904872FB3AE3000A38AA2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				9FF9048B2FB3AE3000A38AA2 /* LiteKernelDemo */,
+			);
+			name = LiteKernelDemo;
+			packageProductDependencies = (
+				A0B3AE02000000000038AA02 /* LiteKernel */,
+				A0B3AE05000000000038AA02 /* LiteKernelCoreKit */,
+				A0B3AE07000000000038AA02 /* LiteKernelAIKit */,
+				A0B3AE0B000000000038AA02 /* LiteKernelMemoryKit */,
+			);
+			productName = LiteKernelDemo;
+			productReference = 9FF904892FB3AE3000A38AA2 /* LiteKernelDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9FF904812FB3AE3000A38AA2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2650;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					9FF904882FB3AE3000A38AA2 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+				};
+			};
+			buildConfigurationList = 9FF904842FB3AE3000A38AA2 /* Build configuration list for PBXProject "LiteKernelDemo" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 9FF904802FB3AE3000A38AA2;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernel" */,
+				A0B3AE08000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelCore" */,
+				A0B3AE09000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelAI" */,
+				A0B3AE0C000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelMemory" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9FF9048A2FB3AE3000A38AA2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9FF904882FB3AE3000A38AA2 /* LiteKernelDemo */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9FF904872FB3AE3000A38AA2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9FF904852FB3AE3000A38AA2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		9FF904922FB3AE3200A38AA2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		9FF904932FB3AE3200A38AA2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		9FF904952FB3AE3200A38AA2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = LiteKernelDemo;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.bgaurav7.litekernel.demo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9FF904962FB3AE3200A38AA2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = LiteKernelDemo;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.bgaurav7.litekernel.demo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		9FF904842FB3AE3000A38AA2 /* Build configuration list for PBXProject "LiteKernelDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9FF904922FB3AE3200A38AA2 /* Debug */,
+				9FF904932FB3AE3200A38AA2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9FF904942FB3AE3200A38AA2 /* Build configuration list for PBXNativeTarget "LiteKernelDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9FF904952FB3AE3200A38AA2 /* Debug */,
+				9FF904962FB3AE3200A38AA2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernel" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LiteKernel;
+		};
+		A0B3AE08000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../../litekernel-core/platforms/ios/LiteKernelCore;
+		};
+		A0B3AE09000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelAI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../../litekernel-core/platforms/ios/LiteKernelAI;
+		};
+		A0B3AE0C000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelMemory" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../../litekernel-core/platforms/ios/LiteKernelMemory;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A0B3AE02000000000038AA02 /* LiteKernel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernel" */;
+			productName = LiteKernel;
+		};
+		A0B3AE05000000000038AA02 /* LiteKernelCoreKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE08000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelCore" */;
+			productName = LiteKernelCoreKit;
+		};
+		A0B3AE07000000000038AA02 /* LiteKernelAIKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE09000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelAI" */;
+			productName = LiteKernelAIKit;
+		};
+		A0B3AE0B000000000038AA02 /* LiteKernelMemoryKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE0C000000000038AA02 /* XCLocalSwiftPackageReference "LiteKernelMemory" */;
+			productName = LiteKernelMemoryKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 9FF904812FB3AE3000A38AA2 /* Project object */;
+}

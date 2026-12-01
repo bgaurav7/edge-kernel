@@ -18,7 +18,7 @@ activityCompose = "1.9.3"
 navigationCompose = "2.8.4"
 coroutines = "1.9.0"
 coroutinesTest = "1.9.0"
-cortexKernelCore = "0.0.1"
+liteKernelCore = "0.0.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -45,9 +45,9 @@ androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lif
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
-cortexkernel-core = { group = "com.cortexswarm.cortexkernel", name = "CortexKernelCore", version.ref = "cortexKernelCore" }
-cortexkernel-memory = { group = "com.cortexswarm.cortexkernel", name = "CortexKernelMemory", version.ref = "cortexKernelCore" }
-cortexkernel-ai-litertlm = { group = "com.cortexswarm.cortexkernel", name = "CortexKernelAiLiteRtLm", version.ref = "cortexKernelCore" }
+litekernel-core = { group = "io.github.bgaurav7.litekernel", name = "litekernel-core", version.ref = "liteKernelCore" }
+litekernel-memory = { group = "io.github.bgaurav7.litekernel", name = "litekernel-memory", version.ref = "liteKernelCore" }
+litekernel-ai-litertlm = { group = "io.github.bgaurav7.litekernel", name = "litekernel-ai", version.ref = "liteKernelCore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

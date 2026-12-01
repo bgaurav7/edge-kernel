@@ -92,7 +92,7 @@ kernelFunction(
 ### Android
 
 ```kotlin
-val kernel = CortexKernel.builder()
+val kernel = Kernel.builder()
     .withChatCompletion(connector)
     .withPlugin(weatherPlugin)
     .withPlugin(calendarPlugin)
@@ -102,7 +102,7 @@ val kernel = CortexKernel.builder()
 ### iOS
 
 ```swift
-let kernel = CortexKernel.builder()
+let kernel = Kernel.builder()
     .withChatCompletion(connector)
     .withPlugin(weatherPlugin)
     .withPlugin(calendarPlugin)

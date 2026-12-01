@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">CortexKernel</string>
+    <string name="app_name">LiteKernel</string>
 
     <!-- Navigation tabs -->
     <string name="title_home">Chat</string>
