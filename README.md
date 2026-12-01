@@ -178,4 +178,8 @@ scripts/test-ios.sh
 
 ## License
 
-See [`cortexkernel-core`](../cortexkernel-core) for license details.
+Licensed under the [Apache License 2.0](LICENSE).
+
+## Maintainer
+
+Gaurav Bansal ([@bgaurav7](https://github.com/bgaurav7))
