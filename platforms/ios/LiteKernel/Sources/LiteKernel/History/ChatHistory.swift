@@ -1,0 +1,59 @@
+import Foundation
+import LiteKernelCoreKit
+
+public final class ChatHistory: @unchecked Sendable {
+    private var _messages: [ChatMessage] = []
+    public var messages: [ChatMessage] { _messages }
+
+    public init() {}
+
+    public func addSystemMessage(_ content: String) { append(role: .system, text: content) }
+    public func addUserMessage(_ content: String) { append(role: .user, text: content) }
+    public func addAssistantMessage(_ content: String) { append(role: .assistant, text: content) }
+
+    public func addUserImage(imageData: Data, mimeType: String) {
+        let base64 = imageData.base64EncodedString()
+        let part = ContentPart(type: .image, text: nil, data: base64, mimeType: mimeType)
+        _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
+    }
+
+    public func addUserAudio(audioData: Data) {
+        let base64 = audioData.base64EncodedString()
+        let part = ContentPart(type: .audio, text: nil, data: base64, mimeType: "audio/wav")
+        _messages.append(ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:]))
+    }
+
+    public func addAssistantWithToolCallsMessage(_ toolCalls: [ToolCall], content: String? = nil) {
+        let meta = [MetadataKeys.toolCalls: encodeToolCalls(toolCalls)]
+        let parts: [ContentPart]
+        if let content = content, !content.isEmpty {
+            parts = [ContentPart(type: .text, text: content, data: nil, mimeType: nil)]
+        } else {
+            parts = []
+        }
+        _messages.append(ChatMessage(role: .assistant, parts: parts, toolResults: [], metadata: meta))
+    }
+
+    public func addToolResultMessage(toolCallId: String, toolName: String, result: String, isError: Bool = false) {
+        let toolResult = ToolResult(callId: toolCallId, name: toolName, result: result, isError: isError)
+        var msg = ChatMessage(role: .tool, parts: [], toolResults: [toolResult], metadata: [:])
+        msg.toolCallId = toolCallId
+        _messages.append(msg)
+    }
+
+    public func clear() { _messages = [] }
+
+    private func append(role: ChatRole, text: String) {
+        guard !text.isEmpty else { return }
+        let part = ContentPart(type: .text, text: text, data: nil, mimeType: nil)
+        _messages.append(ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:]))
+    }
+
+    private func encodeToolCalls(_ calls: [ToolCall]) -> String {
+        let items = calls.map { call -> String in
+            let args = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
+            return "{\"id\":\"\(call.id)\",\"name\":\"\(call.name)\",\"arguments\":{\(args)}}"
+        }
+        return "[\(items.joined(separator: ","))]"
+    }
+}

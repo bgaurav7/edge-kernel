@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.cortexswarm.cortexkernel.demo"
+    namespace = "io.github.bgaurav7.litekernel.demo"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.cortexswarm.cortexkernel.demo"
+        applicationId = "io.github.bgaurav7.litekernel.demo"
         minSdk = 28
         targetSdk = 36
         versionCode = 1
@@ -45,10 +45,10 @@ android {
 }
 
 dependencies {
-    implementation(project(":CortexKernel"))
-    implementation(libs.cortexkernel.core)
-    implementation(libs.cortexkernel.memory)
-    implementation(libs.cortexkernel.ai.litertlm)
+    implementation(project(":LiteKernel"))
+    implementation(libs.litekernel.core)
+    implementation(libs.litekernel.memory)
+    implementation(libs.litekernel.ai.litertlm)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

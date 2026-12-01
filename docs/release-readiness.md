@@ -1,4 +1,4 @@
-# Release Readiness Report — CortexKernel v0.1.0
+# Release Readiness Report — LiteKernel v0.1.0
 
 **Date:** 2026-05-16  
 **Phase:** 8 — MVP Hardening & Documentation (Complete)  
@@ -35,12 +35,12 @@ aligned. `CHANGELOG.md` added.
 
 | API | Android | iOS | Consistent |
 |---|---|---|---|
-| `CortexKernel.builder()` | ✅ | ✅ | ✅ |
+| `Kernel.builder()` | ✅ | ✅ | ✅ |
 | `KernelBuilder.withChatCompletion(…)` | ✅ | ✅ | ✅ |
 | `KernelBuilder.withEmbeddings(…)` | ✅ | ✅ | ✅ |
 | `KernelBuilder.withPlugin(…)` | ✅ | ✅ | ✅ |
 | `KernelFactory.createWithConnector(…)` | ✅ | ✅ | ✅ |
-| `CortexKernel.builder()` | ✅ | ✅ | ✅ |
+| `Kernel.builder()` | ✅ | ✅ | ✅ |
 | `ChatCompletionAgent(kernel, name, instructions)` | ✅ | ✅ | ✅ |
 | `agent.invoke(userMessage, options, plugins)` | ✅ | ✅ | ✅ |
 | `agent.invoke(template, variables, options)` | ✅ | ✅ | ✅ |
@@ -96,7 +96,7 @@ Legacy SDK types (`ChatMessageContent`, `StreamingChunk`, `ModelMetadata`) were 
 
 | Suite | Tests | Status |
 |---|---|---|
-| `CortexKernelTests` | Phases 1–4: kernel, history, agent, templates, plugins | ✅ (fixed) |
+| `LiteKernelTests` | Phases 1–4: kernel, history, agent, templates, plugins | ✅ (fixed) |
 | `DiagnosticsTests` | Phase 7 parity: `TokenUsage`, `AgentDiagnostics`, timings | ✅ |
 | `AutoFunctionCallingTests` | Single/multi-step tool loop, iteration limit, unknown fn; **streaming single-call + cancellation** | ✅ (expanded) |
 | `StreamingTests` | Chunk ordering, assembly, default fallback, cancellation | ✅ |
@@ -176,7 +176,7 @@ All pre-conditions met:
 
 - [x] All items in [`docs/qa-checklist.md`](qa-checklist.md) marked ✅
 - [x] `make test` / `make test a` / `make test i` passes with 0 failures
-- [x] `./gradlew :CortexKernel:testDebugUnitTest` passes
+- [x] `./gradlew :LiteKernel:testDebugUnitTest` passes
 - [x] `./gradlew :app:testDebugUnitTest` passes
 - [x] `scripts/test-ios.sh` passes
 - [x] `./gradlew :app:assembleRelease` succeeds (with consumer-rules.pro)
@@ -187,7 +187,7 @@ All pre-conditions met:
 - [x] `CHANGELOG.md` exists
 - [x] AFC streaming performs exactly one connector call on text-only turns
 - [x] Android docs state API 28 + 64-bit ABIs
-- [x] `consumer-rules.pro` populated for `:CortexKernel`
+- [x] `consumer-rules.pro` populated for `:LiteKernel`
 - [x] iOS demo SWIFT_VERSION = 6.0, IPHONEOS_DEPLOYMENT_TARGET = 17.0
 - [x] Thread-safety and concurrency docs added
 
@@ -197,7 +197,7 @@ All pre-conditions met:
 
 | Risk | Severity | Mitigation |
 |---|---|---|
-| `cortexkernel-core` ABI change breaks connectors | High | Pin `cortexkernel-core` to a tested commit hash; document minimum required version |
+| `litekernel-core` ABI change breaks connectors | High | Pin `litekernel-core` to a tested commit hash; document minimum required version |
 | LiteRT-LM model format change | Medium | Model download scripts pin to known-good model versions |
 | iOS Swift 6 strict concurrency warnings | Low | All public types marked `Sendable` or `@unchecked Sendable`; test doubles use `nonisolated(unsafe)` |
 | Android `minSdk 28` limits device reach | Low | Acceptable for on-device AI; 64-bit-only (arm64-v8a, x86_64) targets inference-capable devices |
@@ -206,7 +206,7 @@ All pre-conditions met:
 
 ## Recommendation
 
-**✅ CortexKernel v0.1.0 is ready for public release.**
+**✅ LiteKernel v0.1.0 is ready for public release.**
 
 All blocking items resolved. QA signed off. Tests passing on both platforms.
 Tag `v0.1.0` and publish.

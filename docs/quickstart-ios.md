@@ -1,7 +1,7 @@
 # Quick Start — iOS
 
 This guide takes you from zero to a working on-device chat conversation on iOS using
-`CortexKernel`.
+`LiteKernel`.
 
 ---
 
@@ -12,13 +12,13 @@ This guide takes you from zero to a working on-device chat conversation on iOS u
 | Xcode | 15 or later |
 | Swift | 6 |
 | iOS Deployment Target | 17.0+ |
-| `cortexkernel-core` | Sibling directory, xcframeworks built |
+| `litekernel-core` | Sibling directory, xcframeworks built |
 
 Clone both repos side by side:
 
 ```bash
-git clone https://github.com/cortexswarm/cortexkernel-core
-git clone https://github.com/cortexswarm/cortexkernel
+git clone https://github.io/github/bgaurav7/litekernel-core
+git clone https://github.io/github/bgaurav7/litekernel
 ```
 
 ---
@@ -26,7 +26,7 @@ git clone https://github.com/cortexswarm/cortexkernel
 ## Step 1 — Build the native layer
 
 ```bash
-cd cortexkernel-core
+cd litekernel-core
 
 # Build xcframeworks (one-time, or when core changes)
 make platform i
@@ -44,24 +44,24 @@ make download-model gemma-4-e2b
 Open the demo project to see how it's wired:
 
 ```bash
-open cortexkernel/platforms/ios/CortexKernelDemo.xcodeproj
+open litekernel/platforms/ios/LiteKernelDemo.xcodeproj
 ```
 
 For your own project, add the local package in **File → Add Package Dependencies…** →
-**Add Local…** and point to `cortexkernel/platforms/ios/CortexKernel/`.
+**Add Local…** and point to `litekernel/platforms/ios/LiteKernel/`.
 
 ### Option B — Package.swift
 
 ```swift
 // Package.swift
 dependencies: [
-    .package(path: "../cortexkernel/platforms/ios/CortexKernel"),
+    .package(path: "../litekernel/platforms/ios/LiteKernel"),
 ],
 targets: [
     .target(
         name: "MyApp",
         dependencies: [
-            .product(name: "CortexKernel", package: "CortexKernel"),
+            .product(name: "LiteKernel", package: "LiteKernel"),
         ]
     ),
 ]
@@ -71,32 +71,32 @@ targets: [
 
 ## Step 3 — Wire a connector
 
-`ChatCompletionConnector` is defined in **CortexKernelCore**. On-device inference uses
-**CortexKernelAiLiteRtLm** via `LiteRtLmConnectorFactory`, which returns Core connector implementations.
+`ChatCompletionConnector` is defined in **LiteKernelCore**. On-device inference uses
+**LiteKernelAI** via `LiteRtLmConnectorFactory`, which returns Core connector implementations.
 
-Add optional SPM products to your app target (demo also links `CortexKernel`):
+Add optional SPM products to your app target (demo also links `LiteKernel`):
 
 ```swift
-.product(name: "CortexKernelCoreKit", package: "CortexKernelCore"),
-.product(name: "CortexKernelAiLiteRtLmKit", package: "CortexKernelAiLiteRtLm"),
+.product(name: "LiteKernelCoreKit", package: "LiteKernelCore"),
+.product(name: "LiteKernelAIKit", package: "LiteKernelAI"),
 ```
 
 **Link vs `import`:** Xcode links the `Kit` products above. In Swift source, use the module
-that matches what you need (full rules in `cortexkernel-core/CONVENTIONS.md` §7):
+that matches what you need (full rules in `litekernel-core/CONVENTIONS.md` §7):
 
 | Link (`Package.swift` / Xcode) | Typical `import` |
 |---|---|
-| `CortexKernelCoreKit` | `import CortexKernelCore` |
-| `CortexKernelAiLiteRtLmKit` | `import CortexKernelAiLiteRtLmKit` (factories) or `import CortexKernelAiLiteRtLm` (types only) |
-| `CortexKernel` | `import CortexKernel` |
+| `LiteKernelCoreKit` | `import LiteKernelCoreKit` |
+| `LiteKernelAIKit` | `import LiteKernelAIKit` (factories) or `import LiteKernelAI` (types only) |
+| `LiteKernel` | `import LiteKernel` |
 
-There is no `import CortexKernelCoreKit` — Core’s Kit wrapper is binary-only.
+`LiteKernelCoreKit` re-exports the `LiteKernelCore` binary module.
 
-Create connectors via `LiteRtLmConnectorFactory` (`import CortexKernelAiLiteRtLmKit`). No
+Create connectors via `LiteRtLmConnectorFactory` (`import LiteKernelAIKit`). No
 manual native load step is required on iOS.
 
 ```swift
-import CortexKernelAiLiteRtLmKit
+import LiteKernelAIKit
 
 let modelPath = "/path/to/your/model.litertlm"
 let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
@@ -112,12 +112,12 @@ SDK unit tests use in-target fakes implementing Core `ChatCompletionConnector` �
 ## Step 4 — Build the kernel
 
 ```swift
-import CortexKernelAiLiteRtLmKit
+import LiteKernelAIKit
 
 let modelPath = "/path/to/your/model.litertlm"
 let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
 
-let kernel = CortexKernel.builder()
+let kernel = Kernel.builder()
     .withChatCompletion(chatConnector)
     .withEmbeddings(LiteRtLmConnectorFactory.embedding(modelPath: modelPath))
     .build()
@@ -166,7 +166,7 @@ let weatherPlugin = Plugin(name: "Weather", description: "Provides weather data"
         }
     ))
 
-let kernelWithPlugins = CortexKernel.builder()
+let kernelWithPlugins = Kernel.builder()
     .withChatCompletion(chatConnector)
     .withPlugin(weatherPlugin)
     .build()
@@ -235,14 +235,14 @@ if let d = response.diagnostics {
 ## Run the demo app
 
 ```bash
-# From cortexkernel/ root
+# From litekernel/ root
 make dev i
 ```
 
 Or open in Xcode:
 
 ```bash
-open platforms/ios/CortexKernelDemo.xcodeproj
+open platforms/ios/LiteKernelDemo.xcodeproj
 ```
 
 Select your simulator or device, then press **Run** (⌘R).
@@ -254,7 +254,7 @@ Select your simulator or device, then press **Run** (⌘R).
 ## Run unit tests
 
 ```bash
-# From cortexkernel/ root
+# From litekernel/ root
 make test i
 
 # Or directly:

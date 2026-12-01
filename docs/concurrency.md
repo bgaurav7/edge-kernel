@@ -1,6 +1,6 @@
 # Concurrency Guide — iOS (Swift)
 
-This guide covers the thread-safety contract, recommended usage patterns, and `Sendable` requirements for CortexKernel on iOS.
+This guide covers the thread-safety contract, recommended usage patterns, and `Sendable` requirements for LiteKernel on iOS.
 
 ---
 
@@ -40,7 +40,7 @@ For multi-user or multi-session scenarios, create a separate `ChatCompletionAgen
 ```swift
 struct Session {
     let agent: ChatCompletionAgent
-    init(kernel: CortexKernel) {
+    init(kernel: Kernel) {
         agent = ChatCompletionAgent(kernel: kernel, instructions: "You are a helpful assistant.")
     }
 }

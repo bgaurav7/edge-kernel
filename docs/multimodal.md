@@ -1,6 +1,6 @@
 # Multimodal Content
 
-CortexKernel supports multimodal inputs (images and audio) through the internal use of `CortexKernelCore.ContentPart`.
+LiteKernel supports multimodal inputs (images and audio) through the internal use of `LiteKernelCore.ContentPart`.
 
 ## ChatHistory APIs
 
@@ -60,7 +60,7 @@ try {
 
 ## Prompt Templates
 
-Prompt templates in CortexKernel are currently text-only. If you need to combine a template with an image, render the template first, then add it to history alongside the image:
+Prompt templates in LiteKernel are currently text-only. If you need to combine a template with an image, render the template first, then add it to history alongside the image:
 
 ```kotlin
 val text = template.render(mapOf("input" to "Explain this"))

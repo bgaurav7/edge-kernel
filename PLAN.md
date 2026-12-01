@@ -1,4 +1,4 @@
-# CortexKernel MVP — Revised Phase-by-Phase Development Plan (DX-First)
+# LiteKernel MVP — Revised Phase-by-Phase Development Plan (DX-First)
 
 This plan is optimized for developer experience (DX) and uses a **single unified Chat App** on Android and iOS as the primary sample application.
 
@@ -12,7 +12,7 @@ The result is that every phase is:
 * Demonstrable to developers
 * Incrementally releasable
 
-This aligns with the CortexKernel architecture, where the Kotlin/Swift kernel layer is a lightweight orchestration layer on top of `cortexkernel-core`. 
+This aligns with the LiteKernel architecture, where the Kotlin/Swift kernel layer is a lightweight orchestration layer on top of `litekernel-core`. 
 
 ---
 
@@ -27,7 +27,7 @@ val weatherPlugin = Plugin.builder("Weather", "Provides weather data")
     })
     .build()
 
-val kernel = CortexKernel.builder()
+val kernel = Kernel.builder()
     .withChatCompletion(connector)
     .withPlugin(weatherPlugin)
     .build()
@@ -88,7 +88,7 @@ Implement the kernel container and direct chat through a registered connector.
 
 ### `kernel`
 
-* `CortexKernel`
+* `LiteKernel`
 * `KernelBuilder`
 * `KernelFactory`
 * `ServiceRegistry`
@@ -104,7 +104,7 @@ Implement the kernel container and direct chat through a registered connector.
 ## Public API
 
 ```kotlin
-val kernel = CortexKernel.builder()
+val kernel = Kernel.builder()
     .withChatCompletion(connector)
     .build()
 ```
@@ -385,7 +385,7 @@ MVP is releasable.
 
 ## Core APIs
 
-* `CortexKernel`
+* `LiteKernel`
 * `KernelBuilder`
 * `ChatCompletionAgent`
 * `KernelPromptTemplate`
@@ -426,4 +426,4 @@ A native Android or iOS developer can:
 
 # Bottom Line
 
-> **Build CortexKernel in 8 incremental phases, each enhancing a single unified Chat App and improving the developer experience until the SDK reaches a polished Semantic Kernel–style MVP for native Android and iOS developers.**
+> **Build LiteKernel in 8 incremental phases, each enhancing a single unified Chat App and improving the developer experience until the SDK reaches a polished Semantic Kernel–style MVP for native Android and iOS developers.**

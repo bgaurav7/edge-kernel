@@ -4,13 +4,13 @@
 update in real time. On Android the result is a Kotlin `Flow<StreamChunk>`; on iOS it
 is an `AsyncThrowingStream<StreamChunk, Error>`.
 
-Streaming chunks are based on the `StreamChunk` type from `CortexKernelCore`.
+Streaming chunks are based on the `StreamChunk` type from `LiteKernelCore`.
 
 ---
 
-## StreamChunk (CortexKernelCore)
+## StreamChunk (LiteKernelCore)
 
-The canonical streaming token from `CortexKernelCore`:
+The canonical streaming token from `LiteKernelCore`:
 
 | Field | Type | Description |
 |---|---|---|

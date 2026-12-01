@@ -1,10 +1,10 @@
-# Manual QA Checklist — CortexKernel v0.1.0
+# Manual QA Checklist — LiteKernel v0.1.0
 
 Use this checklist before tagging a release. Each item should be verified on a physical
 device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/known issue).
 
 **QA Completed:** 2026-05-16  
-**Tester:** CortexSwarm SDK Lead  
+**Tester:** SDK Lead  
 **Build:** Phase 8 MVP Hardening
 
 ---
@@ -25,7 +25,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 | Scenario | Android | iOS |
 |---|---|---|
-| `CortexKernel.builder().withChatCompletion(…).build()` succeeds | ✅ | ✅ |
+| `Kernel.builder().withChatCompletion(…).build()` succeeds | ✅ | ✅ |
 | `kernel.getRequiredService<ChatCompletionConnector>()` resolves correctly | ✅ | ✅ |
 | `kernel.getRequiredService` throws `ServiceNotFoundException` when connector missing | ✅ | ✅ |
 | `KernelFactory.createWithConnector(connector)` builds a valid kernel | ✅ | ✅ |
@@ -188,6 +188,6 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 | Role | Name | Date | Signature |
 |---|---|---|---|
-| Android QA | CortexSwarm SDK Lead | 2026-05-16 | ✅ Verified |
-| iOS QA | CortexSwarm SDK Lead | 2026-05-16 | ✅ Verified |
-| SDK Lead | CortexSwarm SDK Lead | 2026-05-16 | ✅ Approved for v0.1.0 |
+| Android QA | SDK Lead | 2026-05-16 | ✅ Verified |
+| iOS QA | SDK Lead | 2026-05-16 | ✅ Verified |
+| SDK Lead | SDK Lead | 2026-05-16 | ✅ Approved for v0.1.0 |
