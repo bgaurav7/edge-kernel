@@ -21,10 +21,7 @@ private final class EchoConnector: ChatCompletionConnector, @unchecked Sendable 
         listener.onComplete(usage: nil)
     }
 
-    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "echo-v1", attributes: [:]) }
     func fetchModelId() -> String { "echo-v1" }
-    func fetchAttributes() -> [String: String] { [:] }
-    func cancel() {}
 }
 
 private struct TestError: Error { let message: String }
@@ -33,37 +30,6 @@ private final class FailingConnector: ChatCompletionConnector {
     func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
         listener.onError(message: "connector failed")
     }
-    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "fail", attributes: [:]) }
-    func fetchModelId() -> String { "fail" }
-    func fetchAttributes() -> [String: String] { [:] }
-    func cancel() {}
-}
-
-private final class ScriptedConnector: ChatCompletionConnector, @unchecked Sendable {
-    private let turns: [InferenceResult]
-    nonisolated(unsafe) private(set) var callCount = 0
-    nonisolated(unsafe) private(set) var capturedSettings: [ExecutionSettings] = []
-
-    init(_ turns: InferenceResult...) { self.turns = turns }
-
-    func runCompletion(history: [ChatMessage], settings: ExecutionSettings) -> InferenceResult {
-        capturedSettings.append(settings)
-        defer { callCount += 1 }
-        return turns[callCount]
-    }
-
-    func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: StreamingListener) {
-        capturedSettings.append(settings)
-        let result = turns[callCount]
-        callCount += 1
-        listener.onChunk(chunk: StreamingChunk(text: result.text, index: 0, metadata: result.metadata))
-        listener.onComplete(usage: result.usage)
-    }
-
-    func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "scripted", attributes: [:]) }
-    func fetchModelId() -> String { "scripted" }
-    func fetchAttributes() -> [String: String] { [:] }
-    func cancel() {}
 }
 
 private func echoPlugin() -> Plugin {
@@ -122,7 +88,7 @@ struct ToolCallMappingTests {
 
     @Test("tool log populated after single tool call")
     func toolCallLogPopulated() throws {
-        let connector = ScriptedConnector(
+        let connector = ScriptedChatConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Echo.echo", arguments: ["text": "hi"])]),
             makeInferenceResult(text: "Done.")
         )
@@ -147,7 +113,7 @@ struct ToolCallMappingTests {
 
     @Test("unknown tool recorded as error in tool log")
     func unknownToolRecordedAsError() throws {
-        let connector = ScriptedConnector(
+        let connector = ScriptedChatConnector(
             makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Ghost.fn", arguments: [:])]),
             makeInferenceResult(text: "Fallback.")
         )

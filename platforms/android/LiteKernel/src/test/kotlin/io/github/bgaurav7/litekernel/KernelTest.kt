@@ -12,6 +12,7 @@ import io.github.bgaurav7.litekernel.kernel.ServiceRegistry
 import io.github.bgaurav7.litekernel.plugins.Plugin
 import io.github.bgaurav7.litekernel.plugins.kernelFunction
 import io.github.bgaurav7.litekernel.plugins.FunctionResult
+import io.github.bgaurav7.litekernel.testing.StubChatCompletionConnector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -21,7 +22,7 @@ import org.junit.Test
 
 class KernelTest {
 
-    private val fakeConnector = object : ChatCompletionConnector {
+    private val fakeConnector = object : StubChatCompletionConnector() {
         override fun runCompletion(
             messages: List<ChatMessage>,
             settings: ExecutionSettings,
@@ -67,7 +68,7 @@ class KernelTest {
     fun `multiple services coexist by id`() {
         val registry = ServiceRegistry()
         val primary = fakeConnector
-        val fallback = object : ChatCompletionConnector {
+        val fallback = object : StubChatCompletionConnector() {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("fallback", FinishReason.STOP, emptyList(), emptyMap())
             override fun runCompletionStreaming(
@@ -93,7 +94,7 @@ class KernelTest {
     fun `getAll returns all registered instances of a type`() {
         val registry = ServiceRegistry()
         val a = fakeConnector
-        val b = object : ChatCompletionConnector {
+        val b = object : StubChatCompletionConnector() {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("b", FinishReason.STOP, emptyList(), emptyMap())
             override fun runCompletionStreaming(
