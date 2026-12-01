@@ -44,7 +44,7 @@ public extension InferenceRuntime {
     /// ```swift
     /// let result = try runtime.withSession(modelPath: "model.task") { handle in
     ///     let connector = LiteRtLm.makeChatCompletion(session: handle.session, settings: settings)
-    ///     return try await connector.runCompletionAsync(history: history, settings: execSettings)
+    ///     return connector.runCompletion(history: history, settings: execSettings)
     /// }
     /// ```
     ///
@@ -64,6 +64,7 @@ public extension InferenceRuntime {
         body: (SessionHandle) throws -> T
     ) rethrows -> T {
         let handle = SessionHandle(createSession(modelPath: modelPath, options: options))
+        defer { handle.session.close() }
         return try body(handle)
     }
 }

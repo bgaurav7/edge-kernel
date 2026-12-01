@@ -303,32 +303,27 @@ struct StreamingAfcSingleCallTests {
 @Suite("Streaming AFC — cancellation")
 struct StreamingAfcCancellationTests {
 
-    @Test("cancelled task exits promptly")
+    @Test("a consumer can stop after the first chunk of a stream that never completes", .timeLimit(.minutes(1)))
     func cancellationExitsPromptly() async throws {
-        final class SlowConnector: ChatCompletionConnector, @unchecked Sendable {
+        final class NeverCompletingConnector: ChatCompletionConnector, @unchecked Sendable {
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
-                listener.onComplete(usage: nil)
+                listener.onChunk(chunk: StreamingChunk(text: "first", index: 0, metadata: [:]))
             }
             func fetchModelId() -> String { "slow" }
             func fetchAttributes() -> [String: String] { [:] }
             func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "slow", attributes: [:]) }
             func cancel() {}
         }
-        let connector = SlowConnector()
-        let kernel = try buildKernel(connector)
+        let kernel = try buildKernel(NeverCompletingConnector())
         let agent = ChatCompletionAgent(kernel: kernel)
 
-        let task = Task<[StreamingChunk], Error> {
-            var result: [StreamingChunk] = []
-            for try await chunk in try agent.invokeStreaming(userMessage: "go") {
-                result.append(chunk)
-                if result.count >= 1 { break }
-            }
-            return result
+        var texts: [String] = []
+        for try await chunk in try agent.invokeStreaming(userMessage: "go") {
+            texts.append(chunk.text)
+            break
         }
 
-        let chunks = try await task.value
-        #expect(chunks.count >= 0)
+        #expect(texts == ["first"])
     }
 
     @Test("Task.cancel() causes AFC executeStreaming to throw CancellationError")

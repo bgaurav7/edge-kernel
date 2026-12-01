@@ -27,12 +27,15 @@ import io.github.bgaurav7.litekernel.testing.CountingScriptedChatConnector
 import io.github.bgaurav7.litekernel.testing.ScriptedChatConnector
 import io.github.bgaurav7.litekernel.testing.StubChatCompletionConnector
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 class AutoFunctionCallingTest {
 
@@ -381,58 +384,46 @@ class AutoFunctionCallingTest {
     }
 
     @Test
-    fun `ensureActive stops AFC before second connector round-trip when cancelled`() {
+    fun `cancelling AFC mid-stream stops the connector and starts no second round-trip`() {
         runBlocking {
-        var callCount = 0
-        // Connector that always returns TOOL_CALL to drive more iterations.
-        val connector = object : StubChatCompletionConnector() {
-            override fun runCompletion(
-                messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
-                settings: ExecutionSettings,
-            ): InferenceResult {
-                callCount++
-                // First call triggers tool; subsequent returns text so loop ends
-                return if (callCount == 1)
-                    makeInferenceResult("", toolCalls = listOf(ToolCall("id1", "Weather.getForecast", mapOf("city" to "London"))))
-                else
-                    makeInferenceResult(text = "done")
-            }
-
-            override fun runCompletionStreaming(
-                messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
-                settings: ExecutionSettings,
-                listener: StreamingListener,
-            ) {
-                callCount++
-                // Emit a TOOL_CALL finish chunk, then complete.
-                val toolChunk = StreamChunk("", 0, emptyMap()).apply {
-                    finishReason = FinishReason.TOOL_CALL
+            val started = CompletableDeferred<StreamingListener>()
+            val calls = AtomicInteger()
+            val cancels = AtomicInteger()
+            val connector = object : StubChatCompletionConnector() {
+                override fun runCompletionStreaming(
+                    messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
+                    settings: ExecutionSettings,
+                    listener: StreamingListener,
+                ) {
+                    calls.incrementAndGet()
+                    started.complete(listener)
                 }
-                listener.onChunk(toolChunk)
-                listener.onComplete(null)
+
+                override fun fetchModelInfo(): ModelInfo = ModelInfo("afc-cancel", emptyMap())
+                override fun fetchModelId(): String = "afc-cancel"
+                override fun fetchAttributes(): Map<String, String> = emptyMap()
+                override fun cancel() { cancels.incrementAndGet() }
             }
+            val history = ChatHistory().apply { addUserMessage("go") }
+            val job = async {
+                AutoFunctionCalling(maxIterations = 10).executeStreaming(
+                    history,
+                    connector,
+                    buildKernel(connector, weatherPlugin()).plugins,
+                    defaultExecutionSettings(),
+                ).toList()
+            }
+            val listener = withTimeout(5_000) { started.await() }
 
-            override fun fetchModelInfo(): ModelInfo = ModelInfo("afc-cancel", emptyMap())
-            override fun fetchModelId(): String = "afc-cancel"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-            override fun cancel() {}
-        }
+            job.cancel()
+            // A late tool call from the cancelled stream must not start another turn.
+            listener.onChunk(StreamChunk("", 0, emptyMap()).apply { finishReason = FinishReason.TOOL_CALL })
+            listener.onComplete(null)
+            withTimeout(5_000) { job.join() }
 
-        val history = ChatHistory().apply { addUserMessage("go") }
-        val job = async {
-            AutoFunctionCalling(maxIterations = 10).executeStreaming(
-                history,
-                connector,
-                buildKernel(connector, weatherPlugin()).plugins,
-                defaultExecutionSettings(),
-            ).toList()
-        }
-        // Cancel immediately after starting — ensureActive() should fire before iteration 2.
-        job.cancel()
-        try { job.await() } catch (_: CancellationException) { /* expected */ }
-
-        // Should have made at most 1 connector call (cancelled before second round-trip).
-        assertTrue("Expected ≤1 connector calls before cancellation; got $callCount", callCount <= 1)
+            assertTrue(job.isCancelled)
+            assertEquals(1, calls.get())
+            assertEquals(1, cancels.get())
         }
     }
 }

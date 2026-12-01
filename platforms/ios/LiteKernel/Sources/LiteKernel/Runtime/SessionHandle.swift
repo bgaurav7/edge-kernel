@@ -2,10 +2,9 @@ import LiteKernelCore
 
 /// A lifecycle-managing wrapper for an `InferenceSession`.
 ///
-/// `SessionHandle` ensures deterministic session cleanup in Swift, where ARC
-/// garbage collection timing is not guaranteed for Gluecodium-generated objects.
-/// When the handle is deinitialized, `session.close()` is called automatically,
-/// releasing KV cache residency and model pool resources.
+/// When the handle is deinitialized, `session.close()` is called, releasing KV
+/// cache residency and model pool resources. Release then depends on when the
+/// last reference goes away; use `withSession` to close at a known point.
 ///
 /// **Tier-2 usage:**
 /// ```swift
@@ -13,7 +12,6 @@ import LiteKernelCore
 ///     modelPath: modelPath,
 ///     options: SessionOptions(priority: .interactive, keepAliveSeconds: nil, tag: nil, backgroundExecution: false)
 /// ))
-/// defer { } // handle.deinit calls close() automatically
 ///
 /// let connector = LiteRtLm.makeChatCompletion(session: handle.session, settings: aiSettings)
 /// ```
