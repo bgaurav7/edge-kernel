@@ -1,3 +1,4 @@
+import Foundation
 import LiteKernelCoreKit
 
 import Testing
@@ -326,19 +327,24 @@ struct StreamingAfcCancellationTests {
         #expect(texts == ["first"])
     }
 
-    @Test("Task.cancel() causes AFC executeStreaming to throw CancellationError")
+    @Test("Task.cancel() causes AFC executeStreaming to throw CancellationError", .timeLimit(.minutes(1)))
     func explicitCancellationThrows() async throws {
-        final class BlockingConnector: ChatCompletionConnector, @unchecked Sendable {
+        final class PendingConnector: ChatCompletionConnector, @unchecked Sendable {
+            let started: AsyncStream<Void>.Continuation
+            init(started: AsyncStream<Void>.Continuation) { self.started = started }
             func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
-                listener.onChunk(chunk: StreamingChunk(text: "done", index: 0, metadata: [:]))
-                listener.onComplete(usage: nil)
+                started.yield()
+                // Never call onChunk/onComplete/onError: the stream stays pending
+                // until the consuming task is cancelled.
             }
-            func fetchModelId() -> String { "blocking" }
+            func fetchModelId() -> String { "pending" }
             func fetchAttributes() -> [String: String] { [:] }
-            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "blocking", attributes: [:]) }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "pending", attributes: [:]) }
             func cancel() {}
         }
-        let kernel = try buildKernel(BlockingConnector(), plugin: weatherPlugin())
+        let (startedStream, startedContinuation) = AsyncStream<Void>.makeStream()
+        let connector = PendingConnector(started: startedContinuation)
+        let kernel = try buildKernel(connector, plugin: weatherPlugin())
         let afc = AutoFunctionCalling()
         let history = ChatHistory()
         history.addUserMessage("go")
@@ -347,20 +353,83 @@ struct StreamingAfcCancellationTests {
             var saw: [StreamingChunk] = []
             for try await chunk in afc.executeStreaming(
                 history: history,
-                connector: BlockingConnector(),
+                connector: connector,
                 plugins: kernel.plugins,
                 settings: defaultExecutionSettings()
             ) {
                 saw.append(chunk)
             }
+            // Awaiting a pending stream only reaches here when the task was
+            // cancelled (next() returns nil); surface it as CancellationError.
+            try Task.checkCancellation()
             return saw
         }
+        // Wait until the connector's stream is pending, then cancel.
+        for await _ in startedStream { break }
+        startedContinuation.finish()
         task.cancel()
         let result = await task.result
         switch result {
-        case .failure(let e): #expect(e is CancellationError)
-        case .success: break
+        case .failure(let error):
+            #expect(error is CancellationError)
+        case .success(let chunks):
+            Issue.record("expected CancellationError, got success with \(chunks.count) chunks")
         }
+    }
+
+    @Test("cancelling the invokeStreaming consumer calls connector.cancel()", .timeLimit(.minutes(1)))
+    func cancellingConsumerCallsConnectorCancel() async throws {
+        final class PendingConnector: ChatCompletionConnector, @unchecked Sendable {
+            private let lock = NSLock()
+            private var cancelCalls = 0
+            let started: AsyncStream<Void>.Continuation
+            init(started: AsyncStream<Void>.Continuation) { self.started = started }
+            var cancelCount: Int {
+                lock.lock(); defer { lock.unlock() }
+                return cancelCalls
+            }
+            func runCompletionStreaming(history: [ChatMessage], settings: ExecutionSettings, listener: any StreamingListener) {
+                started.yield()
+                // Stay pending: no chunks, no completion.
+            }
+            func fetchModelId() -> String { "pending" }
+            func fetchAttributes() -> [String: String] { [:] }
+            func fetchModelInfo() -> ModelInfo { ModelInfo(modelId: "pending", attributes: [:]) }
+            func cancel() {
+                lock.lock(); defer { lock.unlock() }
+                cancelCalls += 1
+            }
+        }
+        let (startedStream, startedContinuation) = AsyncStream<Void>.makeStream()
+        let connector = PendingConnector(started: startedContinuation)
+        let kernel = try buildKernel(connector)
+        let agent = ChatCompletionAgent(kernel: kernel)
+
+        let stream = try agent.invokeStreaming(userMessage: "go")
+        let task = Task {
+            var count = 0
+            for try await _ in stream {
+                count += 1
+            }
+            return count
+        }
+        // Wait until the connector's stream is pending, then cancel the consumer.
+        for await _ in startedStream { break }
+        startedContinuation.finish()
+        task.cancel()
+        let result = await task.result
+        switch result {
+        case .success(let count):
+            #expect(count == 0)
+        case .failure(let error):
+            Issue.record("consumer task threw: \(error)")
+        }
+        // The cancel cascades off-task; wait for it briefly.
+        let deadline = Date().addingTimeInterval(10)
+        while connector.cancelCount == 0, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(connector.cancelCount >= 1, "connector.cancel() must be called when the consumer is cancelled")
     }
 }
 

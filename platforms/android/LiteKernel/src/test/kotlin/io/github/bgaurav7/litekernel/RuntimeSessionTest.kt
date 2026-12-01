@@ -6,6 +6,7 @@ import io.github.bgaurav7.litekernel.core.runtime.InferenceSession
 import io.github.bgaurav7.litekernel.core.runtime.RuntimeDiagnostics
 import io.github.bgaurav7.litekernel.core.runtime.SessionMetadata
 import io.github.bgaurav7.litekernel.core.runtime.SessionOptions
+import io.github.bgaurav7.litekernel.runtime.SessionHandle
 import io.github.bgaurav7.litekernel.runtime.createSession
 import io.github.bgaurav7.litekernel.runtime.sessionOptions
 import io.github.bgaurav7.litekernel.runtime.withSession
@@ -75,16 +76,49 @@ class RuntimeSessionTest {
     fun `sessionOptions sets every field`() {
         val options = sessionOptions(
             priority = ExecutionPriority.BACKGROUND,
-            keepAliveSeconds = 30,
             tag = "tag",
             backgroundExecution = true,
             agentScopeTag = "agent",
         )
 
         assertEquals(ExecutionPriority.BACKGROUND, options.priority)
-        assertEquals(30, options.keepAliveSeconds)
         assertEquals("tag", options.tag)
         assertEquals(true, options.backgroundExecution)
         assertEquals("agent", options.agentScopeTag)
+    }
+
+    @Test
+    fun `withSession passes every option field to createSession`() {
+        val runtime = FakeRuntime()
+
+        val value = runtime.withSession(
+            "m",
+            sessionOptions(
+                priority = ExecutionPriority.BACKGROUND,
+                tag = "t",
+                backgroundExecution = true,
+                agentScopeTag = "a",
+            )
+        ) { 7 }
+
+        assertEquals(7, value)
+        assertEquals(listOf("m"), runtime.modelPaths)
+        val captured = runtime.options.single()
+        assertEquals(ExecutionPriority.BACKGROUND, captured.priority)
+        assertEquals("t", captured.tag)
+        assertEquals(true, captured.backgroundExecution)
+        assertEquals("a", captured.agentScopeTag)
+        assertEquals(1, runtime.sessions.single().closes)
+    }
+
+    @Test
+    fun `SessionHandle close twice closes the fake session exactly once`() {
+        val session = FakeSession()
+
+        val handle = SessionHandle(session)
+        handle.close()
+        handle.close()
+
+        assertEquals(1, session.closes)
     }
 }

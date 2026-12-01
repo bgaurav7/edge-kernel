@@ -21,5 +21,10 @@ import io.github.bgaurav7.litekernel.core.runtime.InferenceSession
  * Prefer [InferenceRuntime.withSession] for scoped usage.
  */
 class SessionHandle(val session: InferenceSession) : AutoCloseable {
-    override fun close() = session.close()
+    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Closes the session once. Later calls do nothing. */
+    override fun close() {
+        if (closed.compareAndSet(false, true)) session.close()
+    }
 }

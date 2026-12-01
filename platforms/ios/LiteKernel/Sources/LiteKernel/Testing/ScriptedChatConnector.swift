@@ -1,3 +1,4 @@
+import Foundation
 import LiteKernelCore
 
 /// Returns each scripted ``InferenceResult`` in order for blocking and streaming completion.
@@ -17,8 +18,10 @@ public final class ScriptedChatConnector: ChatCompletionConnector, @unchecked Se
     ) -> InferenceResult {
         capturedSettings.append(settings)
         callCount += 1
-        defer { index += 1 }
-        return turns[index]
+        guard let result = nextResult() else {
+            return makeInferenceResult(text: "")
+        }
+        return result
     }
 
     public func runCompletionStreaming(
@@ -27,10 +30,20 @@ public final class ScriptedChatConnector: ChatCompletionConnector, @unchecked Se
         listener: any StreamingListener
     ) {
         capturedSettings.append(settings)
+        callCount += 1
+        guard let result = nextResult() else {
+            listener.onChunk(chunk: StreamingChunk(text: "", index: 0, finishReason: .stop, metadata: [:]))
+            listener.onComplete(usage: nil)
+            return
+        }
+        emitStreamingResult(result, listener: listener)
+    }
+
+    private func nextResult() -> InferenceResult? {
+        guard !turns.isEmpty else { return nil }
         let result = turns[min(index, turns.count - 1)]
         index += 1
-        callCount += 1
-        emitStreamingResult(result, listener: listener)
+        return result
     }
 
     public func fetchModelId() -> String { "scripted" }
@@ -43,8 +56,7 @@ private func emitStreamingResult(_ result: InferenceResult, listener: any Stream
         chunkIndex += 1
     }
     for (i, call) in result.toolCalls.enumerated() {
-        let argsJson = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
-        let delta = argsJson.isEmpty ? "{}" : "{\(argsJson)}"
+        let delta = scriptedToolCallArgumentsJson(call.arguments)
         var chunk = StreamingChunk(text: "", index: chunkIndex, metadata: [:])
         chunk.toolCallChunk = ToolCallChunk(
             index: Int32(i),
@@ -58,4 +70,14 @@ private func emitStreamingResult(_ result: InferenceResult, listener: any Stream
     let finish: FinishReason = result.toolCalls.isEmpty ? result.finishReason : .toolCall
     listener.onChunk(chunk: StreamingChunk(text: "", index: chunkIndex, finishReason: finish, metadata: result.metadata))
     listener.onComplete(usage: result.usage)
+}
+
+private func scriptedToolCallArgumentsJson(_ arguments: [String: String]) -> String {
+    guard !arguments.isEmpty else { return "{}" }
+    guard let data = try? JSONSerialization.data(withJSONObject: arguments, options: [.sortedKeys]),
+        let json = String(data: data, encoding: .utf8)
+    else {
+        return "{}"
+    }
+    return json
 }

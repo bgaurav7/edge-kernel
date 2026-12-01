@@ -8,7 +8,7 @@ import io.github.bgaurav7.litekernel.core.runtime.SessionOptions
  * Creates a session with default `INTERACTIVE` priority and no additional options.
  *
  * Convenience overload — use the full [InferenceRuntime.createSession] for fine-grained
- * control over priority, keep-alive, tagging, and background execution.
+ * control over priority, tagging, and background execution.
  */
 fun InferenceRuntime.createSession(modelPath: String): InferenceSession =
     createSession(modelPath, SessionOptionsDefaults.interactive())
@@ -28,7 +28,7 @@ fun InferenceRuntime.createSession(modelPath: String): InferenceSession =
  * ```
  *
  * @param modelPath The model path to bind the session to.
- * @param options Session configuration (priority, keep-alive, tag, background mode).
+ * @param options Session configuration (priority, tag, background mode).
  * @param block A lambda receiving the [SessionHandle]. The handle is valid only within this scope.
  * @return The value returned by [block].
  */

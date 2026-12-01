@@ -83,4 +83,39 @@ struct RuntimeSessionTests {
 
         #expect(session.closes == 1)
     }
+
+    @Test("withSession passes every option field to createSession")
+    func optionPassthrough() throws {
+        let runtime = FakeRuntime()
+        let options = SessionOptions(
+            priority: .background,
+            tag: "t",
+            backgroundExecution: true,
+            agentScopeTag: "a"
+        )
+
+        let value = runtime.withSession(modelPath: "m", options: options) { _ in 9 }
+
+        #expect(value == 9)
+        #expect(runtime.modelPaths == ["m"])
+        let captured = try #require(runtime.options.first)
+        #expect(captured.priority == .background)
+        #expect(captured.tag == "t")
+        #expect(captured.backgroundExecution == true)
+        #expect(captured.agentScopeTag == "a")
+        #expect(runtime.sessions.first?.closes == 1)
+    }
+
+    @Test("SessionHandle.close() twice then release closes the fake session exactly once")
+    func doubleCloseIsIdempotent() {
+        let session = FakeSession()
+
+        do {
+            let handle = SessionHandle(session)
+            handle.close()
+            handle.close()
+        }
+
+        #expect(session.closes == 1)
+    }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import LiteKernelCore
 
 /// A lifecycle-managing wrapper for an `InferenceSession`.
@@ -10,7 +11,7 @@ import LiteKernelCore
 /// ```swift
 /// let handle = SessionHandle(runtime.createSession(
 ///     modelPath: modelPath,
-///     options: SessionOptions(priority: .interactive, keepAliveSeconds: nil, tag: nil, backgroundExecution: false)
+///     options: SessionOptions(priority: .interactive, tag: nil, backgroundExecution: false)
 /// ))
 ///
 /// let connector = LiteRtLm.makeChatCompletion(session: handle.session, settings: aiSettings)
@@ -22,11 +23,23 @@ public final class SessionHandle: @unchecked Sendable {
     /// The underlying runtime session.
     public let session: InferenceSession
 
+    private let lock = NSLock()
+    private var closed = false
+
     public init(_ session: InferenceSession) {
         self.session = session
     }
 
+    /// Closes the session once. Later calls, and the release of the handle, do nothing.
+    public func close() {
+        lock.lock()
+        let first = !closed
+        closed = true
+        lock.unlock()
+        if first { session.close() }
+    }
+
     deinit {
-        session.close()
+        close()
     }
 }

@@ -13,13 +13,11 @@ object SessionOptionsDefaults {
 
 fun sessionOptions(
     priority: ExecutionPriority = ExecutionPriority.INTERACTIVE,
-    keepAliveSeconds: Int? = null,
     tag: String? = null,
     backgroundExecution: Boolean = false,
     agentScopeTag: String? = null,
 ): SessionOptions = SessionOptions().apply {
     this.priority = priority
-    this.keepAliveSeconds = keepAliveSeconds
     this.tag = tag
     this.backgroundExecution = backgroundExecution
     this.agentScopeTag = agentScopeTag

@@ -8,6 +8,7 @@ private final class CompletionCollector: StreamingListener, @unchecked Sendable 
     private var finishReason: FinishReason = .other
     private var metadata: [String: String] = [:]
     private var usage: TokenUsage?
+    private var errorMessage: String?
     private var index: Int32 = 0
 
     func onChunk(chunk: StreamingChunk) {
@@ -30,13 +31,26 @@ private final class CompletionCollector: StreamingListener, @unchecked Sendable 
         self.usage = usage
     }
 
-    func onError(message: String) {}
+    func onError(message: String) {
+        errorMessage = message
+    }
 
     func finish() -> InferenceResult {
         let assembled = toolAssembler.finalizeInference()
         if !assembled.isEmpty {
             toolCalls = assembled
             finishReason = .toolCall
+        }
+        if let message = errorMessage {
+            var errorMetadata = metadata
+            errorMetadata["error"] = message
+            return assembleInferenceResult(
+                text: text,
+                toolCalls: toolCalls,
+                finishReason: .other,
+                metadata: errorMetadata,
+                usage: usage
+            )
         }
         return assembleInferenceResult(
             text: text,

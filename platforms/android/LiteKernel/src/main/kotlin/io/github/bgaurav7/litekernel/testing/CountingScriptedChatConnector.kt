@@ -17,10 +17,11 @@ open class CountingScriptedChatConnector(
 ) : StubChatCompletionConnector() {
     var completionCallCount = 0
     var streamingCallCount = 0
+    private var index = 0
 
     override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult {
         completionCallCount++
-        return responses.first()
+        return nextResult() ?: InferenceResult("", FinishReason.STOP, emptyList(), emptyMap())
     }
 
     override fun runCompletionStreaming(
@@ -28,24 +29,42 @@ open class CountingScriptedChatConnector(
         settings: ExecutionSettings,
         listener: StreamingListener,
     ) {
-        val turnIndex = streamingCallCount++
-        val result = responses[minOf(turnIndex, responses.size - 1)]
+        streamingCallCount++
+        val result = nextResult()
+        if (result == null) {
+            val final = StreamChunk("", 0, emptyMap())
+            final.finishReason = FinishReason.STOP
+            listener.onChunk(final)
+            listener.onComplete(null)
+            return
+        }
+        emitStreamingResult(result, listener)
+    }
+
+    private fun nextResult(): InferenceResult? {
+        if (responses.isEmpty()) return null
+        val result = responses[minOf(index, responses.size - 1)]
+        index++
+        return result
+    }
+
+    private fun emitStreamingResult(result: InferenceResult, listener: StreamingListener) {
         var idx = 0
         if (result.text.isNotEmpty()) {
             listener.onChunk(StreamChunk(result.text, idx++, result.metadata))
         }
         result.toolCalls.forEachIndexed { i, call ->
             val chunk = StreamChunk("", idx++, emptyMap())
-            chunk.toolCallChunk = ToolCallChunk(i, "{}").apply {
+            chunk.toolCallChunk = ToolCallChunk(i, toolCallArgumentsJson(call.arguments)).apply {
                 id = call.id
                 name = call.name
             }
             listener.onChunk(chunk)
         }
         val finish = StreamChunk("", idx, result.metadata)
-        finish.finishReason = if (result.toolCalls.isEmpty()) FinishReason.STOP else FinishReason.TOOL_CALL
+        finish.finishReason = if (result.toolCalls.isEmpty()) result.finishReason else FinishReason.TOOL_CALL
         listener.onChunk(finish)
-        listener.onComplete(null)
+        listener.onComplete(result.usage)
     }
 
     override fun fetchModelInfo(): ModelInfo = ModelInfo("counting", emptyMap())
@@ -53,4 +72,31 @@ open class CountingScriptedChatConnector(
     override fun fetchModelId(): String = "counting"
 
     override fun fetchAttributes(): Map<String, String> = emptyMap()
+}
+
+private fun toolCallArgumentsJson(arguments: Map<String, String>): String {
+    if (arguments.isEmpty()) return "{}"
+    return arguments.entries.sortedBy { it.key }.joinToString(",", "{", "}") {
+        "\"${escapeJsonString(it.key)}\":\"${escapeJsonString(it.value)}\""
+    }
+}
+
+private fun escapeJsonString(value: String): String {
+    val out = StringBuilder(value.length)
+    for (ch in value) {
+        when (ch) {
+            '"' -> out.append("\\\"")
+            '\\' -> out.append("\\\\")
+            '\n' -> out.append("\\n")
+            '\r' -> out.append("\\r")
+            '\t' -> out.append("\\t")
+            else -> if (ch < ' ') {
+                out.append("\\u00")
+                out.append(ch.code.toString(16).uppercase().padStart(2, '0'))
+            } else {
+                out.append(ch)
+            }
+        }
+    }
+    return out.toString()
 }

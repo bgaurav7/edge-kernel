@@ -21,13 +21,12 @@ public extension InferenceRuntime {
     /// Creates a session with default `INTERACTIVE` priority and no additional options.
     ///
     /// Convenience overload — use the full `createSession(modelPath:options:)` for
-    /// fine-grained control over priority, keep-alive, tagging, and background execution.
+    /// fine-grained control over priority, tagging, and background execution.
     func createSession(modelPath: String) -> InferenceSession {
         createSession(
             modelPath: modelPath,
             options: SessionOptions(
                 priority: .interactive,
-                keepAliveSeconds: nil,
                 tag: nil,
                 backgroundExecution: false
             )
@@ -50,21 +49,20 @@ public extension InferenceRuntime {
     ///
     /// - Parameters:
     ///   - modelPath: The model path to bind the session to.
-    ///   - options: Session configuration (priority, keep-alive, tag, background mode).
+    ///   - options: Session configuration (priority, tag, background mode).
     ///   - body: A closure receiving the `SessionHandle`. The handle is valid only within this scope.
     /// - Returns: The value returned by `body`.
     func withSession<T>(
         modelPath: String,
         options: SessionOptions = SessionOptions(
             priority: .interactive,
-            keepAliveSeconds: nil,
             tag: nil,
             backgroundExecution: false
         ),
         body: (SessionHandle) throws -> T
     ) rethrows -> T {
         let handle = SessionHandle(createSession(modelPath: modelPath, options: options))
-        defer { handle.session.close() }
+        defer { handle.close() }
         return try body(handle)
     }
 }

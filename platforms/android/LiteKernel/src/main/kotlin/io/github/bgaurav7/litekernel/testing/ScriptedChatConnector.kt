@@ -22,7 +22,7 @@ open class ScriptedChatConnector(
     override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult {
         capturedSettings.add(settings)
         callCount++
-        return responses[index++]
+        return nextResult() ?: InferenceResult("", FinishReason.STOP, emptyList(), emptyMap())
     }
 
     override fun runCompletionStreaming(
@@ -31,10 +31,23 @@ open class ScriptedChatConnector(
         listener: StreamingListener,
     ) {
         capturedSettings.add(settings)
+        callCount++
+        val result = nextResult()
+        if (result == null) {
+            val final = StreamChunk("", 0, emptyMap())
+            final.finishReason = FinishReason.STOP
+            listener.onChunk(final)
+            listener.onComplete(null)
+            return
+        }
+        emitStreamingResult(result, listener)
+    }
+
+    private fun nextResult(): InferenceResult? {
+        if (responses.isEmpty()) return null
         val result = responses[minOf(index, responses.size - 1)]
         index++
-        callCount++
-        emitStreamingResult(result, listener)
+        return result
     }
 
     override fun fetchModelInfo(): ModelInfo = ModelInfo("scripted", emptyMap())
@@ -52,13 +65,7 @@ open class ScriptedChatConnector(
             val chunk = StreamChunk("", chunkIndex++, emptyMap())
             chunk.toolCallChunk = ToolCallChunk(
                 i,
-                if (call.arguments.isEmpty()) {
-                    "{}"
-                } else {
-                    call.arguments.entries.joinToString(",", "{", "}") {
-                        "\"${it.key}\":\"${it.value}\""
-                    }
-                },
+                toolCallArgumentsJson(call.arguments),
             ).apply {
                 id = call.id
                 name = call.name
@@ -68,6 +75,33 @@ open class ScriptedChatConnector(
         val finish = StreamChunk("", chunkIndex, result.metadata)
         finish.finishReason = if (result.toolCalls.isEmpty()) result.finishReason else FinishReason.TOOL_CALL
         listener.onChunk(finish)
-        listener.onComplete(null)
+        listener.onComplete(result.usage)
     }
+}
+
+private fun toolCallArgumentsJson(arguments: Map<String, String>): String {
+    if (arguments.isEmpty()) return "{}"
+    return arguments.entries.sortedBy { it.key }.joinToString(",", "{", "}") {
+        "\"${escapeJsonString(it.key)}\":\"${escapeJsonString(it.value)}\""
+    }
+}
+
+private fun escapeJsonString(value: String): String {
+    val out = StringBuilder(value.length)
+    for (ch in value) {
+        when (ch) {
+            '"' -> out.append("\\\"")
+            '\\' -> out.append("\\\\")
+            '\n' -> out.append("\\n")
+            '\r' -> out.append("\\r")
+            '\t' -> out.append("\\t")
+            else -> if (ch < ' ') {
+                out.append("\\u00")
+                out.append(ch.code.toString(16).uppercase().padStart(2, '0'))
+            } else {
+                out.append(ch)
+            }
+        }
+    }
+    return out.toString()
 }

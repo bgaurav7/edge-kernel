@@ -1,8 +1,10 @@
+import Foundation
 import LiteKernelCore
 
 /// Scripted connector that tracks how many blocking vs streaming calls were made.
 public final class CountingScriptedChatConnector: ChatCompletionConnector, @unchecked Sendable {
     private let turns: [InferenceResult]
+    private var index = 0
     public private(set) var completionCallCount = 0
     public private(set) var streamingCallCount = 0
 
@@ -15,7 +17,10 @@ public final class CountingScriptedChatConnector: ChatCompletionConnector, @unch
         settings: ExecutionSettings
     ) -> InferenceResult {
         completionCallCount += 1
-        return turns.first ?? makeInferenceResult(text: "")
+        guard let result = nextResult() else {
+            return makeInferenceResult(text: "")
+        }
+        return result
     }
 
     public func runCompletionStreaming(
@@ -23,9 +28,12 @@ public final class CountingScriptedChatConnector: ChatCompletionConnector, @unch
         settings: ExecutionSettings,
         listener: any StreamingListener
     ) {
-        let turnIndex = streamingCallCount
         streamingCallCount += 1
-        let result = turns[min(turnIndex, turns.count - 1)]
+        guard let result = nextResult() else {
+            listener.onChunk(chunk: StreamingChunk(text: "", index: 0, finishReason: .stop, metadata: [:]))
+            listener.onComplete(usage: nil)
+            return
+        }
 
         var idx: Int32 = 0
         if !result.text.isEmpty {
@@ -33,8 +41,7 @@ public final class CountingScriptedChatConnector: ChatCompletionConnector, @unch
             idx += 1
         }
         for (i, call) in result.toolCalls.enumerated() {
-            let argsJson = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
-            let delta = argsJson.isEmpty ? "{}" : "{\(argsJson)}"
+            let delta = countingToolCallArgumentsJson(call.arguments)
             var chunk = StreamingChunk(text: "", index: idx, metadata: [:])
             chunk.toolCallChunk = ToolCallChunk(
                 index: Int32(i),
@@ -48,8 +55,25 @@ public final class CountingScriptedChatConnector: ChatCompletionConnector, @unch
 
         let finish: FinishReason = result.toolCalls.isEmpty ? result.finishReason : .toolCall
         listener.onChunk(chunk: StreamingChunk(text: "", index: idx, finishReason: finish, metadata: result.metadata))
-        listener.onComplete(usage: nil)
+        listener.onComplete(usage: result.usage)
+    }
+
+    private func nextResult() -> InferenceResult? {
+        guard !turns.isEmpty else { return nil }
+        let result = turns[min(index, turns.count - 1)]
+        index += 1
+        return result
     }
 
     public func fetchModelId() -> String { "counting" }
+}
+
+private func countingToolCallArgumentsJson(_ arguments: [String: String]) -> String {
+    guard !arguments.isEmpty else { return "{}" }
+    guard let data = try? JSONSerialization.data(withJSONObject: arguments, options: [.sortedKeys]),
+        let json = String(data: data, encoding: .utf8)
+    else {
+        return "{}"
+    }
+    return json
 }
