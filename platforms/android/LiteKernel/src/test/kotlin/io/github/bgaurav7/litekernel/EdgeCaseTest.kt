@@ -12,6 +12,7 @@ import io.github.bgaurav7.litekernel.plugins.Plugin
 import io.github.bgaurav7.litekernel.plugins.PluginRegistry
 import io.github.bgaurav7.litekernel.plugins.kernelFunction
 import io.github.bgaurav7.litekernel.templates.KernelPromptTemplate
+import io.github.bgaurav7.litekernel.testing.StubChatCompletionConnector
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -35,7 +36,7 @@ class EdgeCaseTest {
 
     @Test
     fun `maxToolIterations zero skips tool loop`() {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             var callCount = 0
             override fun runCompletion(
                 messages: List<ChatMessage>,
@@ -94,7 +95,7 @@ class EdgeCaseTest {
 
     @Test
     fun `empty plugin registry at invoke hides tools from connector`() {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             var lastSettings: ExecutionSettings? = null
             override fun runCompletion(
                 messages: List<ChatMessage>,
@@ -126,7 +127,7 @@ class EdgeCaseTest {
 
     @Test
     fun `empty prompt returns response without crashing`() {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("", FinishReason.STOP, emptyList(), emptyMap())
             override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
@@ -145,7 +146,7 @@ class EdgeCaseTest {
 
     @Test
     fun `whitespace-only prompt handled without crashing`() {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("ok", FinishReason.STOP, emptyList(), emptyMap())
             override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
@@ -165,7 +166,7 @@ class EdgeCaseTest {
 
     @Test(expected = RuntimeException::class)
     fun `connector exception propagates out of invoke`() {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult =
                 throw RuntimeException("connector down")
             override fun runCompletionStreaming(messages: List<ChatMessage>, settings: ExecutionSettings, listener: StreamingListener) {
@@ -182,7 +183,7 @@ class EdgeCaseTest {
 
     @Test
     fun `connector exception propagates through invokeStreaming flow`() = runTest {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult =
                 throw RuntimeException("stream down")
             override fun runCompletionStreaming(
@@ -211,7 +212,7 @@ class EdgeCaseTest {
 
     @Test
     fun `empty streaming response — only final chunk emitted`() = runTest {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("", FinishReason.STOP, emptyList(), emptyMap())
             override fun runCompletionStreaming(
@@ -242,7 +243,7 @@ class EdgeCaseTest {
         val emptyPlugin = Plugin.builder("Empty")
             .addFunction(kernelFunction("fn") { FunctionResult.Success("") })
             .build()
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             private var call = 0
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings): InferenceResult {
                 return if (call++ == 0) {
@@ -273,7 +274,7 @@ class EdgeCaseTest {
 
     @Test
     fun `sequential invocations on same agent maintain separate history turns`() {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             private var call = 0
             override fun runCompletion(messages: List<ChatMessage>, settings: ExecutionSettings) =
                 InferenceResult("reply${++call}", FinishReason.STOP, emptyList(), emptyMap())
@@ -300,7 +301,7 @@ class EdgeCaseTest {
             .addFunction(kernelFunction("boom") { FunctionResult.Error("deliberate failure") })
             .build()
 
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             private var call = 0
             override fun runCompletion(
                 messages: List<ChatMessage>,

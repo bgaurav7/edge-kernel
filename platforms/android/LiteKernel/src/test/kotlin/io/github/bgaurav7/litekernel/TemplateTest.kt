@@ -10,6 +10,7 @@ import io.github.bgaurav7.litekernel.Kernel
 import io.github.bgaurav7.litekernel.templates.KernelPromptTemplate
 import io.github.bgaurav7.litekernel.templates.PromptVariable
 import io.github.bgaurav7.litekernel.templates.TemplateValidationException
+import io.github.bgaurav7.litekernel.testing.StubChatCompletionConnector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -21,7 +22,7 @@ class TemplateTest {
 
     // ── Fakes ──────────────────────────────────────────────────────────────
 
-    private inner class EchoConnector : ChatCompletionConnector {
+    private inner class EchoConnector : StubChatCompletionConnector() {
         var lastMessage: String = ""
         override fun runCompletion(
             messages: List<ChatMessage>,
@@ -165,7 +166,7 @@ class TemplateTest {
     @Test
     fun `agent invoke with template respects invoke options`() {
         var capturedSettings: ExecutionSettings? = null
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<ChatMessage>,
                 settings: ExecutionSettings,

@@ -23,101 +23,21 @@ import io.github.bgaurav7.litekernel.plugins.KernelParameterMetadata
 import io.github.bgaurav7.litekernel.plugins.Plugin
 import io.github.bgaurav7.litekernel.plugins.PluginRegistry
 import io.github.bgaurav7.litekernel.plugins.kernelFunction
+import io.github.bgaurav7.litekernel.testing.CountingScriptedChatConnector
+import io.github.bgaurav7.litekernel.testing.ScriptedChatConnector
+import io.github.bgaurav7.litekernel.testing.StubChatCompletionConnector
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 class AutoFunctionCallingTest {
-
-    private class ScriptedConnector(vararg val responses: InferenceResult) : ChatCompletionConnector {
-        private var index = 0
-        val capturedSettings = mutableListOf<ExecutionSettings>()
-        var callCount = 0
-
-        override fun runCompletion(messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>, settings: ExecutionSettings): InferenceResult {
-            capturedSettings.add(settings)
-            callCount++
-            return responses[index++]
-        }
-
-        override fun runCompletionStreaming(
-            messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
-            settings: ExecutionSettings,
-            listener: StreamingListener,
-        ) {
-            capturedSettings.add(settings)
-            val result = responses[minOf(index, responses.size - 1)]
-            index++
-            callCount++
-            var chunkIndex = 0
-            if (result.text.isNotEmpty()) {
-                listener.onChunk(StreamChunk(result.text, chunkIndex++, result.metadata))
-            }
-            result.toolCalls.forEachIndexed { i, call ->
-                val chunk = StreamChunk("", chunkIndex++, emptyMap())
-                chunk.toolCallChunk = ToolCallChunk(
-                    i,
-                    if (call.arguments.isEmpty()) "{}" else call.arguments.entries.joinToString(",", "{", "}") { "\"${it.key}\":\"${it.value}\"" },
-                ).apply {
-                    id = call.id
-                    name = call.name
-                }
-                listener.onChunk(chunk)
-            }
-            val finish = StreamChunk("", chunkIndex, result.metadata)
-            finish.finishReason = if (result.toolCalls.isEmpty()) result.finishReason else FinishReason.TOOL_CALL
-            listener.onChunk(finish)
-            listener.onComplete(null)
-        }
-
-        override fun fetchModelInfo(): ModelInfo = ModelInfo("scripted", emptyMap())
-        override fun fetchModelId(): String = "scripted"
-        override fun fetchAttributes(): Map<String, String> = emptyMap()
-        override fun cancel() {}
-    }
-
-    private class CountingScriptedConnector(vararg val responses: InferenceResult) : ChatCompletionConnector {
-        var streamingCallCount = 0
-
-        override fun runCompletion(
-            messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
-            settings: ExecutionSettings,
-        ): InferenceResult = responses.first()
-
-        override fun runCompletionStreaming(
-            messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
-            settings: ExecutionSettings,
-            listener: StreamingListener,
-        ) {
-            val turnIndex = streamingCallCount++
-            val result = responses[minOf(turnIndex, responses.size - 1)]
-            var idx = 0
-            if (result.text.isNotEmpty()) {
-                listener.onChunk(StreamChunk(result.text, idx++, result.metadata))
-            }
-            result.toolCalls.forEachIndexed { i, call ->
-                val chunk = StreamChunk("", idx++, emptyMap())
-                chunk.toolCallChunk = ToolCallChunk(i, "{}").apply {
-                    id = call.id
-                    name = call.name
-                }
-                listener.onChunk(chunk)
-            }
-            val finish = StreamChunk("", idx, result.metadata)
-            finish.finishReason = if (result.toolCalls.isEmpty()) FinishReason.STOP else FinishReason.TOOL_CALL
-            listener.onChunk(finish)
-            listener.onComplete(null)
-        }
-
-        override fun fetchModelInfo(): ModelInfo = ModelInfo("counting", emptyMap())
-        override fun fetchModelId(): String = "counting"
-        override fun fetchAttributes(): Map<String, String> = emptyMap()
-        override fun cancel() {}
-    }
 
     private fun weatherPlugin(): Plugin = Plugin.builder("Weather", "Weather data")
         .addFunction(
@@ -154,7 +74,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `model requests function, result injected, final text returned`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Mumbai")))),
             makeInferenceResult(text = "It is Sunny, 30°C in Mumbai."),
         )
@@ -171,7 +91,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `tool schemas injected into ExecutionSettings when plugins registered`() {
-        val connector = ScriptedConnector(makeInferenceResult(text = "No tools needed."))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "No tools needed."))
         val agent = ChatCompletionAgent(buildKernel(connector, weatherPlugin()))
         agent.invoke("Hello")
         assertEquals(1, connector.capturedSettings.single().tools.size)
@@ -180,7 +100,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `no tool schemas sent when no plugins registered`() {
-        val connector = ScriptedConnector(makeInferenceResult(text = "Hello!"))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "Hello!"))
         val agent = ChatCompletionAgent(buildKernel(connector))
         agent.invoke("Hello")
         assertTrue(connector.capturedSettings.single().tools.isEmpty())
@@ -188,7 +108,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `toolCallLog empty when model returns text directly`() {
-        val connector = ScriptedConnector(makeInferenceResult(text = "No tools needed."))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "No tools needed."))
         val agent = ChatCompletionAgent(buildKernel(connector, weatherPlugin()))
         val response = agent.invoke("How are you?")
         assertTrue(response.toolCallLog.isEmpty())
@@ -197,7 +117,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `two sequential tool calls before final answer`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Delhi")))),
             makeInferenceResult("", toolCalls = listOf(ToolCall("c2", "Weather.getForecast", mapOf("city" to "Bangalore")))),
             makeInferenceResult(text = "Delhi: Sunny; Bangalore: Cloudy."),
@@ -212,7 +132,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `parallel tool calls — multiple calls in single turn`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult(
                 "",
                 toolCalls = listOf(
@@ -235,7 +155,7 @@ class AutoFunctionCallingTest {
             "",
             toolCalls = listOf(ToolCall("cx", "Weather.getForecast", mapOf("city" to "X"))),
         )
-        val connector = ScriptedConnector(infiniteTool, infiniteTool)
+        val connector = ScriptedChatConnector(infiniteTool, infiniteTool)
         val agent = ChatCompletionAgent(buildKernel(connector, weatherPlugin()))
         val response = agent.invoke(
             "Loop forever.",
@@ -259,7 +179,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `unknown function call recorded as error result and loop continues`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Ghost.noSuchFn", emptyMap()))),
             makeInferenceResult(text = "I could not find that function."),
         )
@@ -272,7 +192,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `plugins enabled + no tool calls → exactly one runCompletionStreaming`() {
         runBlocking {
-        val connector = CountingScriptedConnector(makeInferenceResult(text = "Direct text response."))
+        val connector = CountingScriptedChatConnector(makeInferenceResult(text = "Direct text response."))
         val kernel = buildKernel(connector, weatherPlugin())
         val afc = AutoFunctionCalling()
         val history = ChatHistory().apply { addUserMessage("hi") }
@@ -287,7 +207,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `plugins enabled + tool calls via streaming chunks → tool loop completes`() {
         runBlocking {
-        val connector = CountingScriptedConnector(
+        val connector = CountingScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Delhi")))),
             makeInferenceResult(text = "Delhi is Sunny."),
         )
@@ -310,7 +230,7 @@ class AutoFunctionCallingTest {
     @Test
     fun `cancellation exits streaming AFC promptly`() {
         runBlocking {
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
                 settings: ExecutionSettings,
@@ -349,7 +269,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `full flow kernel with plugin auto-calls Weather getForecast`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("id1", "Weather.getForecast", mapOf("city" to "Mumbai")))),
             makeInferenceResult(text = "The weather in Mumbai is Sunny, 30°C."),
         )
@@ -364,7 +284,7 @@ class AutoFunctionCallingTest {
 
     @Test
     fun `executes single tool call loop via AFC execute`() {
-        val connector = ScriptedConnector(
+        val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Weather.getForecast", mapOf("city" to "Mumbai")))),
             makeInferenceResult(text = "It is Sunny, 30°C in Mumbai.", finishReason = FinishReason.STOP),
         )
@@ -385,7 +305,7 @@ class AutoFunctionCallingTest {
             "",
             toolCalls = listOf(ToolCall("c1", "Loop.call", emptyMap())),
         )
-        val connector = ScriptedConnector(infiniteTool, infiniteTool, infiniteTool)
+        val connector = ScriptedChatConnector(infiniteTool, infiniteTool, infiniteTool)
         val plugins = PluginRegistry().apply {
             add(
                 Plugin.builder("Loop")
@@ -407,7 +327,7 @@ class AutoFunctionCallingTest {
     fun `executeStreaming forwards chunks from channelFlow connector`() {
         runBlocking {
         val deltas = listOf("hello", " world")
-        val connector = object : ChatCompletionConnector {
+        val connector = object : StubChatCompletionConnector() {
             override fun runCompletion(
                 messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
                 settings: ExecutionSettings,
@@ -457,65 +377,53 @@ class AutoFunctionCallingTest {
             )
             .build()
         val registry = PluginRegistry().apply { add(plugin) }
-        val connector = ScriptedConnector(makeInferenceResult(text = "done"))
+        val connector = ScriptedChatConnector(makeInferenceResult(text = "done"))
         AutoFunctionCalling().execute(ChatHistory(), connector, registry, defaultExecutionSettings())
         val tool = connector.capturedSettings.single().tools.single()
         assertEquals(listOf("C", "F"), tool.parameters.single().enumValues)
     }
 
     @Test
-    fun `ensureActive stops AFC before second connector round-trip when cancelled`() {
+    fun `cancelling AFC mid-stream stops the connector and starts no second round-trip`() {
         runBlocking {
-        var callCount = 0
-        // Connector that always returns TOOL_CALL to drive more iterations.
-        val connector = object : ChatCompletionConnector {
-            override fun runCompletion(
-                messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
-                settings: ExecutionSettings,
-            ): InferenceResult {
-                callCount++
-                // First call triggers tool; subsequent returns text so loop ends
-                return if (callCount == 1)
-                    makeInferenceResult("", toolCalls = listOf(ToolCall("id1", "Weather.getForecast", mapOf("city" to "London"))))
-                else
-                    makeInferenceResult(text = "done")
-            }
-
-            override fun runCompletionStreaming(
-                messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
-                settings: ExecutionSettings,
-                listener: StreamingListener,
-            ) {
-                callCount++
-                // Emit a TOOL_CALL finish chunk, then complete.
-                val toolChunk = StreamChunk("", 0, emptyMap()).apply {
-                    finishReason = FinishReason.TOOL_CALL
+            val started = CompletableDeferred<StreamingListener>()
+            val calls = AtomicInteger()
+            val cancels = AtomicInteger()
+            val connector = object : StubChatCompletionConnector() {
+                override fun runCompletionStreaming(
+                    messages: List<io.github.bgaurav7.litekernel.connectors.ChatMessage>,
+                    settings: ExecutionSettings,
+                    listener: StreamingListener,
+                ) {
+                    calls.incrementAndGet()
+                    started.complete(listener)
                 }
-                listener.onChunk(toolChunk)
-                listener.onComplete(null)
+
+                override fun fetchModelInfo(): ModelInfo = ModelInfo("afc-cancel", emptyMap())
+                override fun fetchModelId(): String = "afc-cancel"
+                override fun fetchAttributes(): Map<String, String> = emptyMap()
+                override fun cancel() { cancels.incrementAndGet() }
             }
+            val history = ChatHistory().apply { addUserMessage("go") }
+            val job = async {
+                AutoFunctionCalling(maxIterations = 10).executeStreaming(
+                    history,
+                    connector,
+                    buildKernel(connector, weatherPlugin()).plugins,
+                    defaultExecutionSettings(),
+                ).toList()
+            }
+            val listener = withTimeout(5_000) { started.await() }
 
-            override fun fetchModelInfo(): ModelInfo = ModelInfo("afc-cancel", emptyMap())
-            override fun fetchModelId(): String = "afc-cancel"
-            override fun fetchAttributes(): Map<String, String> = emptyMap()
-            override fun cancel() {}
-        }
+            job.cancel()
+            // A late tool call from the cancelled stream must not start another turn.
+            listener.onChunk(StreamChunk("", 0, emptyMap()).apply { finishReason = FinishReason.TOOL_CALL })
+            listener.onComplete(null)
+            withTimeout(5_000) { job.join() }
 
-        val history = ChatHistory().apply { addUserMessage("go") }
-        val job = async {
-            AutoFunctionCalling(maxIterations = 10).executeStreaming(
-                history,
-                connector,
-                buildKernel(connector, weatherPlugin()).plugins,
-                defaultExecutionSettings(),
-            ).toList()
-        }
-        // Cancel immediately after starting — ensureActive() should fire before iteration 2.
-        job.cancel()
-        try { job.await() } catch (_: CancellationException) { /* expected */ }
-
-        // Should have made at most 1 connector call (cancelled before second round-trip).
-        assertTrue("Expected ≤1 connector calls before cancellation; got $callCount", callCount <= 1)
+            assertTrue(job.isCancelled)
+            assertEquals(1, calls.get())
+            assertEquals(1, cancels.get())
         }
     }
 }

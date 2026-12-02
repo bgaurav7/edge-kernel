@@ -7,6 +7,7 @@ import io.github.bgaurav7.litekernel.agents.AgentInvokeOptions
 import io.github.bgaurav7.litekernel.agents.ChatCompletionAgent
 import io.github.bgaurav7.litekernel.Kernel
 import io.github.bgaurav7.litekernel.templates.KernelPromptTemplate
+import io.github.bgaurav7.litekernel.testing.StubChatCompletionConnector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +21,7 @@ class AgentTest {
         private val reply: String = "pong",
         private val modelId: String? = null,
         private val attributes: Map<String, String> = emptyMap(),
-    ) : ChatCompletionConnector {
+    ) : StubChatCompletionConnector() {
         val calls = mutableListOf<List<ChatMessage>>()
         var lastSettings: ExecutionSettings? = null
 
