@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Runtime sessions doc**: New [docs/runtime.md](docs/runtime.md) covering sessions, cancel and limits. `SessionHandle.close()` is idempotent.
+- **Runtime tests**: Real-runtime session tests on iOS; cancel tests that fail when cancellation is ignored.
 - **Embedding docs**: New [docs/embeddings.md](docs/embeddings.md) and demo Info-tab embedding smoke test.
 - **Streaming metadata convention**: Final `StreamChunk` metadata carries token usage (`usage.*` keys) and tool-call fragments for `InferenceResult` reconstruction.
 - **ToolCallChunkAssembler tests**: Dedicated Android/iOS unit suites for incremental tool-call assembly.
@@ -21,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **KernelBuilder Extensions**: Added `withEmbeddings` to `KernelBuilder` for easy registration of embedding connectors.
 
 ### Changed
+- **Session options**: `keepAliveSeconds` is removed (it never had an effect).
+- **Swift `withSession`**: closes the session on return or throw, as documented.
+- **iOS `runCompletion`**: a streaming error now yields an error result instead of an empty success.
+- **Scripted test connectors**: repeat the last turn when the script runs out, escape tool-call arguments, and behave the same on Kotlin and Swift.
 - **Documentation**: Builder examples now use `withChatCompletion`, `withEmbeddings`, and `withPlugin`.
 - **iOS AFC streaming**: `executeStreaming` uses true `runCompletionStreaming` + `ToolCallChunkAssembler` (Android parity).
 - **iOS plugin schemas**: `enumValues` and `returnDescription` flow from plugin metadata into `ToolDefinition`.
