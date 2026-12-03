@@ -14,7 +14,7 @@ through Gluecodium-generated Kotlin and Swift bindings.
 ┌────────────────────────▼─────────────────────────────────┐
 │                    EdgeKernel SDK                       │
 │                                                           │
-│  KernelBuilder → EdgeKernel                            │
+│  KernelBuilder → Kernel                                │
 │       ├── PluginRegistry  ←→ KernelFunction / @Tool      │
 │       ├── ServiceRegistry ←→ ChatCompletionConnector     │
 │       └── ChatHistory                                     │
@@ -44,7 +44,7 @@ through Gluecodium-generated Kotlin and Swift bindings.
 
 | Type | Responsibility |
 |------|----------------|
-| `EdgeKernel` | Execution context. Owns the plugin and service registries. Entry-point for function invocation. |
+| `Kernel` | Execution context. Owns the plugin and service registries. Entry-point for function invocation. |
 | `KernelBuilder` | Fluent builder entry-point (`Kernel.builder()`). |
 | `ServiceRegistry` | Typed service locator. Resolves connectors and other infrastructure by type and optional id. |
 | `KernelFactory` | Convenience factory (`createWithConnector`) for single-connector kernels. |

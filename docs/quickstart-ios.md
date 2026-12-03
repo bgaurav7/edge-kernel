@@ -17,8 +17,8 @@ This guide takes you from zero to a working on-device chat conversation on iOS u
 Clone both repos side by side:
 
 ```bash
-git clone https://github.io/github/bgaurav7/edge-kernel-core
-git clone https://github.io/github/bgaurav7/edgekernel
+git clone https://github.com/bgaurav7/edge-kernel-core
+git clone https://github.com/bgaurav7/edge-kernel
 ```
 
 ---

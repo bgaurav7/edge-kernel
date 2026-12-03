@@ -88,7 +88,7 @@ Implement the kernel container and direct chat through a registered connector.
 
 ### `kernel`
 
-* `EdgeKernel`
+* `Kernel`
 * `KernelBuilder`
 * `KernelFactory`
 * `ServiceRegistry`
@@ -385,7 +385,7 @@ MVP is releasable.
 
 ## Core APIs
 
-* `EdgeKernel`
+* `Kernel`
 * `KernelBuilder`
 * `ChatCompletionAgent`
 * `KernelPromptTemplate`
