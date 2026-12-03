@@ -1,12 +1,12 @@
-# LiteKernel
+# EdgeKernel
 
 An on-device agent kernel for LiteRT-LM. Not affiliated with Google.
 
 > Thin Semantic Kernel–style orchestration SDK for on-device AI — Kotlin (Android) and Swift (iOS).
 
-`LiteKernel` is a lightweight orchestration SDK on top of [`litekernel-core`](../litekernel-core/README.md).
-The SDK depends only on **LiteKernelCore** (canonical types and contracts). Optional runtime modules
-such as **LiteKernelAI** are composed by your app or the included demo apps — not bundled
+`EdgeKernel` is a lightweight orchestration SDK on top of [`edge-kernel-core`](../edge-kernel-core/README.md).
+The SDK depends only on **EdgeKernelCore** (canonical types and contracts). Optional runtime modules
+such as **EdgeKernelAI** are composed by your app or the included demo apps — not bundled
 into the public SDK.
 
 ---
@@ -46,13 +46,13 @@ into the public SDK.
 
 ### Android — Gradle
 
-`LiteKernel` is distributed as a module inside this repository. Add the `:LiteKernel`
-module to your project (or publish to Maven Local from `litekernel-core` first).
+`EdgeKernel` is distributed as a module inside this repository. Add the `:EdgeKernel`
+module to your project (or publish to Maven Local from `edge-kernel-core` first).
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(project(":LiteKernel"))  // api-transitive: LiteKernelCore only
+    implementation(project(":EdgeKernel"))  // api-transitive: EdgeKernelCore only
 }
 ```
 
@@ -65,11 +65,11 @@ For on-device LiteRT-LM inference, add the optional AAR and register connectors 
 
 ```swift
 // Package.swift
-.package(path: "path/to/litekernel/platforms/ios/LiteKernel")
+.package(path: "path/to/edge-kernel/platforms/ios/EdgeKernel")
 ```
 
-Link native layers via `LiteKernelCoreKit` / `LiteKernelAIKit` from
-`litekernel-core` (see [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for link vs
+Link native layers via `EdgeKernelCoreKit` / `EdgeKernelAIKit` from
+`edge-kernel-core` (see [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for link vs
 `import` rules).
 
 > Requires **iOS 17+** and **Swift 6**.
@@ -137,7 +137,7 @@ print(response.text)
 make test
 
 # Android only (from platforms/android/)
-cd platforms/android && ./gradlew :LiteKernel:testDebugUnitTest
+cd platforms/android && ./gradlew :EdgeKernel:testDebugUnitTest
 
 # iOS only
 scripts/test-ios.sh
@@ -153,9 +153,9 @@ scripts/test-ios.sh
 └────────────────────────┬─────────────────────────────────┘
                          │ imports
 ┌────────────────────────▼─────────────────────────────────┐
-│                    LiteKernel SDK                       │
+│                    EdgeKernel SDK                       │
 │                                                           │
-│  KernelBuilder → LiteKernel                            │
+│  KernelBuilder → EdgeKernel                            │
 │       ├── PluginRegistry  ←→ KernelFunction              │
 │       ├── ServiceRegistry ←→ Connectors                  │
 │       └── ChatHistory (Multimodal)                        │
@@ -165,14 +165,14 @@ scripts/test-ios.sh
 │                                                           │
 │  KernelPromptTemplate                                     │
 └────────────────────────┬─────────────────────────────────┘
-                         │ api(LiteKernelCore)
+                         │ api(EdgeKernelCore)
 ┌────────────────────────▼─────────────────────────────────┐
-│                  litekernel-core                        │
+│                  edge-kernel-core                        │
 │  LimeIDL → Gluecodium → Kotlin/Swift bindings            │
 └────────────────────────┬─────────────────────────────────┘
                          │ optional (app / demo)
 ┌────────────────────────▼─────────────────────────────────┐
-│  LiteKernelAI · LiteKernelMemory (future)     │
+│  EdgeKernelAI · EdgeKernelMemory (future)     │
 └──────────────────────────────────────────────────────────┘
 ```
 

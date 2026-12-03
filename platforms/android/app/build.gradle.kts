@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "io.github.bgaurav7.litekernel.demo"
+    namespace = "io.github.bgaurav7.edgekernel.demo"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.bgaurav7.litekernel.demo"
+        applicationId = "io.github.bgaurav7.edgekernel.demo"
         minSdk = 28
         targetSdk = 36
         versionCode = 1
@@ -45,10 +45,10 @@ android {
 }
 
 dependencies {
-    implementation(project(":LiteKernel"))
-    implementation(libs.litekernel.core)
-    implementation(libs.litekernel.memory)
-    implementation(libs.litekernel.ai.litertlm)
+    implementation(project(":EdgeKernel"))
+    implementation(libs.edge.kernel.core)
+    implementation(libs.edge.kernel.memory)
+    implementation(libs.edge.kernel.ai.litertlm)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

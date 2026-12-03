@@ -14,15 +14,15 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // litekernel-core AARs are resolved from the local Maven cache.
+        // edge-kernel-core AARs are resolved from the local Maven cache.
         // Publish them once before opening this project:
-        //   cd litekernel-core/platforms/android && ./gradlew publishToMavenLocal
+        //   cd edge-kernel-core/platforms/android && ./gradlew publishToMavenLocal
         mavenLocal()
         google()
         mavenCentral()
     }
 }
 
-rootProject.name = "LiteKernel"
+rootProject.name = "EdgeKernel"
 include(":app")
-include(":LiteKernel")
+include(":EdgeKernel")

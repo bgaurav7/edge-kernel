@@ -1,0 +1,30 @@
+package io.github.bgaurav7.edgekernel.plugins
+
+import io.github.bgaurav7.edgekernel.Kernel
+
+/**
+ * A named, invokable function registered inside a [Plugin].
+ */
+class KernelFunctionDefinition internal constructor(
+    val metadata: KernelFunctionMetadata,
+    private val handler: (arguments: Map<String, String>) -> FunctionResult,
+) {
+    fun invoke(arguments: Map<String, String> = emptyMap()): FunctionResult =
+        handler(arguments)
+}
+
+/** DSL shorthand for creating a [KernelFunctionDefinition]. */
+fun kernelFunction(
+    name: String,
+    description: String = "",
+    parameters: List<KernelParameterMetadata> = emptyList(),
+    handler: (arguments: Map<String, String>) -> FunctionResult,
+): KernelFunctionDefinition = KernelFunctionDefinition(
+    metadata = KernelFunctionMetadata(
+        pluginName = "",
+        name = name,
+        description = description,
+        parameters = parameters,
+    ),
+    handler = handler,
+)

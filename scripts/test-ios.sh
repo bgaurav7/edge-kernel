@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run LiteKernel iOS unit tests on Simulator with code coverage and pass/fail summary.
+# Run EdgeKernel iOS unit tests on Simulator with code coverage and pass/fail summary.
 #
-# Prereq: litekernel-core xcframeworks — cd ../litekernel-core && make platform i
+# Prereq: edge-kernel-core xcframeworks — cd ../edge-kernel-core && make platform i
 #
 # Env overrides:
 #   IOS_SIMULATOR_NAME — prefer this simulator name (must match xcodebuild destinations)
@@ -10,11 +10,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-CORE_ROOT="${CORE_ROOT:-$(cd "${ROOT}/../litekernel-core" 2>/dev/null && pwd || true)}"
-PACKAGE_DIR="${ROOT}/platforms/ios/LiteKernel"
-SCHEME="LiteKernel"
+CORE_ROOT="${CORE_ROOT:-$(cd "${ROOT}/../edge-kernel-core" 2>/dev/null && pwd || true)}"
+PACKAGE_DIR="${ROOT}/platforms/ios/EdgeKernel"
+SCHEME="EdgeKernel"
 PREFER_SIM_NAME="${IOS_SIMULATOR_NAME:-}"
-RESULT_BUNDLE="${ROOT}/build/test-results/ios/LiteKernel.xcresult"
+RESULT_BUNDLE="${ROOT}/build/test-results/ios/EdgeKernel.xcresult"
 LOG_DIR="${ROOT}/build/log/test"
 
 # shellcheck source=test-summary.sh
@@ -23,7 +23,7 @@ source "${SCRIPT_DIR}/test-summary.sh"
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  xcodebuild test with code coverage; prints pass/fail + coverage summary." >&2
-  printf '%s\n' "  Prerequisites: litekernel-core make platform i" >&2
+  printf '%s\n' "  Prerequisites: edge-kernel-core make platform i" >&2
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -32,7 +32,7 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 if [[ -z "${CORE_ROOT}" || ! -d "${CORE_ROOT}" ]]; then
-  printf '%s\n' "litekernel-core not found. Set CORE_ROOT or clone as sibling of litekernel." >&2
+  printf '%s\n' "edge-kernel-core not found. Set CORE_ROOT or clone as sibling of edge-kernel." >&2
   exit 1
 fi
 
@@ -44,7 +44,7 @@ fi
 xcframeworks="${CORE_ROOT}/platforms/ios/XCFrameworks"
 if [[ ! -d "$xcframeworks" ]] || [[ -z "$(find "$xcframeworks" -maxdepth 1 -name '*.xcframework' 2>/dev/null | head -1)" ]]; then
   printf '%s\n' "Missing xcframeworks under ${xcframeworks}" >&2
-  printf '%s\n' "Run: cd litekernel-core && make platform i" >&2
+  printf '%s\n' "Run: cd edge-kernel-core && make platform i" >&2
   exit 1
 fi
 

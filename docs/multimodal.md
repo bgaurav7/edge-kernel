@@ -1,6 +1,6 @@
 # Multimodal Content
 
-LiteKernel supports multimodal inputs (images and audio) through the internal use of `LiteKernelCore.ContentPart`.
+EdgeKernel supports multimodal inputs (images and audio) through the internal use of `EdgeKernelCore.ContentPart`.
 
 ## ChatHistory APIs
 
@@ -60,7 +60,7 @@ try {
 
 ## Prompt Templates
 
-Prompt templates in LiteKernel are currently text-only. If you need to combine a template with an image, render the template first, then add it to history alongside the image:
+Prompt templates in EdgeKernel are currently text-only. If you need to combine a template with an image, render the template first, then add it to history alongside the image:
 
 ```kotlin
 val text = template.render(mapOf("input" to "Explain this"))

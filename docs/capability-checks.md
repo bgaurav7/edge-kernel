@@ -1,6 +1,6 @@
 # Capability Checks
 
-LiteKernel allows you to adapt your application behavior based on the specific capabilities reported by the underlying AI model.
+EdgeKernel allows you to adapt your application behavior based on the specific capabilities reported by the underlying AI model.
 
 ## ModelInfo
 

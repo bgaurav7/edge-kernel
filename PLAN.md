@@ -1,4 +1,4 @@
-# LiteKernel MVP — Revised Phase-by-Phase Development Plan (DX-First)
+# EdgeKernel MVP — Revised Phase-by-Phase Development Plan (DX-First)
 
 This plan is optimized for developer experience (DX) and uses a **single unified Chat App** on Android and iOS as the primary sample application.
 
@@ -12,7 +12,7 @@ The result is that every phase is:
 * Demonstrable to developers
 * Incrementally releasable
 
-This aligns with the LiteKernel architecture, where the Kotlin/Swift kernel layer is a lightweight orchestration layer on top of `litekernel-core`. 
+This aligns with the EdgeKernel architecture, where the Kotlin/Swift kernel layer is a lightweight orchestration layer on top of `edge-kernel-core`. 
 
 ---
 
@@ -88,7 +88,7 @@ Implement the kernel container and direct chat through a registered connector.
 
 ### `kernel`
 
-* `LiteKernel`
+* `EdgeKernel`
 * `KernelBuilder`
 * `KernelFactory`
 * `ServiceRegistry`
@@ -385,7 +385,7 @@ MVP is releasable.
 
 ## Core APIs
 
-* `LiteKernel`
+* `EdgeKernel`
 * `KernelBuilder`
 * `ChatCompletionAgent`
 * `KernelPromptTemplate`
@@ -426,4 +426,4 @@ A native Android or iOS developer can:
 
 # Bottom Line
 
-> **Build LiteKernel in 8 incremental phases, each enhancing a single unified Chat App and improving the developer experience until the SDK reaches a polished Semantic Kernel–style MVP for native Android and iOS developers.**
+> **Build EdgeKernel in 8 incremental phases, each enhancing a single unified Chat App and improving the developer experience until the SDK reaches a polished Semantic Kernel–style MVP for native Android and iOS developers.**

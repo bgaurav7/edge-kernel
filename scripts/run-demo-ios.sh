@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build/install the LiteKernel iOS demo on device or Simulator.
-# xcframeworks must exist in litekernel-core (make platform i).
+# Build/install the EdgeKernel iOS demo on device or Simulator.
+# xcframeworks must exist in edge-kernel-core (make platform i).
 #
 # Env overrides:
 #   IOS_SIMULATOR_NAME  — exact simulator name, e.g. "iPhone 17 Pro"
@@ -12,11 +12,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-CORE_ROOT="${CORE_ROOT:-$(cd "${ROOT}/../litekernel-core" 2>/dev/null && pwd || true)}"
-PROJECT="${ROOT}/platforms/ios/LiteKernelDemo.xcodeproj"
+CORE_ROOT="${CORE_ROOT:-$(cd "${ROOT}/../edge-kernel-core" 2>/dev/null && pwd || true)}"
+PROJECT="${ROOT}/platforms/ios/EdgeKernelDemo.xcodeproj"
 PBXPROJ="${PROJECT}/project.pbxproj"
-SCHEME="LiteKernelDemo"
-BUNDLE_ID="io.github.bgaurav7.litekernel.demo"
+SCHEME="EdgeKernelDemo"
+BUNDLE_ID="io.github.bgaurav7.edgekernel.demo"
 DERIVED="${ROOT}/build/ios-demo"
 PREFER_SIM_NAME="${IOS_SIMULATOR_NAME:-}"
 
@@ -30,13 +30,13 @@ IOS_MODEL_SUBDIR="Documents/litertlm"
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Build demo, install on device if available else Simulator; launch; stream logs." >&2
-  printf '%s\n' "  Prerequisites: litekernel-core make platform i, model downloaded." >&2
+  printf '%s\n' "  Prerequisites: edge-kernel-core make platform i, model downloaded." >&2
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage; exit 0; fi
 
 if [[ -z "${CORE_ROOT}" || ! -d "${CORE_ROOT}" ]]; then
-  printf '%s\n' "litekernel-core not found. Set CORE_ROOT or clone as sibling of litekernel." >&2
+  printf '%s\n' "edge-kernel-core not found. Set CORE_ROOT or clone as sibling of edge-kernel." >&2
   exit 1
 fi
 
@@ -47,7 +47,7 @@ fi
 
 xcframeworks="${CORE_ROOT}/platforms/ios/XCFrameworks"
 if [[ ! -d "$xcframeworks" ]] || [[ -z "$(find "$xcframeworks" -maxdepth 1 -name "*.xcframework" 2>/dev/null | head -1)" ]]; then
-  printf '%s\n' "Missing xcframeworks under ${xcframeworks}; run: cd litekernel-core && make platform i" >&2
+  printf '%s\n' "Missing xcframeworks under ${xcframeworks}; run: cd edge-kernel-core && make platform i" >&2
   exit 1
 fi
 
@@ -180,7 +180,7 @@ run_on_simulator() {
 
   if [[ ! -f "${SOURCE_MODEL}" ]]; then
     printf '%s\n' "ERROR: LiteRT model not found at ${SOURCE_MODEL}" >&2
-    printf '%s\n' "Download it first: cd litekernel-core && make download-model" >&2
+    printf '%s\n' "Download it first: cd edge-kernel-core && make download-model" >&2
     exit 1
   fi
 
@@ -199,7 +199,7 @@ run_on_simulator() {
 
   xcrun simctl launch "${SIM_UDID}" "${BUNDLE_ID}" >/dev/null
 
-  exec command log stream --style compact --predicate 'process == "LiteKernelDemo"' --level debug
+  exec command log stream --style compact --predicate 'process == "EdgeKernelDemo"' --level debug
 }
 
 run_on_physical_device() {
@@ -238,7 +238,7 @@ run_on_physical_device() {
 
   if [[ ! -f "${SOURCE_MODEL}" ]]; then
     printf '%s\n' "ERROR: LiteRT model not found at ${SOURCE_MODEL}" >&2
-    printf '%s\n' "Download it first: cd litekernel-core && make download-model" >&2
+    printf '%s\n' "Download it first: cd edge-kernel-core && make download-model" >&2
     exit 1
   fi
 
@@ -267,7 +267,7 @@ elif detect_physical_ios_destination; then
     run_on_physical_device "${PHYS_UDID}" "${PHYS_NAME}"
   else
     printf '%s\n' "Connected iOS device found, but no signing team is configured." >&2
-    printf '%s\n' "  Set DEVELOPMENT_TEAM or configure Team in Xcode for LiteKernelDemo." >&2
+    printf '%s\n' "  Set DEVELOPMENT_TEAM or configure Team in Xcode for EdgeKernelDemo." >&2
     printf '%s\n' "Falling back to Simulator." >&2
     run_on_simulator
   fi
