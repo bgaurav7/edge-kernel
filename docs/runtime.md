@@ -5,7 +5,7 @@ The runtime sits between the SDK and LiteRT-LM. It owns sessions, scheduling, de
 ## Sessions
 
 ```kotlin
-val runtime = LiteKernelRuntime.getRuntime()
+val runtime = EdgeKernelRuntime.getRuntime()
 runtime.withSession("model.litertlm") { handle ->
     val connector = LiteRtLm.makeChatCompletion(handle.session, settings)
     connector.runCompletion(history, settings)
@@ -13,7 +13,7 @@ runtime.withSession("model.litertlm") { handle ->
 ```
 
 ```swift
-let runtime = LiteKernelRuntime.getRuntime()
+let runtime = EdgeKernelRuntime.getRuntime()
 let result = runtime.withSession(modelPath: "model.litertlm") { handle in
     let connector = LiteRtLm.makeChatCompletion(session: handle.session, settings: settings)
     return connector.runCompletion(history: history, settings: execSettings)

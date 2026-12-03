@@ -1,7 +1,7 @@
 # Quick Start — iOS
 
 This guide takes you from zero to a working on-device chat conversation on iOS using
-`LiteKernel`.
+`EdgeKernel`.
 
 ---
 
@@ -12,13 +12,13 @@ This guide takes you from zero to a working on-device chat conversation on iOS u
 | Xcode | 15 or later |
 | Swift | 6 |
 | iOS Deployment Target | 17.0+ |
-| `litekernel-core` | Sibling directory, xcframeworks built |
+| `edge-kernel-core` | Sibling directory, xcframeworks built |
 
 Clone both repos side by side:
 
 ```bash
-git clone https://github.io/github/bgaurav7/litekernel-core
-git clone https://github.io/github/bgaurav7/litekernel
+git clone https://github.com/bgaurav7/edge-kernel-core
+git clone https://github.com/bgaurav7/edge-kernel
 ```
 
 ---
@@ -26,7 +26,7 @@ git clone https://github.io/github/bgaurav7/litekernel
 ## Step 1 — Build the native layer
 
 ```bash
-cd litekernel-core
+cd edge-kernel-core
 
 # Build xcframeworks (one-time, or when core changes)
 make platform i
@@ -44,24 +44,24 @@ make download-model gemma-4-e2b
 Open the demo project to see how it's wired:
 
 ```bash
-open litekernel/platforms/ios/LiteKernelDemo.xcodeproj
+open edge-kernel/platforms/ios/EdgeKernelDemo.xcodeproj
 ```
 
 For your own project, add the local package in **File → Add Package Dependencies…** →
-**Add Local…** and point to `litekernel/platforms/ios/LiteKernel/`.
+**Add Local…** and point to `edge-kernel/platforms/ios/EdgeKernel/`.
 
 ### Option B — Package.swift
 
 ```swift
 // Package.swift
 dependencies: [
-    .package(path: "../litekernel/platforms/ios/LiteKernel"),
+    .package(path: "../edge-kernel/platforms/ios/EdgeKernel"),
 ],
 targets: [
     .target(
         name: "MyApp",
         dependencies: [
-            .product(name: "LiteKernel", package: "LiteKernel"),
+            .product(name: "EdgeKernel", package: "EdgeKernel"),
         ]
     ),
 ]
@@ -71,32 +71,32 @@ targets: [
 
 ## Step 3 — Wire a connector
 
-`ChatCompletionConnector` is defined in **LiteKernelCore**. On-device inference uses
-**LiteKernelAI** via `LiteRtLmConnectorFactory`, which returns Core connector implementations.
+`ChatCompletionConnector` is defined in **EdgeKernelCore**. On-device inference uses
+**EdgeKernelAI** via `LiteRtLmConnectorFactory`, which returns Core connector implementations.
 
-Add optional SPM products to your app target (demo also links `LiteKernel`):
+Add optional SPM products to your app target (demo also links `EdgeKernel`):
 
 ```swift
-.product(name: "LiteKernelCoreKit", package: "LiteKernelCore"),
-.product(name: "LiteKernelAIKit", package: "LiteKernelAI"),
+.product(name: "EdgeKernelCoreKit", package: "EdgeKernelCore"),
+.product(name: "EdgeKernelAIKit", package: "EdgeKernelAI"),
 ```
 
 **Link vs `import`:** Xcode links the `Kit` products above. In Swift source, use the module
-that matches what you need (full rules in `litekernel-core/CONVENTIONS.md` §7):
+that matches what you need (full rules in `edge-kernel-core/CONVENTIONS.md` §7):
 
 | Link (`Package.swift` / Xcode) | Typical `import` |
 |---|---|
-| `LiteKernelCoreKit` | `import LiteKernelCoreKit` |
-| `LiteKernelAIKit` | `import LiteKernelAIKit` (factories) or `import LiteKernelAI` (types only) |
-| `LiteKernel` | `import LiteKernel` |
+| `EdgeKernelCoreKit` | `import EdgeKernelCoreKit` |
+| `EdgeKernelAIKit` | `import EdgeKernelAIKit` (factories) or `import EdgeKernelAI` (types only) |
+| `EdgeKernel` | `import EdgeKernel` |
 
-`LiteKernelCoreKit` re-exports the `LiteKernelCore` binary module.
+`EdgeKernelCoreKit` re-exports the `EdgeKernelCore` binary module.
 
-Create connectors via `LiteRtLmConnectorFactory` (`import LiteKernelAIKit`). No
+Create connectors via `LiteRtLmConnectorFactory` (`import EdgeKernelAIKit`). No
 manual native load step is required on iOS.
 
 ```swift
-import LiteKernelAIKit
+import EdgeKernelAIKit
 
 let modelPath = "/path/to/your/model.litertlm"
 let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
@@ -112,7 +112,7 @@ SDK unit tests use in-target fakes implementing Core `ChatCompletionConnector` �
 ## Step 4 — Build the kernel
 
 ```swift
-import LiteKernelAIKit
+import EdgeKernelAIKit
 
 let modelPath = "/path/to/your/model.litertlm"
 let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
@@ -235,14 +235,14 @@ if let d = response.diagnostics {
 ## Run the demo app
 
 ```bash
-# From litekernel/ root
+# From edge-kernel/ root
 make dev i
 ```
 
 Or open in Xcode:
 
 ```bash
-open platforms/ios/LiteKernelDemo.xcodeproj
+open platforms/ios/EdgeKernelDemo.xcodeproj
 ```
 
 Select your simulator or device, then press **Run** (⌘R).
@@ -254,7 +254,7 @@ Select your simulator or device, then press **Run** (⌘R).
 ## Run unit tests
 
 ```bash
-# From litekernel/ root
+# From edge-kernel/ root
 make test i
 
 # Or directly:

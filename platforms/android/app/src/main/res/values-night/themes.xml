@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.LiteKernel" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.EdgeKernel" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@color/brand_primary</item>
     </style>
 </resources>

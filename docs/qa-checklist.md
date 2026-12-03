@@ -1,4 +1,4 @@
-# Manual QA Checklist — LiteKernel v0.1.0
+# Manual QA Checklist — EdgeKernel v0.1.0
 
 Use this checklist before tagging a release. Each item should be verified on a physical
 device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/known issue).

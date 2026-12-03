@@ -1,6 +1,6 @@
 # Embeddings
 
-LiteKernel exposes dense vector generation through an optional `EmbeddingConnector` registered on the kernel.
+EdgeKernel exposes dense vector generation through an optional `EmbeddingConnector` registered on the kernel.
 
 ---
 

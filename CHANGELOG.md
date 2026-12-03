@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **KernelBuilder Extensions**: Added `withEmbeddings` to `KernelBuilder` for easy registration of embedding connectors.
 
 ### Changed
+- **Rebrand**: LiteKernel is now EdgeKernel. Packages (`io.github.bgaurav7.edgekernel`), Maven artifacts (`edge-kernel-core`, `-memory`, `-ai`), Swift modules, the C++ namespace `edgekernel` and `EDGEKERNEL_*` flags are renamed. No compatibility aliases.
 - **Session options**: `keepAliveSeconds` is removed (it never had an effect).
 - **Swift `withSession`**: closes the session on return or throw, as documented.
 - **iOS `runCompletion`**: a streaming error now yields an error result instead of an empty success.

@@ -14,7 +14,7 @@ signal leave the corresponding field `null`, ensuring forward compatibility.
 | `toolCalls` | `List<ToolCallRecord>` / `[ToolCallRecord]` | Ordered record of every function invoked |
 | `thinking` | `String?` | Chain-of-thought / reasoning content produced before the final answer |
 | `timings` | `ExecutionTimings?` | Wall-clock measurements for the invocation |
-| `modelInfo` | `ModelInfo?` | Model identifier, display name, and connector attributes (from `LiteKernelCore`) |
+| `modelInfo` | `ModelInfo?` | Model identifier, display name, and connector attributes (from `EdgeKernelCore`) |
 
 ---
 
@@ -40,9 +40,9 @@ across turns or tool iterations.
 
 ---
 
-## ModelInfo (LiteKernelCore)
+## ModelInfo (EdgeKernelCore)
 
-`ModelInfo` is the canonical model descriptor from `LiteKernelCore`, returned by
+`ModelInfo` is the canonical model descriptor from `EdgeKernelCore`, returned by
 `ChatCompletionConnector.fetchModelInfo()`.
 
 | Field | Type | Description |

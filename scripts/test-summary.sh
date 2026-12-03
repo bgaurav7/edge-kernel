@@ -8,7 +8,7 @@ _print_rule() {
 print_test_banner() {
   local platform="$1"
   _print_rule
-  printf ' %s — LiteKernel unit tests\n' "$platform"
+  printf ' %s — EdgeKernel unit tests\n' "$platform"
   _print_rule
 }
 
@@ -122,13 +122,13 @@ summarize_xcresult_tests() {
   _IOS_TOTAL="${_IOS_TOTAL:-0}"
 }
 
-# LiteKernel target line coverage from xcresult (excludes test target).
+# EdgeKernel target line coverage from xcresult (excludes test target).
 summarize_xcresult_coverage() {
   local bundle="$1"
   _IOS_COV_LINE=""
   [[ -d "$bundle" ]] || return 0
   _IOS_COV_LINE="$(xcrun xccov view --report --only-targets "$bundle" 2>/dev/null \
-    | awk '$2 == "LiteKernel" { printf "%s %s", $4, $5; exit }' || true)"
+    | awk '$2 == "EdgeKernel" { printf "%s %s", $4, $5; exit }' || true)"
 }
 
 print_ios_summary() {
@@ -151,7 +151,7 @@ print_ios_summary() {
   printf ' Tests:      %s total — %s passed, %s failed, %s skipped\n' \
     "$_IOS_TOTAL" "$_IOS_PASSED" "$_IOS_FAILED" "$_IOS_SKIPPED"
   if [[ -n "$_IOS_COV_LINE" ]]; then
-    printf ' Coverage:   %s (LiteKernel target)\n' "$_IOS_COV_LINE"
+    printf ' Coverage:   %s (EdgeKernel target)\n' "$_IOS_COV_LINE"
   else
     printf ' Coverage:   (unavailable — enable code coverage on test run)\n'
   fi

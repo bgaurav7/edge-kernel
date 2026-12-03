@@ -1,6 +1,6 @@
 # Concurrency Guide — iOS (Swift)
 
-This guide covers the thread-safety contract, recommended usage patterns, and `Sendable` requirements for LiteKernel on iOS.
+This guide covers the thread-safety contract, recommended usage patterns, and `Sendable` requirements for EdgeKernel on iOS.
 
 ---
 

@@ -1,6 +1,6 @@
 # Structured Output (Constrained Decoding)
 
-LiteKernel allows you to constrain model output to specific formats like JSON or a particular JSON Schema.
+EdgeKernel allows you to constrain model output to specific formats like JSON or a particular JSON Schema.
 
 ## JSON Mode
 

@@ -1,14 +1,14 @@
-# LiteKernel orchestration SDK — run from repo root.
-# Native AARs / xcframeworks / models: build in sibling litekernel-core (CORE_ROOT).
+# EdgeKernel orchestration SDK — run from repo root.
+# Native AARs / xcframeworks / models: build in sibling edge-kernel-core (CORE_ROOT).
 SHELL := /bin/bash
 
-CORE_ROOT ?= $(abspath $(CURDIR)/../litekernel-core)
+CORE_ROOT ?= $(abspath $(CURDIR)/../edge-kernel-core)
 ANDROID_DIR := platforms/android
-IOS_DEMO_PROJECT := platforms/ios/LiteKernelDemo.xcodeproj
-IOS_DEMO_SCHEME := LiteKernelDemo
+IOS_DEMO_PROJECT := platforms/ios/EdgeKernelDemo.xcodeproj
+IOS_DEMO_SCHEME := EdgeKernelDemo
 IOS_DEMO_DERIVED := build/ios-demo
 
-# Model selection — keep in sync with litekernel-core/Makefile
+# Model selection — keep in sync with edge-kernel-core/Makefile
 MODEL_ID   ?= gemma-4-e2b
 m          ?=
 MODELS_ROOT ?= $(CORE_ROOT)/third_party/models
@@ -32,7 +32,7 @@ _EFF_MODEL_FILES := $(_mf_$(_EFF_MODEL_ID))
 
 .PHONY: help test
 help:
-	@echo "LiteKernel — run from repo root"
+	@echo "EdgeKernel — run from repo root"
 	@echo ""
 	@echo "  make dev a            Android demo: build/install/logcat"
 	@echo "  make clean a          Gradle clean for Android demo app only"
@@ -41,10 +41,10 @@ help:
 	@echo ""
 	@echo "  make test             Unit tests: Android + iOS (pass/fail + coverage summary)"
 	@echo "  make test a           Android: JUnit + JaCoCo line coverage report"
-	@echo "  make test i           iOS: xcodebuild test + LiteKernel target coverage"
+	@echo "  make test i           iOS: xcodebuild test + EdgeKernel target coverage"
 	@echo ""
-	@echo "  Prereqs (in litekernel-core): make platform a|i, make download-model <id>"
-	@echo "  iOS tests need: cd litekernel-core && make platform i"
+	@echo "  Prereqs (in edge-kernel-core): make platform a|i, make download-model <id>"
+	@echo "  iOS tests need: cd edge-kernel-core && make platform i"
 	@echo "  Default model: $(MODEL_ID); override: make dev a m=gemma-3-1b"
 	@echo "  CORE_ROOT=$(CORE_ROOT)"
 	@echo ""
@@ -52,8 +52,8 @@ help:
 .PHONY: _check-core-root
 _check-core-root:
 	@test -d "$(CORE_ROOT)" || { \
-	  echo "litekernel-core not found at $(CORE_ROOT)."; \
-	  echo "Clone it as a sibling of this repo or set CORE_ROOT=/path/to/litekernel-core"; \
+	  echo "edge-kernel-core not found at $(CORE_ROOT)."; \
+	  echo "Clone it as a sibling of this repo or set CORE_ROOT=/path/to/edge-kernel-core"; \
 	  exit 1; \
 	}
 
@@ -126,7 +126,7 @@ _check-model-present:
 	  model_path="$(MODELS_ROOT)/$(_EFF_MODEL_ID)/$$model_file"; \
 	  if [ ! -f "$$model_path" ]; then \
 	    echo "Model not found: $$model_path"; \
-	    echo "In litekernel-core: make download-model $(_EFF_MODEL_ID)"; \
+	    echo "In edge-kernel-core: make download-model $(_EFF_MODEL_ID)"; \
 	    exit 1; \
 	  fi; \
 	done
