@@ -105,8 +105,11 @@ dev: _check-core-root
 	  exit 1; \
 	fi
 
-test: _check-core-root
+# Android tests resolve core from Maven Central and need no core checkout.
+# iOS tests still use the local core path until the iOS package moves to the release (M2 T2).
+test:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	if [ -z "$$_a" ] || [ -n "$$_i" ]; then $(MAKE) --no-print-directory _check-core-root || exit 1; fi; \
 	_run_a() { CORE_ROOT="$(CORE_ROOT)" bash "$(CURDIR)/scripts/test-android.sh"; }; \
 	_run_i() { CORE_ROOT="$(CORE_ROOT)" bash "$(CURDIR)/scripts/test-ios.sh"; }; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then \
