@@ -46,14 +46,14 @@ into the public SDK.
 
 ### Android — Gradle
 
-`EdgeKernel` is distributed as a module inside this repository. Add the `:EdgeKernel`
-module to your project. Its native layer, `edge-kernel-core` `0.1.0`, comes from Maven
-Central (not published yet).
+`EdgeKernel` is distributed as a module inside this repository and is added as a composite
+build (setup in [`docs/quickstart-android.md`](docs/quickstart-android.md)). Its native layer,
+`edge-kernel-core` `0.1.0`, comes from Maven Central (not published yet).
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(project(":EdgeKernel"))  // api-transitive: EdgeKernelCore only
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-sdk")  // api-transitive: core only
 }
 ```
 

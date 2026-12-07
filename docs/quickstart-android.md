@@ -52,7 +52,8 @@ core's build requirements apply, and core must use the same Android Gradle plugi
 
 ## Step 2 — Add the SDK
 
-In your project's `settings.gradle.kts`, include the `:EdgeKernel` module:
+The SDK is not published, so add it as a composite build. It keeps its own version catalog.
+(`include(":EdgeKernel")` with a `projectDir` does not work: the module needs that catalog.)
 
 ```kotlin
 // settings.gradle.kts
@@ -63,18 +64,24 @@ dependencyResolutionManagement {
     }
 }
 
-include(":EdgeKernel")
-project(":EdgeKernel").projectDir =
-    file("../edge-kernel/platforms/android/EdgeKernel")
+includeBuild("../edge-kernel/platforms/android") {
+    name = "edge-kernel-sdk-build"
+    dependencySubstitution {
+        substitute(module("io.github.bgaurav7.edgekernel:edge-kernel-sdk"))
+            .using(project(":EdgeKernel"))
+    }
+}
 ```
 
 In `app/build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation(project(":EdgeKernel"))
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-sdk")
 }
 ```
+
+Your project must use the same Android Gradle plugin version as the SDK (8.13.2).
 
 ---
 
@@ -89,7 +96,7 @@ Add the optional AAR to your app:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(project(":EdgeKernel"))
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-sdk")
     implementation("io.github.bgaurav7.edgekernel:edge-kernel-core:0.1.0")
     implementation("io.github.bgaurav7.edgekernel:edge-kernel-ai:0.1.0")
 }
