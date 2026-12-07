@@ -265,25 +265,17 @@ EdgeKernel supports prompt, end-to-end cancellation of in-flight inference:
 
 ## Dependency Wiring
 
-### Android — AAR via `mavenLocal()`
+### Android — AARs from Maven Central
 
-`edge-kernel-core` publishes three AARs under Maven group `io.github.bgaurav7.edgekernel`.
-Publish once, then Gradle resolves them like any remote dependency:
+`edge-kernel-core` publishes three AARs under Maven group `io.github.bgaurav7.edgekernel`
+(`edge-kernel-core`, `edge-kernel-memory`, `edge-kernel-ai`). The SDK pins one exact version
+(`edgeKernelCore` in `gradle/libs.versions.toml`), currently `0.1.0`, which is not published
+yet.
 
-```bash
-cd edge-kernel-core/platforms/android
-./gradlew publishToMavenLocal
-```
-
-`settings.gradle.kts` lists `mavenLocal()` first so locally published AARs take precedence:
-
-```kotlin
-repositories {
-    mavenLocal()   // resolves edge-kernel-core AARs
-    google()
-    mavenCentral()
-}
-```
+To work on core and the SDK together, pass `-Pedgekernel.corePath=<core checkout>` (or set
+`EDGEKERNEL_CORE_PATH`). `settings.gradle.kts` then includes that build and substitutes the
+three modules. Without it, nothing local is read. `scripts/check-clean-resolve.sh` checks
+this with an empty Gradle home.
 
 The `:EdgeKernel` module re-exports **only** `EdgeKernelCore` via `api`. Runtime
 implementations are optional dependencies of the consuming app:

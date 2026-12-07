@@ -162,7 +162,7 @@ The following items are explicitly deferred and do not block the release:
 | Item | Reason |
 |---|---|
 | GitHub Actions CI/CD workflows | Deferred per Phase 8 scope |
-| Package publishing (Maven Central, Swift Registry) | Deferred; local SPM / mavenLocal sufficient for v0.1.0 |
+| Package publishing (Maven Central, Swift package) | Core 0.1.0 publishing in progress; the SDK itself is not published |
 | Semantic version tagging automation | Deferred |
 | `Planner` implementation | MVP+; stub interface only |
 | Kotlin Multiplatform (KMP) target | Future work |

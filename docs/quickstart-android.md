@@ -14,41 +14,50 @@ This guide takes you from zero to a working on-device chat conversation on Andro
 | Kotlin | 1.9+ |
 | Min SDK | **28 (Android 9.0)** |
 | Supported ABIs | **arm64-v8a, x86_64** (64-bit devices only) |
-| `edge-kernel-core` | Sibling directory, AARs published to `mavenLocal` |
+| `edge-kernel-core` | `0.1.0` from Maven Central (not published yet) |
 
-Clone both repos side by side:
+Clone the SDK:
 
 ```bash
-git clone https://github.com/bgaurav7/edge-kernel-core
 git clone https://github.com/bgaurav7/edge-kernel
 ```
 
 ---
 
-## Step 1 — Build the native layer
+## Step 1 — Get a model
+
+The native libraries come from Maven Central, so there is nothing to build. Model files are
+still downloaded with `edge-kernel-core`:
 
 ```bash
+git clone https://github.com/bgaurav7/edge-kernel-core
 cd edge-kernel-core
-
-# Build AARs and publish to ~/.m2 (one-time, or when core changes)
-make platform a
-
-# Download a model (one-time)
 make download-model gemma-4-e2b
 ```
+
+### Working on core and the SDK together
+
+To build against a core checkout instead of Maven Central, pass its path. This is off by
+default, and without it nothing local is read.
+
+```bash
+cd edge-kernel/platforms/android
+./gradlew assembleDebug -Pedgekernel.corePath=/path/to/edge-kernel-core
+```
+
+Setting `EDGEKERNEL_CORE_PATH` does the same. Gradle then builds core's native code, so
+core's build requirements apply, and core must use the same Android Gradle plugin version.
 
 ---
 
 ## Step 2 — Add the SDK
 
-In your project's `settings.gradle.kts`, add `mavenLocal()` and include the `:EdgeKernel`
-module:
+In your project's `settings.gradle.kts`, include the `:EdgeKernel` module:
 
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()   // resolves edge-kernel-core AARs
         google()
         mavenCentral()
     }
@@ -81,8 +90,8 @@ Add the optional AAR to your app:
 // app/build.gradle.kts
 dependencies {
     implementation(project(":EdgeKernel"))
-    implementation(libs.edge.kernel.core)
-    implementation(libs.edge.kernel.ai.litertlm)
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-core:0.1.0")
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-ai:0.1.0")
 }
 ```
 

@@ -47,7 +47,8 @@ into the public SDK.
 ### Android — Gradle
 
 `EdgeKernel` is distributed as a module inside this repository. Add the `:EdgeKernel`
-module to your project (or publish to Maven Local from `edge-kernel-core` first).
+module to your project. Its native layer, `edge-kernel-core` `0.1.0`, comes from Maven
+Central (not published yet).
 
 ```kotlin
 // app/build.gradle.kts
@@ -56,7 +57,8 @@ dependencies {
 }
 ```
 
-For on-device LiteRT-LM inference, add the optional AAR and register connectors from
+For on-device LiteRT-LM inference, add the optional AAR
+`io.github.bgaurav7.edgekernel:edge-kernel-ai:0.1.0` and register connectors from
 `LiteRtLmConnectorFactory` (see [`docs/quickstart-android.md`](docs/quickstart-android.md) and the demo under `platforms/android/app`).
 
 > Requires **Android API 28+** and a **64-bit device**.
