@@ -2,9 +2,9 @@ import EdgeKernelCoreKit
 import Testing
 @testable import EdgeKernel
 
-// Uses the real runtime: creating a session does not load the model.
-@Suite("Agent threads", .serialized)
-struct AgentThreadTests {
+// Uses the real runtime: creating a session does not load the model. These count the
+// runtime's open sessions, so they share the serialized suite that does the same.
+extension RealRuntimeSessionTests {
 
     @Test("a thread opens one session and close closes it once")
     func openAndClose() {
