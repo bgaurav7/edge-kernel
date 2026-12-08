@@ -265,25 +265,17 @@ EdgeKernel supports prompt, end-to-end cancellation of in-flight inference:
 
 ## Dependency Wiring
 
-### Android — AAR via `mavenLocal()`
+### Android — AARs from Maven Central
 
-`edge-kernel-core` publishes three AARs under Maven group `io.github.bgaurav7.edgekernel`.
-Publish once, then Gradle resolves them like any remote dependency:
+`edge-kernel-core` publishes three AARs under Maven group `io.github.bgaurav7.edgekernel`
+(`edge-kernel-core`, `edge-kernel-memory`, `edge-kernel-ai`). The SDK pins one exact version
+(`edgeKernelCore` in `gradle/libs.versions.toml`), currently `0.1.0`, which is not published
+yet.
 
-```bash
-cd edge-kernel-core/platforms/android
-./gradlew publishToMavenLocal
-```
-
-`settings.gradle.kts` lists `mavenLocal()` first so locally published AARs take precedence:
-
-```kotlin
-repositories {
-    mavenLocal()   // resolves edge-kernel-core AARs
-    google()
-    mavenCentral()
-}
-```
+To work on core and the SDK together, pass `-Pedgekernel.corePath=<core checkout>` (or set
+`EDGEKERNEL_CORE_PATH`). `settings.gradle.kts` then includes that build and substitutes the
+three modules. Without it, nothing local is read. `scripts/check-clean-resolve.sh` checks
+this with an empty Gradle home.
 
 The `:EdgeKernel` module re-exports **only** `EdgeKernelCore` via `api`. Runtime
 implementations are optional dependencies of the consuming app:
@@ -299,12 +291,11 @@ Demo apps (`platforms/android/app`, `EdgeKernelDemo`) depend on Core + LiteRT-LM
 
 ### iOS — SPM binary package
 
-`EdgeKernel/Package.swift` links only `EdgeKernelCoreKit`. Demo and production apps add
-optional packages as needed:
+`EdgeKernel/Package.swift` links only `EdgeKernelCoreKit`, from the core release. Apps add
+the same package and pick optional products as needed:
 
 ```swift
-.package(path: "../../../../edge-kernel-core/platforms/ios/EdgeKernelCore")
-.package(path: "../../../../edge-kernel-core/platforms/ios/EdgeKernelAI")
+.package(url: "https://github.com/bgaurav7/edge-kernel-core", exact: "0.1.0")
 ```
 
 Add **`Kit` products** to the app target (e.g. `EdgeKernelCoreKit`,
@@ -313,11 +304,8 @@ Add **`Kit` products** to the app target (e.g. `EdgeKernelCoreKit`,
 types can use `import EdgeKernelAI` when the Kit product is linked. See
 `edge-kernel-core/CONVENTIONS.md` §7.
 
-Build xcframeworks first:
-
-```bash
-cd edge-kernel-core && make ios
-```
+Nothing to build locally. To work against a core checkout, run `make platform i` there and set
+`EDGEKERNEL_CORE_PATH` to it (SDK package only).
 
 ---
 

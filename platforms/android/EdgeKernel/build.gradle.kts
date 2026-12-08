@@ -42,7 +42,7 @@ dependencies {
     // Kotlin Coroutines — exposed transitively so consumers can use Flow APIs.
     api(libs.kotlinx.coroutines.core)
 
-    // edge-kernel-core AAR — resolved from mavenLocal() after publishToMavenLocal
+    // edge-kernel-core AAR — from Maven Central (or a core checkout, see settings.gradle.kts)
     api(libs.edge.kernel.core)
 
     testImplementation(libs.junit)

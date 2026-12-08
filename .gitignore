@@ -30,3 +30,6 @@ third_party/
 
 # Environment
 .env
+
+# Library package: pins are not committed (the demo app commits its own)
+platforms/ios/EdgeKernel/Package.resolved

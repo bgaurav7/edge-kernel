@@ -9,12 +9,12 @@ This guide takes you from zero to a working on-device chat conversation on iOS u
 
 | Requirement | Version |
 |---|---|
-| Xcode | 15 or later |
+| Xcode | 26.2 or later |
 | Swift | 6 |
-| iOS Deployment Target | 17.0+ |
-| `edge-kernel-core` | Sibling directory, xcframeworks built |
+| iOS Deployment Target | 26.2+ (required by core 0.1.0) |
+| `edge-kernel-core` | 0.1.0, downloaded by Swift Package Manager |
 
-Clone both repos side by side:
+Clone both repos side by side (the core checkout is only needed for model files):
 
 ```bash
 git clone https://github.com/bgaurav7/edge-kernel-core
@@ -23,17 +23,24 @@ git clone https://github.com/bgaurav7/edge-kernel
 
 ---
 
-## Step 1 — Build the native layer
+## Step 1 — Get a model
 
 ```bash
 cd edge-kernel-core
-
-# Build xcframeworks (one-time, or when core changes)
-make platform i
-
-# Download a model (one-time)
 make download-model gemma-4-e2b
 ```
+
+The native libraries are not built locally: they come from the core release.
+
+### Building against a local core (when changing both)
+
+```bash
+cd edge-kernel-core && make platform i
+EDGEKERNEL_CORE_PATH="$PWD" ../edge-kernel/scripts/test-ios.sh
+```
+
+This switches the SDK package only. The demo Xcode project always uses the release, so
+do not set the variable when building the demo.
 
 ---
 
@@ -77,8 +84,11 @@ targets: [
 Add optional SPM products to your app target (demo also links `EdgeKernel`):
 
 ```swift
-.product(name: "EdgeKernelCoreKit", package: "EdgeKernelCore"),
-.product(name: "EdgeKernelAIKit", package: "EdgeKernelAI"),
+// in dependencies:
+.package(url: "https://github.com/bgaurav7/edge-kernel-core", exact: "0.1.0"),
+// in your target:
+.product(name: "EdgeKernelCoreKit", package: "edge-kernel-core"),
+.product(name: "EdgeKernelAIKit", package: "edge-kernel-core"),
 ```
 
 **Link vs `import`:** Xcode links the `Kit` products above. In Swift source, use the module

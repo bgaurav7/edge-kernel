@@ -18,7 +18,7 @@ activityCompose = "1.9.3"
 navigationCompose = "2.8.4"
 coroutines = "1.9.0"
 coroutinesTest = "1.9.0"
-edgeKernelCore = "0.0.1"
+edgeKernelCore = "0.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -47,7 +47,7 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
 edge-kernel-core = { group = "io.github.bgaurav7.edgekernel", name = "edge-kernel-core", version.ref = "edgeKernelCore" }
 edge-kernel-memory = { group = "io.github.bgaurav7.edgekernel", name = "edge-kernel-memory", version.ref = "edgeKernelCore" }
-edge-kernel-ai-litertlm = { group = "io.github.bgaurav7.edgekernel", name = "edge-kernel-ai", version.ref = "edgeKernelCore" }
+edge-kernel-ai = { group = "io.github.bgaurav7.edgekernel", name = "edge-kernel-ai", version.ref = "edgeKernelCore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

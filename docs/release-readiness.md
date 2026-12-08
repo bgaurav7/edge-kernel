@@ -162,7 +162,7 @@ The following items are explicitly deferred and do not block the release:
 | Item | Reason |
 |---|---|
 | GitHub Actions CI/CD workflows | Deferred per Phase 8 scope |
-| Package publishing (Maven Central, Swift Registry) | Deferred; local SPM / mavenLocal sufficient for v0.1.0 |
+| Package publishing (Maven Central, Swift package) | Core 0.1.0 publishing in progress; the SDK itself is not published |
 | Semantic version tagging automation | Deferred |
 | `Planner` implementation | MVP+; stub interface only |
 | Kotlin Multiplatform (KMP) target | Future work |
@@ -180,7 +180,7 @@ All pre-conditions met:
 - [x] `./gradlew :app:testDebugUnitTest` passes
 - [x] `scripts/test-ios.sh` passes
 - [x] `./gradlew :app:assembleRelease` succeeds (with consumer-rules.pro)
-- [x] Xcode archive succeeds for iOS (Swift 6, iOS 17+ target)
+- [x] Xcode archive succeeds for iOS (Swift 6, iOS 17+ target; re-check on 26.2)
 - [x] No `TODO` or `FIXME` comments in public API source files
 - [x] Legacy `ChatMessageContent` removed; tests use `InferenceResult`
 - [x] `README.md` quick-start code snippet verified to compile and run
@@ -188,7 +188,7 @@ All pre-conditions met:
 - [x] AFC streaming performs exactly one connector call on text-only turns
 - [x] Android docs state API 28 + 64-bit ABIs
 - [x] `consumer-rules.pro` populated for `:EdgeKernel`
-- [x] iOS demo SWIFT_VERSION = 6.0, IPHONEOS_DEPLOYMENT_TARGET = 17.0
+- [x] iOS demo SWIFT_VERSION = 6.0, IPHONEOS_DEPLOYMENT_TARGET = 26.2
 - [x] Thread-safety and concurrency docs added
 
 ---

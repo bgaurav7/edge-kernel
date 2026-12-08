@@ -48,7 +48,7 @@ dependencies {
     implementation(project(":EdgeKernel"))
     implementation(libs.edge.kernel.core)
     implementation(libs.edge.kernel.memory)
-    implementation(libs.edge.kernel.ai.litertlm)
+    implementation(libs.edge.kernel.ai)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
