@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build/install the EdgeKernel iOS demo on device or Simulator.
-# xcframeworks must exist in edge-kernel-core (make platform i).
+# The demo gets core from its GitHub release; edge-kernel-core is only needed for the model files.
 #
 # Env overrides:
 #   IOS_SIMULATOR_NAME  — exact simulator name, e.g. "iPhone 17 Pro"
@@ -30,7 +30,7 @@ IOS_MODEL_SUBDIR="Documents/litertlm"
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Build demo, install on device if available else Simulator; launch; stream logs." >&2
-  printf '%s\n' "  Prerequisites: edge-kernel-core make platform i, model downloaded." >&2
+  printf '%s\n' "  Prerequisites: model downloaded in edge-kernel-core." >&2
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage; exit 0; fi
@@ -42,12 +42,6 @@ fi
 
 if ! command -v xcodebuild >/dev/null 2>&1; then
   printf '%s\n' "xcodebuild not found; install Xcode." >&2
-  exit 1
-fi
-
-xcframeworks="${CORE_ROOT}/platforms/ios/XCFrameworks"
-if [[ ! -d "$xcframeworks" ]] || [[ -z "$(find "$xcframeworks" -maxdepth 1 -name "*.xcframework" 2>/dev/null | head -1)" ]]; then
-  printf '%s\n' "Missing xcframeworks under ${xcframeworks}; run: cd edge-kernel-core && make platform i" >&2
   exit 1
 fi
 

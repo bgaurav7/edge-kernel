@@ -291,12 +291,11 @@ Demo apps (`platforms/android/app`, `EdgeKernelDemo`) depend on Core + LiteRT-LM
 
 ### iOS — SPM binary package
 
-`EdgeKernel/Package.swift` links only `EdgeKernelCoreKit`. Demo and production apps add
-optional packages as needed:
+`EdgeKernel/Package.swift` links only `EdgeKernelCoreKit`, from the core release. Apps add
+the same package and pick optional products as needed:
 
 ```swift
-.package(path: "../../../../edge-kernel-core/platforms/ios/EdgeKernelCore")
-.package(path: "../../../../edge-kernel-core/platforms/ios/EdgeKernelAI")
+.package(url: "https://github.com/bgaurav7/edge-kernel-core", exact: "0.1.0")
 ```
 
 Add **`Kit` products** to the app target (e.g. `EdgeKernelCoreKit`,
@@ -305,11 +304,8 @@ Add **`Kit` products** to the app target (e.g. `EdgeKernelCoreKit`,
 types can use `import EdgeKernelAI` when the Kit product is linked. See
 `edge-kernel-core/CONVENTIONS.md` §7.
 
-Build xcframeworks first:
-
-```bash
-cd edge-kernel-core && make ios
-```
+Nothing to build locally. To work against a core checkout, run `make platform i` there and set
+`EDGEKERNEL_CORE_PATH` to it (SDK package only).
 
 ---
 

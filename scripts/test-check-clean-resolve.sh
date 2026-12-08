@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for check-clean-resolve.sh. Uses a stub gradlew, so no network or Android SDK needed.
+# Tests for check-clean-resolve.sh. Uses stub gradlew and swift, so no network, Xcode or Android SDK needed.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,7 +40,7 @@ expect() {
   local want="$1" desc="$2"
   shift 2
   local rc=0
-  env -u EDGEKERNEL_CORE_PATH "$@" bash "$CHECK" >"${TMP}/out.log" 2>&1 || rc=$?
+  env -u EDGEKERNEL_CORE_PATH "$@" bash "$CHECK" "${PLATFORM:-android}" >"${TMP}/out.log" 2>&1 || rc=$?
   if { [[ "$want" == pass ]] && [[ $rc -eq 0 ]]; } || { [[ "$want" == fail ]] && [[ $rc -ne 0 ]]; }; then
     pass_count=$((pass_count + 1))
   else
@@ -57,6 +57,22 @@ expect fail "dependency printed FAILED but Gradle exited 0" GRADLEW="$unresolved
 expect fail "no edge-kernel module in the graph" GRADLEW="$nocore" SETTINGS_FILE="$settings_ok"
 expect fail "settings read mavenLocal" GRADLEW="$central" SETTINGS_FILE="$settings_local"
 expect fail "override env var is set" GRADLEW="$central" SETTINGS_FILE="$settings_ok" EDGEKERNEL_CORE_PATH=/tmp/core
+
+# iOS: a stub swift prints the dependency tree that `show-dependencies --format json` gives.
+pbx_ok="${TMP}/ok.pbxproj"
+printf 'relativePath = EdgeKernel;\n' >"$pbx_ok"
+pbx_local="${TMP}/local.pbxproj"
+printf 'relativePath = ../../../edge-kernel-core/platforms/ios/EdgeKernelCore;\n' >"$pbx_local"
+sw_release="$(stub sw_release 0 '"url": "https://github.com/bgaurav7/edge-kernel-core",' '"version": "0.1.0",')"
+sw_path="$(stub sw_path 0 '"url": "/work/edge-kernel-core/platforms/ios/EdgeKernelCore",' '"version": "unspecified",')"
+sw_broken="$(stub sw_broken 1 'error: no versions match')"
+
+PLATFORM=ios
+expect pass "iOS: core comes from the release" SWIFT="$sw_release" PBXPROJ="$pbx_ok"
+expect fail "iOS: core resolved from a local path" SWIFT="$sw_path" PBXPROJ="$pbx_ok"
+expect fail "iOS: resolution fails" SWIFT="$sw_broken" PBXPROJ="$pbx_ok"
+expect fail "iOS: demo project points at a local core" SWIFT="$sw_release" PBXPROJ="$pbx_local"
+expect fail "iOS: override env var is set" SWIFT="$sw_release" PBXPROJ="$pbx_ok" EDGEKERNEL_CORE_PATH=/tmp/core
 
 if [[ $fail -ne 0 ]]; then
   exit 1

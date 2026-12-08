@@ -25,12 +25,27 @@ jobs:
       - name: Test the clean-resolve check
         run: scripts/test-check-clean-resolve.sh
 
-      # Fails until edge-kernel-core is on Maven Central at the pinned version.
       - name: Resolve core with an empty Gradle home
         run: scripts/check-clean-resolve.sh
 
       - name: Unit tests
         run: scripts/test-android.sh
 
-  # No iOS job yet: the Swift package still points at a local core checkout.
-  # It follows when the package moves to the release URL.
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve core with an empty SwiftPM cache
+        run: scripts/check-clean-resolve.sh ios
+
+      - name: Unit tests
+        run: scripts/test-ios.sh
+
+      - name: Build the demo
+        run: >-
+          xcodebuild -project platforms/ios/EdgeKernelDemo.xcodeproj -scheme EdgeKernelDemo
+          -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build

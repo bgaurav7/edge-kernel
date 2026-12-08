@@ -1,5 +1,5 @@
 # EdgeKernel orchestration SDK — run from repo root.
-# Native AARs / xcframeworks / models: build in sibling edge-kernel-core (CORE_ROOT).
+# Core libraries come from its releases; model files come from a sibling edge-kernel-core (CORE_ROOT).
 SHELL := /bin/bash
 
 CORE_ROOT ?= $(abspath $(CURDIR)/../edge-kernel-core)
@@ -43,8 +43,7 @@ help:
 	@echo "  make test a           Android: JUnit + JaCoCo line coverage report"
 	@echo "  make test i           iOS: xcodebuild test + EdgeKernel target coverage"
 	@echo ""
-	@echo "  Prereqs (in edge-kernel-core): make platform a|i, make download-model <id>"
-	@echo "  iOS tests need: cd edge-kernel-core && make platform i"
+	@echo "  make dev needs a model: in edge-kernel-core, make download-model <id>"
 	@echo "  Default model: $(MODEL_ID); override: make dev a m=gemma-3-1b"
 	@echo "  CORE_ROOT=$(CORE_ROOT)"
 	@echo ""
@@ -105,13 +104,11 @@ dev: _check-core-root
 	  exit 1; \
 	fi
 
-# Android tests resolve core from Maven Central and need no core checkout.
-# iOS tests still use the local core path until the iOS package moves to the release (M2 T2).
+# Tests resolve core from its releases and need no core checkout.
 test:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
-	if [ -z "$$_a" ] || [ -n "$$_i" ]; then $(MAKE) --no-print-directory _check-core-root || exit 1; fi; \
-	_run_a() { CORE_ROOT="$(CORE_ROOT)" bash "$(CURDIR)/scripts/test-android.sh"; }; \
-	_run_i() { CORE_ROOT="$(CORE_ROOT)" bash "$(CURDIR)/scripts/test-ios.sh"; }; \
+	_run_a() { bash "$(CURDIR)/scripts/test-android.sh"; }; \
+	_run_i() { bash "$(CURDIR)/scripts/test-ios.sh"; }; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then \
 	  _run_a && _run_i; \
 	elif [ -n "$$_a" ]; then \

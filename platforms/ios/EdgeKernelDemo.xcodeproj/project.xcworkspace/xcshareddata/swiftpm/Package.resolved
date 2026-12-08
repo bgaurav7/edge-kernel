@@ -1,0 +1,15 @@
+{
+  "originHash" : "8fd172b1c066c8c30f191a745191a8fc575b2fbc5c7fde1473da2471d7da62b8",
+  "pins" : [
+    {
+      "identity" : "edge-kernel-core",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/bgaurav7/edge-kernel-core",
+      "state" : {
+        "revision" : "9c49a458e9a549d4d2b2f65128cead31787c656a",
+        "version" : "0.1.0"
+      }
+    }
+  ],
+  "version" : 3
+}

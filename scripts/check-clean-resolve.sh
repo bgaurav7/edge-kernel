@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Check that the SDK resolves edge-kernel-core the way users do: from Maven Central, with an
-# empty Gradle home and no local override. Fails if anything resolves from a local path.
+# Check that the SDK resolves edge-kernel-core the way users do, with empty caches and no local
+# override: Android from Maven Central, iOS from the GitHub release. Fails if anything resolves
+# from a local path.
 #
-# Android only. The iOS check (fresh SwiftPM cache, release zips) is not implemented yet and
-# is reported as NOT RUN.
+# Usage: check-clean-resolve.sh [android|ios]   (default: android; iOS needs macOS)
 #
-# Env (for tests): GRADLEW, SETTINGS_FILE.
+# Env (for tests): GRADLEW, SETTINGS_FILE, SWIFT, PBXPROJ.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,9 +19,29 @@ die() {
   exit 1
 }
 
+platform="${1:-android}"
+[[ "$platform" == android || "$platform" == ios ]] || die "unknown platform: ${platform}"
+
 # 1. No local override is active.
 if [[ -n "${EDGEKERNEL_CORE_PATH:-}" ]]; then
   die "EDGEKERNEL_CORE_PATH is set; unset it to test what users get"
+fi
+
+if [[ "$platform" == ios ]]; then
+  PBXPROJ="${PBXPROJ:-${ROOT}/platforms/ios/EdgeKernelDemo.xcodeproj/project.pbxproj}"
+  if grep -q 'relativePath = .*edge-kernel-core' "$PBXPROJ"; then
+    die "${PBXPROJ} points at a local core"
+  fi
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  swiftpm=("${SWIFT:-swift}" package --package-path "${ROOT}/platforms/ios/EdgeKernel"
+    --scratch-path "${tmp}/scratch" --cache-path "${tmp}/cache")
+  # resolve downloads the release zips and checks their checksums.
+  "${swiftpm[@]}" resolve >"${tmp}/resolve.log" 2>&1 || { tail -20 "${tmp}/resolve.log" >&2; die "SwiftPM could not resolve"; }
+  "${swiftpm[@]}" show-dependencies --format json >"${tmp}/deps.json" 2>"${tmp}/deps.err" || { cat "${tmp}/deps.err" >&2; die "could not list dependencies"; }
+  grep -q '"url": "https://github.com/bgaurav7/edge-kernel-core"' "${tmp}/deps.json" || die "core did not come from the GitHub release"
+  printf 'check-clean-resolve: iOS OK (empty SwiftPM cache, no override)\n'
+  exit 0
 fi
 
 # 2. The build never reads mavenLocal.
@@ -60,4 +80,4 @@ if ! grep -q 'io.github.bgaurav7.edgekernel:edge-kernel-' "$log"; then
 fi
 
 printf 'check-clean-resolve: Android OK (empty Gradle home, no override)\n'
-printf 'check-clean-resolve: iOS NOT RUN (check not implemented yet)\n'
+printf 'check-clean-resolve: iOS not checked here (run with: ios)\n'

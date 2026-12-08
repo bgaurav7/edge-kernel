@@ -71,10 +71,10 @@ For on-device LiteRT-LM inference, add the optional AAR
 ```
 
 Link native layers via `EdgeKernelCoreKit` / `EdgeKernelAIKit` from
-`edge-kernel-core` (see [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for link vs
+`https://github.com/bgaurav7/edge-kernel-core` at `0.1.0` (see [`docs/quickstart-ios.md`](docs/quickstart-ios.md) for link vs
 `import` rules).
 
-> Requires **iOS 17+** and **Swift 6**.
+> Requires **iOS 26.2+** and **Swift 6**.
 
 ---
 
