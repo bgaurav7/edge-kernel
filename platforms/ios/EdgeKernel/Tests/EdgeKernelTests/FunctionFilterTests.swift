@@ -7,9 +7,9 @@ private final class Runs: @unchecked Sendable {
     var seen: [String] = []
 }
 
-private func agent(_ runs: Runs, _ filters: [FunctionFilter]) throws -> ChatCompletionAgent {
+private func agent(_ runs: Runs, _ filters: [FunctionFilter], finishReason: FinishReason = .stop) throws -> ChatCompletionAgent {
     let connector = ScriptedChatConnector(
-        makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Mail.send", arguments: ["to": "a"])]),
+        makeInferenceResult(finishReason: finishReason, toolCalls: [ToolCall(id: "c1", name: "Mail.send", arguments: ["to": "a"])]),
         makeInferenceResult(text: "done")
     )
     let plugin = Plugin(name: "Mail", description: "Mail")
@@ -83,10 +83,11 @@ struct FunctionFilterTests {
     @Test("filters also guard streaming")
     func streaming() async throws {
         let runs = Runs()
-        let guarded = try agent(runs, [{ _, _ in .failure("not approved") }])
+        let guarded = try agent(runs, [{ _, _ in .failure("not approved") }], finishReason: .toolCall)
 
         for try await _ in guarded.invokeStreaming(userMessage: "send it") {}
 
         #expect(runs.arguments.isEmpty)
+        #expect(guarded.history.messages.contains { $0.toolResults.contains { $0.content.contains("not approved") } })
     }
 }
