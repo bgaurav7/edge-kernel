@@ -6,12 +6,16 @@ import io.github.bgaurav7.edgekernel.connectors.EmbeddingConnector
 import io.github.bgaurav7.edgekernel.connectors.StreamingListener
 import io.github.bgaurav7.edgekernel.history.ChatHistory
 import io.github.bgaurav7.edgekernel.plugins.PluginRegistry
+import io.github.bgaurav7.edgekernel.plugins.FunctionFilter
 import io.github.bgaurav7.edgekernel.plugins.FunctionResult
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 
-class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
+class AutoFunctionCalling(
+    val maxIterations: Int = DEFAULT_MAX_ITERATIONS,
+    val filters: List<FunctionFilter> = emptyList(),
+) {
 
     data class Outcome(
         val text: String,
@@ -132,16 +136,7 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
         history.addAssistantWithToolCallsMessage(toolCalls, content)
 
         for (call in toolCalls) {
-            val functionResult = try {
-                val (pluginName, functionName) = parseToolName(call.name)
-                plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(call.arguments)
-                    ?: FunctionResult.Error(
-                        "Plugin or function not found: '${call.name}'. " +
-                            "Ensure the plugin is registered with KernelBuilder.withPlugin()."
-                    )
-            } catch (e: Exception) {
-                FunctionResult.Error(e.message ?: "Unknown error")
-            }
+            val functionResult = invokeWithFilters(call, plugins)
 
             val resultText = when (functionResult) {
                 is FunctionResult.Success -> functionResult.value
@@ -153,6 +148,30 @@ class AutoFunctionCalling(val maxIterations: Int = DEFAULT_MAX_ITERATIONS) {
             history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)
         }
         return records
+    }
+
+    private fun invokeWithFilters(call: ToolCall, plugins: PluginRegistry): FunctionResult {
+        fun runFunction(target: ToolCall): FunctionResult = try {
+            val (pluginName, functionName) = parseToolName(target.name)
+            plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(target.arguments)
+                ?: FunctionResult.Error(
+                    "Plugin or function not found: '${target.name}'. " +
+                        "Ensure the plugin is registered with KernelBuilder.withPlugin()."
+                )
+        } catch (e: Exception) {
+            FunctionResult.Error(e.message ?: "Unknown error")
+        }
+
+        var next: (ToolCall) -> FunctionResult = ::runFunction
+        for (filter in filters.reversed()) {
+            val inner = next
+            next = { target -> filter.invoke(target, inner) }
+        }
+        return try {
+            next(call)
+        } catch (e: Exception) {
+            FunctionResult.Error(e.message ?: "Unknown error")
+        }
     }
 
     private fun buildToolDefinitions(plugins: PluginRegistry): List<ToolDefinition> =

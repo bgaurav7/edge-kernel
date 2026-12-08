@@ -50,7 +50,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
             )
         }
 
-        let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
+        let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations, filters: kernel.functionFilters)
         let outcome = try afc.execute(
             history: history,
             connector: connector,
@@ -140,7 +140,7 @@ public final class ChatCompletionAgent: @unchecked Sendable {
 
         let source: AsyncThrowingStream<StreamingChunk, Error>
         if pluginsEnabled {
-            let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations)
+            let afc = AutoFunctionCalling(maxIterations: options.maxToolIterations, filters: kernel.functionFilters)
             source = afc.executeStreaming(history: history, connector: connector, plugins: registry, settings: options.executionSettings, logAccumulator: streamLog)
         } else {
             source = try connector.runCompletionStreaming(history: history.messages, settings: options.executionSettings)

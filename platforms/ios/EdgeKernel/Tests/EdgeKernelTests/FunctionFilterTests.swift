@@ -85,9 +85,9 @@ struct FunctionFilterTests {
         let runs = Runs()
         let guarded = try agent(runs, [{ _, _ in .failure("not approved") }], finishReason: .toolCall)
 
-        for try await _ in guarded.invokeStreaming(userMessage: "send it") {}
+        for try await _ in try guarded.invokeStreaming(userMessage: "send it") {}
 
         #expect(runs.arguments.isEmpty)
-        #expect(guarded.history.messages.contains { $0.toolResults.contains { $0.content.contains("not approved") } })
+        #expect(guarded.history.messages.contains { $0.toolResults.contains { $0.result.contains("not approved") } })
     }
 }

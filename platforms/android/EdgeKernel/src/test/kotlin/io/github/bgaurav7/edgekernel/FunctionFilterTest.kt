@@ -91,6 +91,6 @@ class FunctionFilterTest {
         agent.invokeStreaming("send it").collect { }
 
         assertTrue(ran.isEmpty())
-        assertTrue(agent.history.messages.any { m -> m.toolResults.any { it.content.contains("not approved") } })
+        assertTrue(agent.history.messages.any { m -> m.toolResults.any { it.result.contains("not approved") } })
     }
 }

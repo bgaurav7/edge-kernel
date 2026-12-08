@@ -13,8 +13,11 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         public let thinkingContent: String?
     }
 
-    public init(maxIterations: Int = defaultMaxIterations) {
+    public let filters: [FunctionFilter]
+
+    public init(maxIterations: Int = defaultMaxIterations, filters: [FunctionFilter] = []) {
         self.maxIterations = maxIterations
+        self.filters = filters
     }
 
     public func execute(
@@ -140,21 +143,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         var records: [ToolCallRecord] = []
 
         for call in toolCalls {
-            let functionResult: FunctionResult
-            do {
-                let (pluginName, functionName) = parseToolName(call.name)
-                if let plugin = plugins.getPlugin(named: pluginName),
-                   let function = plugin.functions[functionName] {
-                    functionResult = try function.invoke(arguments: call.arguments)
-                } else {
-                    functionResult = .failure(
-                        "Plugin or function not found: '\(call.name)'. " +
-                            "Ensure the plugin is registered via KernelBuilder.withPlugin()."
-                    )
-                }
-            } catch {
-                functionResult = .failure(error.localizedDescription)
-            }
+            let functionResult = invokeWithFilters(call, plugins: plugins)
 
             let resultText: String
             let isError: Bool
@@ -177,6 +166,36 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             )
         }
         return records
+    }
+
+    private func invokeWithFilters(_ call: ToolCall, plugins: PluginRegistry) -> FunctionResult {
+        func runFunction(_ target: ToolCall) throws -> FunctionResult {
+            do {
+                let (pluginName, functionName) = parseToolName(target.name)
+                if let plugin = plugins.getPlugin(named: pluginName),
+                   let function = plugin.functions[functionName] {
+                    return try function.invoke(arguments: target.arguments)
+                } else {
+                    return .failure(
+                        "Plugin or function not found: '\(target.name)'. " +
+                            "Ensure the plugin is registered via KernelBuilder.withPlugin()."
+                    )
+                }
+            } catch {
+                return .failure(error.localizedDescription)
+            }
+        }
+
+        var next: (ToolCall) throws -> FunctionResult = runFunction
+        for filter in filters.reversed() {
+            let inner = next
+            next = { target throws in try filter(target, inner) }
+        }
+        do {
+            return try next(call)
+        } catch {
+            return .failure(error.localizedDescription)
+        }
     }
 
     private func buildToolDefinitions(plugins: PluginRegistry) -> [ToolDefinition] {

@@ -56,7 +56,10 @@ class ChatCompletionAgent(
             )
         }
 
-        val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
+        val afc = AutoFunctionCalling(
+            maxIterations = options.maxToolIterations,
+            filters = kernel.functionFilters,
+        )
         val outcome = afc.execute(
             history = history,
             connector = connector,
@@ -135,7 +138,10 @@ class ChatCompletionAgent(
         val pluginsEnabled = !registry.isEmpty
 
         val source = if (pluginsEnabled) {
-            val afc = AutoFunctionCalling(maxIterations = options.maxToolIterations)
+            val afc = AutoFunctionCalling(
+                maxIterations = options.maxToolIterations,
+                filters = kernel.functionFilters,
+            )
             afc.executeStreaming(history = history, connector = connector, plugins = registry, settings = options.executionSettings, outLog = streamLog)
         } else {
             connector.runCompletionStreamingFlow(history.messages, options.executionSettings)
