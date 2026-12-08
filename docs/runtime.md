@@ -36,7 +36,7 @@ AgentThread(runtime, modelPath).use { thread ->
 let thread = AgentThread(runtime: runtime, modelPath: modelPath)
 defer { thread.close() }
 let connector = LiteRtLm.makeChatCompletion(session: thread.session, settings: aiSettings)
-let kernel = Kernel.builder().withChatCompletion(connector).build()
+let kernel = try Kernel.builder().withChatCompletion(connector).build()
 _ = try ChatCompletionAgent(kernel: kernel, history: thread.history).invoke(userMessage: "Hello")
 ```
 
