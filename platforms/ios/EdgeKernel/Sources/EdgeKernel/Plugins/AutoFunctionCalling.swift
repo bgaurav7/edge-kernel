@@ -143,7 +143,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         var records: [ToolCallRecord] = []
 
         for call in toolCalls {
-            let functionResult = invokeWithFilters(call, plugins: plugins)
+            let functionResult = try invokeWithFilters(call, plugins: plugins)
 
             let resultText: String
             let isError: Bool
@@ -168,7 +168,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         return records
     }
 
-    private func invokeWithFilters(_ call: ToolCall, plugins: PluginRegistry) -> FunctionResult {
+    private func invokeWithFilters(_ call: ToolCall, plugins: PluginRegistry) throws -> FunctionResult {
         func runFunction(_ target: ToolCall) throws -> FunctionResult {
             do {
                 let (pluginName, functionName) = parseToolName(target.name)
@@ -193,6 +193,8 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         }
         do {
             return try next(call)
+        } catch let cancellation as CancellationError {
+            throw cancellation
         } catch {
             return .failure(error.localizedDescription)
         }

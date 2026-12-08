@@ -10,6 +10,7 @@ import io.github.bgaurav7.edgekernel.plugins.Plugin
 import io.github.bgaurav7.edgekernel.plugins.kernelFunction
 import io.github.bgaurav7.edgekernel.testing.ScriptedChatConnector
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -75,6 +76,26 @@ class FunctionFilterTest {
 
         assertEquals(mapOf("to" to "b"), ran.single())
         assertEquals("redacted", response.toolCallLog.single().result)
+    }
+
+    @Test
+    fun `a filter that edits the call in place does not change the record`() {
+        val response = agent(FunctionFilter { call, next ->
+            call.id = "changed"
+            call.name = "Other.name"
+            next(ToolCall(call.id, "Mail.send", call.arguments))
+        }).invoke("send it")
+
+        assertEquals("c1", response.toolCallLog.single().call.id)
+        assertEquals("Mail.send", response.toolCallLog.single().call.name)
+    }
+
+    @Test
+    fun `a filter that is cancelled stops the invoke`() {
+        val agent = agent(FunctionFilter { _, _ -> throw kotlin.coroutines.cancellation.CancellationException("stop") })
+
+        assertThrows(kotlin.coroutines.cancellation.CancellationException::class.java) { agent.invoke("send it") }
+        assertTrue(ran.isEmpty())
     }
 
     @Test

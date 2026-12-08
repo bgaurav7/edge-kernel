@@ -9,6 +9,7 @@ import io.github.bgaurav7.edgekernel.plugins.PluginRegistry
 import io.github.bgaurav7.edgekernel.plugins.FunctionFilter
 import io.github.bgaurav7.edgekernel.plugins.FunctionResult
 import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 
@@ -168,7 +169,10 @@ class AutoFunctionCalling(
             next = { target -> filter.invoke(target, inner) }
         }
         return try {
-            next(call)
+            // A copy: ToolCall is mutable, and history must keep what the model asked for.
+            next(ToolCall(call.id, call.name, call.arguments.toMap()))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             FunctionResult.Error(e.message ?: "Unknown error")
         }

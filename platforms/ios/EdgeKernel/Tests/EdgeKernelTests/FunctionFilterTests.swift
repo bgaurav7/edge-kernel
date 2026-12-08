@@ -80,6 +80,15 @@ struct FunctionFilterTests {
         #expect(response.toolCallLog.first?.result == "redacted")
     }
 
+    @Test("a filter that is cancelled stops the invoke")
+    func cancelled() throws {
+        let runs = Runs()
+        let cancelling = try agent(runs, [{ _, _ in throw CancellationError() }])
+
+        #expect(throws: CancellationError.self) { try cancelling.invoke(userMessage: "send it") }
+        #expect(runs.arguments.isEmpty)
+    }
+
     @Test("filters also guard streaming")
     func streaming() async throws {
         let runs = Runs()
