@@ -20,6 +20,35 @@ let result = runtime.withSession(modelPath: "model.litertlm") { handle in
 }
 ```
 
+## Threads
+
+`AgentThread` is one conversation: a session and its history. Several threads can share a process; each keeps its own messages.
+
+```kotlin
+AgentThread(runtime, modelPath).use { thread ->
+    val connector = LiteRtLm.makeChatCompletion(thread.session, aiSettings)
+    val kernel = Kernel.builder().withChatCompletion(connector).build()
+    ChatCompletionAgent(kernel, history = thread.history).invoke("Hello")
+}
+```
+
+```swift
+let thread = AgentThread(runtime: runtime, modelPath: modelPath)
+defer { thread.close() }
+let connector = LiteRtLm.makeChatCompletion(session: thread.session, settings: aiSettings)
+let kernel = Kernel.builder().withChatCompletion(connector).build()
+_ = try ChatCompletionAgent(kernel: kernel, history: thread.history).invoke(userMessage: "Hello")
+```
+
+- `thread.cancel()` stops requests made through `thread.session` only.
+- The runtime keeps at most three models loaded (`LiteRtLmEnginePool` in core); close threads you are done with.
+
+## Device state
+
+Read it from `EdgeKernelRuntime.getRuntime().diagnostics.getSnapshot()`: thermal throttling, memory pressure, battery, background. Limits cannot be set from Kotlin or Swift.
+
+## Rules
+
 - `withSession` closes the session when the block returns or throws. On iOS it also closes if the handle was kept.
 - `SessionHandle.close()` closes once. Closing again does nothing.
 - `SessionOptions`: `priority` (REALTIME, INTERACTIVE, BACKGROUND), `tag` (a label in diagnostics), `backgroundExecution`, `agentScopeTag`. There is no keep-alive option: models are kept until the pool needs room.

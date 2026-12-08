@@ -17,8 +17,8 @@ class ChatCompletionAgent(
     val kernel: Kernel,
     val name: String = "Agent",
     val instructions: String = "",
+    val history: ChatHistory = ChatHistory(),
 ) {
-    val history = ChatHistory()
     private var cachedModelInfo: ModelInfo? = null
 
     var lastToolCallLog: List<ToolCallRecord> = emptyList()

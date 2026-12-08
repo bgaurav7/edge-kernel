@@ -5,14 +5,15 @@ public final class ChatCompletionAgent: @unchecked Sendable {
     public let kernel: Kernel
     public let name: String
     public let instructions: String
-    public let history = ChatHistory()
+    public let history: ChatHistory
     
     private let cachedModelInfo = Locked<ModelInfo?>(nil)
     private let lastToolLog = Locked<[ToolCallRecord]>([])
 
     public var lastToolCallLog: [ToolCallRecord] { lastToolLog.value }
 
-    public init(kernel: Kernel, name: String = "Agent", instructions: String = "") {
+    public init(kernel: Kernel, name: String = "Agent", instructions: String = "", history: ChatHistory = ChatHistory()) {
+        self.history = history
         self.kernel = kernel
         self.name = name
         self.instructions = instructions
