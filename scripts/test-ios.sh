@@ -104,6 +104,12 @@ set -e
 print_ios_summary "$RESULT_BUNDLE" "$_xcode_rc" "$_log"
 
 printf '%s\n' "Running sample app logic tests (SampleKit)"
-(cd "${ROOT}/platforms/ios/SampleKit" && xcodebuild test -quiet -scheme SampleKit \
-  -destination "platform=iOS Simulator,id=${SIM_UDID}") || _xcode_rc=1
+_kit_log="${LOG_DIR}/${_ts}_samplekit.log"
+(cd "${ROOT}/platforms/ios/SampleKit" && xcodebuild test -scheme SampleKit \
+  -destination "platform=iOS Simulator,id=${SIM_UDID}" >"$_kit_log" 2>&1) || {
+  _xcode_rc=1
+  printf '%s\n' "SampleKit tests failed. Last lines of ${_kit_log}:" >&2
+  grep -E 'error:|✘|Fatal|Crash|crash' "$_kit_log" | head -30 >&2 || true
+  tail -40 "$_kit_log" >&2
+}
 exit "$_xcode_rc"
