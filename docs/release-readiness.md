@@ -139,7 +139,9 @@ Legacy SDK types (`ChatMessageContent`, `StreamingChunk`, `ModelMetadata`) were 
 
 ---
 
-## Sample App Polish
+## Demo App Polish
+
+Recorded on the old demo apps, before they became the sample apps. Not re-run on the sample.
 
 | Item | Android | iOS |
 |---|---|---|

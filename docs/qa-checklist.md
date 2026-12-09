@@ -120,7 +120,9 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 ---
 
-## Sample App — Android
+## Demo App — Android
+
+Recorded on the old demo apps, before they became the sample apps. Not re-run on the sample.
 
 | Scenario | Result |
 |---|---|
@@ -140,7 +142,9 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 ---
 
-## Sample App — iOS
+## Demo App — iOS
+
+Recorded on the old demo apps, before they became the sample apps. Not re-run on the sample.
 
 | Scenario | Result |
 |---|---|
