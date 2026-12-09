@@ -57,6 +57,11 @@ final class BackendsViewModel {
 
     private func measure(_ backend: AiAccelerator, model: inout String) async -> BackendResult {
         let name = Self.name(backend)
+        // The GPU and NPU delegates crash natively on the iOS simulator (a null dereference no catch can stop), so
+        // they are reported as unavailable there. On a real iPhone they run; that is not verified yet.
+        if Self.isSimulator, backend == .gpu || backend == .npu {
+            return BackendResult(backend: name, available: false, error: "not supported on the iOS simulator")
+        }
         do {
             let connector = connectorFor(backend)
             if model.isEmpty { model = try connector.fetchModelInfo().modelId }
@@ -73,6 +78,8 @@ final class BackendsViewModel {
             return BackendResult(backend: name, available: false, error: error.localizedDescription)
         }
     }
+
+    private static var isSimulator: Bool { ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] != nil }
 
     private static func name(_ a: AiAccelerator) -> String {
         switch a {

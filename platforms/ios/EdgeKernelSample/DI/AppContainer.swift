@@ -81,8 +81,10 @@ final class AppContainer {
         guard let performance = try? PerformanceViewModel(connector: chatConnector, history: history) else { return nil }
         // A fresh session on one accelerator, for the Backends screen. Building it does not fail when the accelerator
         // is missing; the first generation does, and the screen shows that as "unavailable".
+        let backendThreads = BackendThreads()
         let backends = BackendsViewModel(connectorFor: { accelerator in
             let thread = AgentThread(runtime: EdgeKernelRuntime.getRuntime(), modelPath: modelPath)
+            backendThreads.keep(thread) // the session ends with its thread, so the thread must outlive the connector
             var settings = AiSettings(modelPath: modelPath)
             settings.accelerator = accelerator
             settings.allowFallback = accelerator == .auto // a named backend that cannot run must fail, not quietly run on another one
@@ -102,5 +104,17 @@ final class AppContainer {
 
     static func stagingErrorMessage() -> String {
         ModelNotStagedError(relativePath: ModelPathResolver.defaultModelRelative).localizedDescription
+    }
+}
+
+/// Holds the Backends screen's current thread. Only one model session lives at a time: the previous thread is
+/// dropped before the next backend starts, because a second live session on the model crashes the native layer.
+private final class BackendThreads: @unchecked Sendable {
+    private var threads: [AgentThread] = []
+    private let lock = NSLock()
+
+    func keep(_ thread: AgentThread) {
+        lock.lock(); defer { lock.unlock() }
+        threads = [thread]
     }
 }
