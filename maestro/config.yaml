@@ -3,5 +3,7 @@ flows:
   - tabs.yaml
   - chat.yaml
   - structured.yaml
+  - vision.yaml
+  - audio.yaml
   - tools-decline.yaml
   - tools-allow.yaml

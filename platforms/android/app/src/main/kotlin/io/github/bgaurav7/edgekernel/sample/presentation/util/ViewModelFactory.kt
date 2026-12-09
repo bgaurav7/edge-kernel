@@ -33,7 +33,7 @@ class ViewModelFactory(
                 StructuredViewModel(connector = container.chatConnector) as T
             }
             modelClass.isAssignableFrom(MediaViewModel::class.java) -> {
-                MediaViewModel(connector = container.chatConnector) as T
+                MediaViewModel(connector = { container.mediaConnector }) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

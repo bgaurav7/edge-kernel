@@ -34,8 +34,8 @@ data class MediaUiState(
 )
 
 /** One image or clip plus a question. One instance per screen; the screen sets the attachment kind. */
-class MediaViewModel(connector: ChatCompletionConnector) : ViewModel() {
-    private val kernel = Kernel.builder().withChatCompletion(connector).build()
+class MediaViewModel(connector: () -> ChatCompletionConnector) : ViewModel() {
+    private val kernel by lazy { Kernel.builder().withChatCompletion(connector()).build() } // first ask, off the main thread
     private val recorder = PcmRecorder()
     private var revision = 0 // bumped on every attach, so an answer for a replaced attachment is dropped
     private val _state = MutableStateFlow(MediaUiState(question = ""))

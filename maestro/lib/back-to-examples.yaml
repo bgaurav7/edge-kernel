@@ -1,0 +1,14 @@
+# From an open example back to the list. Android: system back (its "Examples" text also matches the tab).
+# iOS: the navigation bar's back button.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Examples"
