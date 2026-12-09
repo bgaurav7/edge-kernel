@@ -8,10 +8,12 @@ import io.github.bgaurav7.edgekernel.connectors.EmbeddingConnector
 import io.github.bgaurav7.edgekernel.connectors.StreamingListener
 import io.github.bgaurav7.edgekernel.plugins.PluginRegistry
 import io.github.bgaurav7.edgekernel.plugins.Plugin
+import io.github.bgaurav7.edgekernel.plugins.FunctionFilter
 
 class Kernel(
     val services: ServiceRegistry,
     val plugins: PluginRegistry,
+    val functionFilters: List<FunctionFilter> = emptyList(),
 ) {
     fun <T : Any> getService(serviceClass: Class<T>): T? = services.getOrNull(serviceClass)
 

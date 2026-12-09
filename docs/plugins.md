@@ -102,7 +102,7 @@ val kernel = Kernel.builder()
 ### iOS
 
 ```swift
-let kernel = Kernel.builder()
+let kernel = try Kernel.builder()
     .withChatCompletion(connector)
     .withPlugin(weatherPlugin)
     .withPlugin(calendarPlugin)
@@ -144,6 +144,46 @@ print(response.text)
 for record in response.toolCallLog {
     print("\(record.call.name)(\(record.call.arguments)) → \(record.result)")
 }
+```
+
+---
+
+## Function filters
+
+Register a `FunctionFilter` to approve, block, log or rewrite a tool call before
+the model's requested function runs. The first registered filter is the outermost.
+A filter that never calls `next` blocks the function; a filter that throws fails
+closed with an error result. History and `ToolCallRecord` keep the original call
+(id, name) with the final result. Filters also guard streaming invokes.
+
+```kotlin
+// Android — approval gate
+val approvalFilter = FunctionFilter { call, next ->
+    if (!userApproved(call)) {
+        return@FunctionFilter FunctionResult.Error("not approved by user")
+    }
+    next(call)
+}
+
+val kernel = Kernel.builder()
+    .withChatCompletion(connector)
+    .withPlugin(mailPlugin)
+    .withFunctionFilter(approvalFilter)
+    .build()
+```
+
+```swift
+// iOS — approval gate
+let approvalFilter: FunctionFilter = { call, next in
+    guard userApproved(call) else { return .failure("not approved by user") }
+    return try next(call)
+}
+
+let kernel = try Kernel.builder()
+    .withChatCompletion(connector)
+    .withPlugin(mailPlugin)
+    .withFunctionFilter(approvalFilter)
+    .build()
 ```
 
 ---

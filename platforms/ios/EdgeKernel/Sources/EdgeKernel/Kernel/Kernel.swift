@@ -4,10 +4,12 @@ import EdgeKernelCoreKit
 public final class Kernel: @unchecked Sendable {
     private let services: ServiceRegistry
     public let plugins: PluginRegistry
+    public let functionFilters: [FunctionFilter]
 
-    public init(services: ServiceRegistry, plugins: PluginRegistry) {
+    public init(services: ServiceRegistry, plugins: PluginRegistry, functionFilters: [FunctionFilter] = []) {
         self.services = services
         self.plugins = plugins
+        self.functionFilters = functionFilters
     }
 
     public static func builder() -> KernelBuilder {

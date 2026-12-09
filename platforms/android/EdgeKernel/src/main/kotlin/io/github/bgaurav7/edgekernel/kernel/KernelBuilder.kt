@@ -6,11 +6,13 @@ import io.github.bgaurav7.edgekernel.connectors.EmbeddingConnector
 import io.github.bgaurav7.edgekernel.connectors.MemoryStore
 import io.github.bgaurav7.edgekernel.plugins.PluginRegistry
 import io.github.bgaurav7.edgekernel.plugins.Plugin
+import io.github.bgaurav7.edgekernel.plugins.FunctionFilter
 
 class KernelBuilder {
     private val services = ServiceRegistry()
     private val plugins = PluginRegistry()
     private val pluginNames = mutableSetOf<String>()
+    private val functionFilters = mutableListOf<FunctionFilter>()
 
     fun withChatCompletion(connector: ChatCompletionConnector): KernelBuilder {
         services.register(ChatCompletionConnector::class.java, connector)
@@ -37,6 +39,11 @@ class KernelBuilder {
         return this
     }
 
+    fun withFunctionFilter(filter: FunctionFilter): KernelBuilder {
+        functionFilters.add(filter)
+        return this
+    }
+
     /**
      * @param allowMissingChatCompletion When true, builds without a [ChatCompletionConnector]
      *   (e.g. embedding-only kernels).
@@ -52,6 +59,6 @@ class KernelBuilder {
                 """.trimIndent()
             )
         }
-        return Kernel(services, plugins)
+        return Kernel(services, plugins, functionFilters.toList())
     }
 }
