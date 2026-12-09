@@ -46,6 +46,7 @@ android {
 
 dependencies {
     implementation(project(":EdgeKernel"))
+    implementation(project(":lab"))
     implementation(libs.edge.kernel.core)
     implementation(libs.edge.kernel.memory)
     implementation(libs.edge.kernel.ai)

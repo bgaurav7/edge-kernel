@@ -16,6 +16,8 @@ import io.github.bgaurav7.edgekernel.connectors.ChatCompletionConnector
 import io.github.bgaurav7.edgekernel.core.ai.AiAccelerator
 import io.github.bgaurav7.edgekernel.core.ai.AiHistoryOverflowPolicy
 import io.github.bgaurav7.edgekernel.core.ai.AiSettings
+import io.github.bgaurav7.edgekernel.lab.RunHistory
+import java.io.File
 import io.github.bgaurav7.edgekernel.core.ai.litertlm.LiteRtLm
 import io.github.bgaurav7.edgekernel.core.runtime.EdgeKernelRuntime
 import io.github.bgaurav7.edgekernel.runtime.AgentThread
@@ -23,7 +25,7 @@ import io.github.bgaurav7.edgekernel.sample.data.ChatThread
 
 class AppContainer(context: Context) {
 
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
     private val modelPath = stagedModelPath(appContext)
     val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 
@@ -64,6 +66,26 @@ class AppContainer(context: Context) {
         }
         LiteRtLm.makeChatCompletion(thread.session, settings) as ChatCompletionConnector
     }
+
+    // A fresh session on one accelerator, for the Backends screen. Building it does not fail when the accelerator is
+    // missing; the first generation does, and the screen shows that as "unavailable".
+    fun connectorFor(accelerator: AiAccelerator): ChatCompletionConnector {
+        LiteRtLmConnectorFactory.ensureNativeLibrariesLoaded()
+        val thread = AgentThread(EdgeKernelRuntime.getRuntime(), modelPath)
+        val settings = AiSettings(modelPath).apply {
+            this.accelerator = accelerator
+            allowFallback = accelerator == AiAccelerator.AUTO // a named backend that cannot run must fail, not quietly run on another one
+            waitTimeoutSeconds = 120
+            historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
+        }
+        return LiteRtLm.makeChatCompletion(thread.session, settings) as? ChatCompletionConnector
+            ?: throw IllegalStateException("${accelerator.name} is not available on this device")
+    }
+
+    /** Where EdgeMMEval is staged by hand: metadata.jsonl at the top, images/ and audio/ beside it. */
+    val evalDir: File = File(appContext.filesDir, "edgemmeval")
+
+    val history = RunHistory(File(appContext.filesDir, "lab-runs"))
 
     val chatRepository: ChatRepository = ChatRepositoryImpl(
         newThread = ::newChatThread,

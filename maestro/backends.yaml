@@ -1,0 +1,16 @@
+# Lab > Backends: the same run on CPU, GPU, NPU, AUTO. An unavailable backend is a row, not a failure.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Lab"
+- tapOn: "Backends"
+- tapOn: "Run backends"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 900000
+- assertVisible: "CPU.*"
+- assertVisible: "AUTO.*"
+- assertNotVisible: "(CPU|AUTO) +unavailable.*"
+- scrollUntilVisible:
+    element: "Share report.*"

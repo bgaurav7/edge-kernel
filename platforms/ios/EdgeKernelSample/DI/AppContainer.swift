@@ -2,6 +2,7 @@ import EdgeKernel
 import EdgeKernelAIKit
 import EdgeKernelMemoryKit
 import EdgeKernelCoreKit
+import EdgeKernelLab
 import Foundation
 import SampleKit
 
@@ -15,11 +16,22 @@ final class AppContainer {
     let structuredViewModel: StructuredViewModel
     let visionViewModel: MediaViewModel
     let audioViewModel: MediaViewModel
+    let performanceViewModel: PerformanceViewModel
+    let backendsViewModel: BackendsViewModel
+    let accuracyViewModel: AccuracyViewModel
+    let edgeEvalViewModel: EdgeEvalViewModel
+    let history: RunHistory
 
     private init(
         repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel,
-        vision: MediaViewModel, audio: MediaViewModel
+        vision: MediaViewModel, audio: MediaViewModel, performance: PerformanceViewModel,
+        backends: BackendsViewModel, accuracy: AccuracyViewModel, edgeEval: EdgeEvalViewModel, history: RunHistory
     ) {
+        performanceViewModel = performance
+        backendsViewModel = backends
+        accuracyViewModel = accuracy
+        edgeEvalViewModel = edgeEval
+        self.history = history
         toolsViewModel = tools
         structuredViewModel = structured
         visionViewModel = vision
@@ -65,12 +77,44 @@ final class AppContainer {
         guard let vision = try? MediaViewModel(connector: chatConnector, question: "What is in this image?"),
               let audio = try? MediaViewModel(connector: chatConnector, question: "What is said in this clip?")
         else { return nil }
+        let history = RunHistory(dir: ModelPathResolver.documentsURL.appendingPathComponent("lab-runs"))
+        guard let performance = try? PerformanceViewModel(connector: chatConnector, history: history) else { return nil }
+        // A fresh session on one accelerator, for the Backends screen. Building it does not fail when the accelerator
+        // is missing; the first generation does, and the screen shows that as "unavailable".
+        let backendThreads = BackendThreads()
+        let backends = BackendsViewModel(connectorFor: { accelerator in
+            let thread = AgentThread(runtime: EdgeKernelRuntime.getRuntime(), modelPath: modelPath)
+            backendThreads.keep(thread) // the session ends with its thread, so the thread must outlive the connector
+            var settings = AiSettings(modelPath: modelPath)
+            settings.accelerator = accelerator
+            settings.allowFallback = accelerator == .auto // a named backend that cannot run must fail, not quietly run on another one
+            settings.waitTimeoutSeconds = 120
+            settings.historyOverflowPolicy = .rollingWindow
+            return LiteRtLm.makeChatCompletion(session: thread.session, settings: settings)
+        }, history: history)
+        guard let accuracy = try? AccuracyViewModel(connector: chatConnector, history: history),
+              let edgeEval = try? EdgeEvalViewModel(
+                connector: chatConnector, dir: ModelPathResolver.documentsURL.appendingPathComponent("edgemmeval"), history: history)
+        else { return nil }
         return AppContainer(
             repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured,
-            vision: vision, audio: audio)
+            vision: vision, audio: audio, performance: performance,
+            backends: backends, accuracy: accuracy, edgeEval: edgeEval, history: history)
     }
 
     static func stagingErrorMessage() -> String {
         ModelNotStagedError(relativePath: ModelPathResolver.defaultModelRelative).localizedDescription
+    }
+}
+
+/// Holds the Backends screen's current thread. Only one model session lives at a time: the previous thread is
+/// dropped before the next backend starts, because a second live session on the model crashes the native layer.
+private final class BackendThreads: @unchecked Sendable {
+    private var threads: [AgentThread] = []
+    private let lock = NSLock()
+
+    func keep(_ thread: AgentThread) {
+        lock.lock(); defer { lock.unlock() }
+        threads = [thread]
     }
 }

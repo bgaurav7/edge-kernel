@@ -1,0 +1,12 @@
+# Lab > History: runs from the earlier Lab flows are listed and open as JSON. Run after them.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Lab"
+- tapOn: "History"
+- assertVisible: ".*:.*"
+- tapOn:
+    text: "accuracy:.*"
+- assertVisible: "Share report.*"
+- assertVisible: "Delete"

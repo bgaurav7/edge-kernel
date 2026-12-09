@@ -1,2 +1,7 @@
 litert-lm-kernel
 Copyright 2026 Gaurav Bansal
+
+mmlu_subset.json (platforms/*/ sample apps)
+100 multiple-choice questions, 5 in each of 20 subjects, in the MMLU format. Moved from edge-kernel-core
+samples/shared/datasets. Where the questions come from and their license are UNVERIFIED: no note was found
+in either repository. Resolve before the first public release of the sample apps.

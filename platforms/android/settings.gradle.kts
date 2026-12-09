@@ -24,6 +24,7 @@ dependencyResolutionManagement {
 rootProject.name = "EdgeKernel"
 include(":app")
 include(":EdgeKernel")
+include(":lab")
 
 // Opt-in local override: build against a core checkout instead of Maven Central.
 //   ./gradlew assembleDebug -Pedgekernel.corePath=/path/to/edge-kernel-core
