@@ -1,0 +1,5 @@
+# Flows for the sample apps. Both apps share one id. Run: scripts/maestro-sample.sh ios|android
+flows:
+  - tabs.yaml
+  - tools-decline.yaml
+  - tools-allow.yaml

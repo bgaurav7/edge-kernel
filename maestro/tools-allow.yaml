@@ -1,0 +1,14 @@
+# An allowed tool call runs: "edge" reversed is "egde".
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Tools"
+- tapOn: "Run"
+- extendedWaitUntil:
+    visible: "Run Echo.reverse\\?"
+    timeout: 180000
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: ".*→ egde.*"
+    timeout: 180000

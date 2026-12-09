@@ -1,0 +1,17 @@
+# Every tab opens with the model staged.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+- assertVisible: "Start a conversation"
+- tapOn: "Tools"
+- assertVisible: "Ask for something that needs a tool"
+- tapOn: "Lab"
+- assertVisible: "Performance"
+- assertVisible: "Backends"
+- assertVisible: "Accuracy"
+- tapOn: "Settings"
+- assertVisible: "Settings"
+- tapOn: "Info"
+- assertVisible: "Model"
