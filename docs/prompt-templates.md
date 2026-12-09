@@ -204,9 +204,9 @@ for try await chunk in stream where !chunk.isFinal {
 
 ---
 
-## Demo app — template picker
+## Sample app — template picker
 
-The demo app includes a built-in template picker (Settings tab → Template). Built-in
+The sample app includes a built-in template picker (Settings tab → Template). Built-in
 templates are defined in:
 
 - Android: `domain/templates/BuiltInTemplates.kt`

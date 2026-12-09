@@ -4,9 +4,9 @@ SHELL := /bin/bash
 
 CORE_ROOT ?= $(abspath $(CURDIR)/../edge-kernel-core)
 ANDROID_DIR := platforms/android
-IOS_DEMO_PROJECT := platforms/ios/EdgeKernelDemo.xcodeproj
-IOS_DEMO_SCHEME := EdgeKernelDemo
-IOS_DEMO_DERIVED := build/ios-demo
+IOS_SAMPLE_PROJECT := platforms/ios/EdgeKernelSample.xcodeproj
+IOS_SAMPLE_SCHEME := EdgeKernelSample
+IOS_SAMPLE_DERIVED := build/ios-sample
 
 # Model selection — keep in sync with edge-kernel-core/Makefile
 MODEL_ID   ?= gemma-4-e2b
@@ -34,10 +34,10 @@ _EFF_MODEL_FILES := $(_mf_$(_EFF_MODEL_ID))
 help:
 	@echo "EdgeKernel — run from repo root"
 	@echo ""
-	@echo "  make dev a            Android demo: build/install/logcat"
-	@echo "  make clean a          Gradle clean for Android demo app only"
-	@echo "  make dev i            iOS demo: build Simulator/device + logs"
-	@echo "  make clean i          Remove iOS demo DerivedData (build/ios-demo)"
+	@echo "  make dev a            Android sample: build/install/logcat"
+	@echo "  make clean a          Gradle clean for Android sample app only"
+	@echo "  make dev i            iOS sample: build Simulator/device + logs"
+	@echo "  make clean i          Remove iOS sample DerivedData (build/ios-sample)"
 	@echo ""
 	@echo "  make test             Unit tests: Android + iOS (pass/fail + coverage summary)"
 	@echo "  make test a           Android: JUnit + JaCoCo line coverage report"
@@ -70,21 +70,21 @@ clean:
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then \
 	  printf '%s\n' "Specify only one of a or i after clean." >&2; exit 1; \
 	fi; \
-	if [ -n "$$_a" ]; then $(MAKE) _clean-android-demo; \
-	elif [ -n "$$_i" ]; then $(MAKE) _clean-ios-demo; \
+	if [ -n "$$_a" ]; then $(MAKE) _clean-android-sample; \
+	elif [ -n "$$_i" ]; then $(MAKE) _clean-ios-sample; \
 	else printf '%s\n' "Use: make clean a  or  make clean i" >&2; exit 1; fi
 
-_clean-android-demo:
+_clean-android-sample:
 	@test -x "$(ANDROID_DIR)/gradlew" || { echo "Missing $(ANDROID_DIR)/gradlew" >&2; exit 1; }; \
 	cd "$(ANDROID_DIR)" && ./gradlew ':app:clean' --no-daemon
 
-_clean-ios-demo:
-	@test -d "$(IOS_DEMO_PROJECT)" || { echo "Missing $(IOS_DEMO_PROJECT)" >&2; exit 1; }; \
-	rm -rf "$(IOS_DEMO_DERIVED)"; \
+_clean-ios-sample:
+	@test -d "$(IOS_SAMPLE_PROJECT)" || { echo "Missing $(IOS_SAMPLE_PROJECT)" >&2; exit 1; }; \
+	rm -rf "$(IOS_SAMPLE_DERIVED)"; \
 	xcodebuild clean \
-	  -project "$(IOS_DEMO_PROJECT)" \
-	  -scheme "$(IOS_DEMO_SCHEME)" \
-	  -derivedDataPath "$(IOS_DEMO_DERIVED)" \
+	  -project "$(IOS_SAMPLE_PROJECT)" \
+	  -scheme "$(IOS_SAMPLE_SCHEME)" \
+	  -derivedDataPath "$(IOS_SAMPLE_DERIVED)" \
 	  -destination 'generic/platform=iOS Simulator'
 
 dev: _check-core-root
@@ -93,11 +93,11 @@ dev: _check-core-root
 	if [ -n "$$_a" ]; then \
 	  $(MAKE) _check-model-present; \
 	  CORE_ROOT="$(CORE_ROOT)" MODEL_ID=$(_EFF_MODEL_ID) MODEL_FILES=$(_EFF_MODEL_FILES) \
-	    MODELS_ROOT="$(MODELS_ROOT)" bash "$(CURDIR)/scripts/run-demo-android.sh"; \
+	    MODELS_ROOT="$(MODELS_ROOT)" bash "$(CURDIR)/scripts/run-sample-android.sh"; \
 	elif [ -n "$$_i" ]; then \
 	  $(MAKE) _check-model-present; \
 	  CORE_ROOT="$(CORE_ROOT)" MODEL_ID=$(_EFF_MODEL_ID) MODEL_FILES=$(_EFF_MODEL_FILES) \
-	    MODELS_ROOT="$(MODELS_ROOT)" bash "$(CURDIR)/scripts/run-demo-ios.sh"; \
+	    MODELS_ROOT="$(MODELS_ROOT)" bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
 	else \
 	  $(MAKE) help; \
 	  printf '%s\n' "Specify: make dev a  or  make dev i" >&2; \

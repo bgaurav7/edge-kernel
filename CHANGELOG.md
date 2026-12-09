@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Sample apps**: the demo apps are now the sample apps (`EdgeKernelSample`, app id `io.github.bgaurav7.edgekernel.sample`) with a Lab tab. The Lab screens are not built yet.
+
 ### Added
 - **Runtime sessions doc**: New [docs/runtime.md](docs/runtime.md) covering sessions, cancel and limits. `SessionHandle.close()` is idempotent.
 - **Runtime tests**: Real-runtime session tests on iOS; cancel tests that fail when cancellation is ignored.

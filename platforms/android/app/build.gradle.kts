@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "io.github.bgaurav7.edgekernel.demo"
+    namespace = "io.github.bgaurav7.edgekernel.sample"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.bgaurav7.edgekernel.demo"
+        applicationId = "io.github.bgaurav7.edgekernel.sample"
         minSdk = 28
         targetSdk = 36
         versionCode = 1

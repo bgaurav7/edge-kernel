@@ -45,7 +45,7 @@ jobs:
       - name: Unit tests
         run: scripts/test-ios.sh
 
-      - name: Build the demo
+      - name: Build the sample
         run: >-
-          xcodebuild -project platforms/ios/EdgeKernelDemo.xcodeproj -scheme EdgeKernelDemo
+          xcodebuild -project platforms/ios/EdgeKernelSample.xcodeproj -scheme EdgeKernelSample
           -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build

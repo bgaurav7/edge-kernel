@@ -9,7 +9,7 @@ package io.github.bgaurav7.edgekernel.templates
  * @param name         Variable name matching the `{{name}}` placeholder.
  * @param description  Optional hint text for the input field.
  * @param defaultValue Pre-filled value shown in the UI on first render.
- * @param isRequired   When true, demo/SDK validation should require a non-blank value.
+ * @param isRequired   When true, sample/SDK validation should require a non-blank value.
  */
 data class PromptVariable(
     val name: String,

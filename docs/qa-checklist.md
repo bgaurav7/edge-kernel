@@ -120,7 +120,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 ---
 
-## Demo App — Android
+## Sample App — Android
 
 | Scenario | Result |
 |---|---|
@@ -140,7 +140,7 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 ---
 
-## Demo App — iOS
+## Sample App — iOS
 
 | Scenario | Result |
 |---|---|

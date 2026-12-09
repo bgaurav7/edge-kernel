@@ -133,7 +133,7 @@ streamTask.cancel()
 
 ## Approachable concurrency settings
 
-The demo Xcode project enables `SWIFT_APPROACHABLE_CONCURRENCY = YES` and `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, which makes all types `@MainActor` by default. In this mode:
+The sample Xcode project enables `SWIFT_APPROACHABLE_CONCURRENCY = YES` and `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, which makes all types `@MainActor` by default. In this mode:
 
 - Views and ViewModels are `@MainActor` automatically.
 - Blocking connector calls must be dispatched off the main actor using `Task.detached` or a non-isolated async function.

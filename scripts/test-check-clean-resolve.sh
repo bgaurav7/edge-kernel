@@ -71,7 +71,7 @@ PLATFORM=ios
 expect pass "iOS: core comes from the release" SWIFT="$sw_release" PBXPROJ="$pbx_ok"
 expect fail "iOS: core resolved from a local path" SWIFT="$sw_path" PBXPROJ="$pbx_ok"
 expect fail "iOS: resolution fails" SWIFT="$sw_broken" PBXPROJ="$pbx_ok"
-expect fail "iOS: demo project points at a local core" SWIFT="$sw_release" PBXPROJ="$pbx_local"
+expect fail "iOS: sample project points at a local core" SWIFT="$sw_release" PBXPROJ="$pbx_local"
 expect fail "iOS: override env var is set" SWIFT="$sw_release" PBXPROJ="$pbx_ok" EDGEKERNEL_CORE_PATH=/tmp/core
 
 if [[ $fail -ne 0 ]]; then

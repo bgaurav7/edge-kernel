@@ -6,7 +6,7 @@ An on-device agent kernel for LiteRT-LM. Not affiliated with Google.
 
 `EdgeKernel` is a lightweight orchestration SDK on top of [`edge-kernel-core`](../edge-kernel-core/README.md).
 The SDK depends only on **EdgeKernelCore** (canonical types and contracts). Optional runtime modules
-such as **EdgeKernelAI** are composed by your app or the included demo apps — not bundled
+such as **EdgeKernelAI** are composed by your app or the included sample apps — not bundled
 into the public SDK.
 
 ---
@@ -59,7 +59,7 @@ dependencies {
 
 For on-device LiteRT-LM inference, add the optional AAR
 `io.github.bgaurav7.edgekernel:edge-kernel-ai:0.1.0` and register connectors from
-`LiteRtLmConnectorFactory` (see [`docs/quickstart-android.md`](docs/quickstart-android.md) and the demo under `platforms/android/app`).
+`LiteRtLmConnectorFactory` (see [`docs/quickstart-android.md`](docs/quickstart-android.md) and the sample under `platforms/android/app`).
 
 > Requires **Android API 28+** and a **64-bit device**.
 
@@ -172,7 +172,7 @@ scripts/test-ios.sh
 │                  edge-kernel-core                        │
 │  LimeIDL → Gluecodium → Kotlin/Swift bindings            │
 └────────────────────────┬─────────────────────────────────┘
-                         │ optional (app / demo)
+                         │ optional (app / sample)
 ┌────────────────────────▼─────────────────────────────────┐
 │  EdgeKernelAI · EdgeKernelMemory (future)     │
 └──────────────────────────────────────────────────────────┘

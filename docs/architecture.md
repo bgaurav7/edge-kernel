@@ -31,7 +31,7 @@ through Gluecodium-generated Kotlin and Swift bindings.
 │  LimeIDL → Gluecodium → Kotlin/Swift bindings            │
 │  C++ engine: LiteRT-LM inference, memory, tokeniser      │
 │                                                           │
-│  Android: SDK → Core AAR; demo adds AiLiteRtLm AAR      │
+│  Android: SDK → Core AAR; sample adds AiLiteRtLm AAR      │
 │  iOS:     XCFrameworks (same modules)                    │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -286,7 +286,7 @@ implementations are optional dependencies of the consuming app:
 | `EdgeKernelAI` | Optional — on-device LiteRT-LM via `LiteRtLmConnectorFactory` |
 | `EdgeKernelMemory` | Optional — reserved for future `MemoryStore` implementations |
 
-Demo apps (`platforms/android/app`, `EdgeKernelDemo`) depend on Core + LiteRT-LM and register
+Sample apps (`platforms/android/app`, `EdgeKernelSample`) depend on Core + LiteRT-LM and register
 **Core connector implementations** from `LiteRtLmConnectorFactory` directly on `KernelBuilder`.
 
 ### iOS — SPM binary package
