@@ -39,8 +39,8 @@ cd edge-kernel-core && make platform i
 EDGEKERNEL_CORE_PATH="$PWD" ../edge-kernel/scripts/test-ios.sh
 ```
 
-This switches the SDK package only. The demo Xcode project always uses the release, so
-do not set the variable when building the demo.
+This switches the SDK package only. The sample Xcode project always uses the release, so
+do not set the variable when building the sample.
 
 ---
 
@@ -48,10 +48,10 @@ do not set the variable when building the demo.
 
 ### Option A — Xcode project (recommended)
 
-Open the demo project to see how it's wired:
+Open the sample project to see how it's wired:
 
 ```bash
-open edge-kernel/platforms/ios/EdgeKernelDemo.xcodeproj
+open edge-kernel/platforms/ios/EdgeKernelSample.xcodeproj
 ```
 
 For your own project, add the local package in **File → Add Package Dependencies…** →
@@ -81,7 +81,7 @@ targets: [
 `ChatCompletionConnector` is defined in **EdgeKernelCore**. On-device inference uses
 **EdgeKernelAI** via `LiteRtLmConnectorFactory`, which returns Core connector implementations.
 
-Add optional SPM products to your app target (demo also links `EdgeKernel`):
+Add optional SPM products to your app target (sample also links `EdgeKernel`):
 
 ```swift
 // in dependencies:
@@ -242,7 +242,7 @@ if let d = response.diagnostics {
 
 ---
 
-## Run the demo app
+## Run the sample app
 
 ```bash
 # From edge-kernel/ root
@@ -252,7 +252,7 @@ make dev i
 Or open in Xcode:
 
 ```bash
-open platforms/ios/EdgeKernelDemo.xcodeproj
+open platforms/ios/EdgeKernelSample.xcodeproj
 ```
 
 Select your simulator or device, then press **Run** (⌘R).

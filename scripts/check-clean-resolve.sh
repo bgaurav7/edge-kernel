@@ -28,7 +28,7 @@ if [[ -n "${EDGEKERNEL_CORE_PATH:-}" ]]; then
 fi
 
 if [[ "$platform" == ios ]]; then
-  PBXPROJ="${PBXPROJ:-${ROOT}/platforms/ios/EdgeKernelDemo.xcodeproj/project.pbxproj}"
+  PBXPROJ="${PBXPROJ:-${ROOT}/platforms/ios/EdgeKernelSample.xcodeproj/project.pbxproj}"
   if grep -q 'relativePath = .*edge-kernel-core' "$PBXPROJ"; then
     die "${PBXPROJ} points at a local core"
   fi

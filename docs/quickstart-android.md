@@ -236,7 +236,7 @@ viewModelScope.launch(Dispatchers.IO) {
 
 ---
 
-## Run the demo app
+## Run the sample app
 
 ```bash
 # From edge-kernel/ root
@@ -248,7 +248,7 @@ Or manually:
 ```bash
 cd platforms/android
 ./gradlew :app:installDebug
-adb shell am start -n io.github.bgaurav7.edgekernel.demo/.presentation.MainActivity
+adb shell am start -n io.github.bgaurav7.edgekernel.sample/.presentation.MainActivity
 ```
 
 ---

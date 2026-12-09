@@ -141,6 +141,8 @@ Legacy SDK types (`ChatMessageContent`, `StreamingChunk`, `ModelMetadata`) were 
 
 ## Demo App Polish
 
+Recorded on the old demo apps, before they became the sample apps. Not re-run on the sample.
+
 | Item | Android | iOS |
 |---|---|---|
 | Multi-turn chat with history | ✅ | ✅ |
@@ -150,7 +152,7 @@ Legacy SDK types (`ChatMessageContent`, `StreamingChunk`, `ModelMetadata`) were 
 | Template picker + variable fields | ✅ | ✅ |
 | Plugin toggles | ✅ | ✅ |
 | Diagnostics panel | ✅ | ✅ |
-| StubConnector for offline demo | ✅ | ✅ |
+| StubConnector for offline sample | ✅ | ✅ |
 | Clean empty-state screens | ✅ | ✅ |
 
 ---
@@ -188,7 +190,7 @@ All pre-conditions met:
 - [x] AFC streaming performs exactly one connector call on text-only turns
 - [x] Android docs state API 28 + 64-bit ABIs
 - [x] `consumer-rules.pro` populated for `:EdgeKernel`
-- [x] iOS demo SWIFT_VERSION = 6.0, IPHONEOS_DEPLOYMENT_TARGET = 26.2
+- [x] iOS sample SWIFT_VERSION = 6.0, IPHONEOS_DEPLOYMENT_TARGET = 26.2
 - [x] Thread-safety and concurrency docs added
 
 ---

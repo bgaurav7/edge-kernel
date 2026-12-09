@@ -173,9 +173,9 @@ print("Session total tokens: \(totalUsage.totalTokens)")
 
 ---
 
-## Displaying diagnostics in the demo app
+## Displaying diagnostics in the sample app
 
-The demo app shows a Diagnostics tab with:
+The sample app shows a Diagnostics tab with:
 
 - **Token usage** — prompt / completion / total
 - **Timings** — total ms, iteration count

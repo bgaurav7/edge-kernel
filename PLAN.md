@@ -2,7 +2,7 @@
 
 This plan is optimized for developer experience (DX) and uses a **single unified Chat App** on Android and iOS as the primary sample application.
 
-Each phase incrementally adds capabilities to the same app rather than creating separate demo screens.
+Each phase incrementally adds capabilities to the same app rather than creating separate sample screens.
 
 The result is that every phase is:
 

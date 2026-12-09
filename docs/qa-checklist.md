@@ -122,6 +122,8 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 
 ## Demo App — Android
 
+Recorded on the old demo apps, before they became the sample apps. Not re-run on the sample.
+
 | Scenario | Result |
 |---|---|
 | App launches without crash | ✅ |
@@ -141,6 +143,8 @@ device or simulator. Mark each item ✅ (pass), ❌ (fail), or ⚠️ (partial/k
 ---
 
 ## Demo App — iOS
+
+Recorded on the old demo apps, before they became the sample apps. Not re-run on the sample.
 
 | Scenario | Result |
 |---|---|
