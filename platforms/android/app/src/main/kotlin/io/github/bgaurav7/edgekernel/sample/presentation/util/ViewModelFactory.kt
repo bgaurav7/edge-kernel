@@ -6,6 +6,7 @@ import io.github.bgaurav7.edgekernel.sample.di.AppContainer
 import io.github.bgaurav7.edgekernel.sample.presentation.chat.ChatViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.tools.ToolsViewModel
 
 class ViewModelFactory(
     private val container: AppContainer,
@@ -22,6 +23,9 @@ class ViewModelFactory(
             }
             modelClass.isAssignableFrom(InfoViewModel::class.java) -> {
                 InfoViewModel(repository = container.chatRepository) as T
+            }
+            modelClass.isAssignableFrom(ToolsViewModel::class.java) -> {
+                ToolsViewModel(connector = container.chatConnector) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

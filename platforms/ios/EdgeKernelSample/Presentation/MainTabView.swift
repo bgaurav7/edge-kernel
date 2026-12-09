@@ -10,6 +10,11 @@ struct MainTabView: View {
                     Label("Chat", systemImage: "bubble.left.and.bubble.right")
                 }
 
+            ToolsView(viewModel: container.toolsViewModel)
+                .tabItem {
+                    Label("Tools", systemImage: "wrench.and.screwdriver")
+                }
+
             LabView()
                 .tabItem {
                     Label("Lab", systemImage: "gauge.with.needle")

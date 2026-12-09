@@ -33,3 +33,4 @@ third_party/
 
 # Library package: pins are not committed (the sample app commits its own)
 platforms/ios/EdgeKernel/Package.resolved
+platforms/ios/SampleKit/Package.resolved

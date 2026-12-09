@@ -17,7 +17,7 @@ class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
     private val modelPath = stagedModelPath(appContext)
-    private val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
+    val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 
     private val kernel = Kernel.builder()
         .withChatCompletion(chatConnector)
