@@ -61,6 +61,14 @@ final class MediaViewModel {
         }
     }
 
+    /// Attaches a clip or image bundled with the app, so the screen works without a microphone or photo library.
+    func useSample(_ attachment: (Data) -> Attachment, resource: String, ext: String) {
+        guard let url = Bundle.main.url(forResource: resource, withExtension: ext),
+              let data = try? Data(contentsOf: url)
+        else { error = "Error: sample \(resource).\(ext) is missing from the app."; return }
+        attach(attachment(data))
+    }
+
     // The recorder ended by itself (length cap or encoder error). A manual stop already cleared `recording`.
     private func recordingEnded(_ ok: Bool) {
         guard recording else { return }

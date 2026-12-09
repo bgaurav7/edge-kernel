@@ -1,0 +1,18 @@
+# Audio: a bundled sample clip goes to the model; any answer without an error passes.
+# The model answers, so allow a long wait.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Examples"
+- tapOn: "Audio"
+- tapOn: "Use sample clip"
+- assertVisible: "Audio: .* KB"
+- tapOn: "Ask"
+- extendedWaitUntil:
+    visible: "Asking…"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Asking…"
+    timeout: 240000
+- assertNotVisible: "Error.*"

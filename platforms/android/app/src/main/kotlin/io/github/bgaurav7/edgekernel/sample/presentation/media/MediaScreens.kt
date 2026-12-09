@@ -2,6 +2,7 @@ package io.github.bgaurav7.edgekernel.sample.presentation.media
 
 import android.Manifest
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,12 @@ fun VisionScreen(viewModel: MediaViewModel, modifier: Modifier = Modifier) {
     }
     MediaColumn(viewModel, "What is in this image?", modifier) {
         Button(onClick = { picker.launch("image/*") }) { Text("Pick image") }
+        Button(onClick = {
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { Attachment.Image(readAsset(context, "sample_image.jpg"), "image/jpeg") } }
+                    .onSuccess(viewModel::attach).onFailure(viewModel::fail)
+            }
+        }) { Text("Use sample image") }
     }
 }
 
@@ -49,6 +56,8 @@ fun VisionScreen(viewModel: MediaViewModel, modifier: Modifier = Modifier) {
 @Composable
 fun AudioScreen(viewModel: MediaViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) viewModel.startRecording()
     }
@@ -60,8 +69,16 @@ fun AudioScreen(viewModel: MediaViewModel, modifier: Modifier = Modifier) {
         } else {
             Button(onClick = { permission.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Record") }
         }
+        Button(enabled = !state.recording, onClick = {
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { Attachment.Audio(readAsset(context, "sample_audio.wav")) } }
+                    .onSuccess(viewModel::attach).onFailure(viewModel::fail)
+            }
+        }) { Text("Use sample clip") }
     }
 }
+
+private fun readAsset(context: Context, name: String): ByteArray = context.assets.open(name).use { it.readBytes() }
 
 private fun readImage(resolver: ContentResolver, uri: Uri): Attachment.Image {
     val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Could not open the image.")

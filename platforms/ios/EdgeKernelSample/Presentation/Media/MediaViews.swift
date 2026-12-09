@@ -9,6 +9,7 @@ struct VisionView: View {
     var body: some View {
         MediaForm(viewModel: viewModel, title: "Vision") {
             PhotosPicker("Pick image", selection: $item, matching: .images)
+            Button("Use sample image") { viewModel.useSample(Attachment.image, resource: "sample_image", ext: "jpg") }
         }
         .onChange(of: item) { _, new in
             guard let new else { return }
@@ -27,6 +28,8 @@ struct AudioView: View {
     var body: some View {
         MediaForm(viewModel: viewModel, title: "Audio") {
             Button(viewModel.recording ? "Stop recording" : "Record", action: viewModel.toggleRecording)
+            Button("Use sample clip") { viewModel.useSample(Attachment.audio, resource: "sample_audio", ext: "wav") }
+                .disabled(viewModel.recording)
         }
     }
 }
