@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Sample apps: Tools
+- Maestro UI flows in `maestro/` (tabs, tool approval, missing model), run with `scripts/maestro-sample.sh`. Not run in CI: they need a real model.
 - A Tools screen on both platforms: a function filter asks before a tool runs. A declined call does not run and the model gets the refusal.
 
 ### Changed
