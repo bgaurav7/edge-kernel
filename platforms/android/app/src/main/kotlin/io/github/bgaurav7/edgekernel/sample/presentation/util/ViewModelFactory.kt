@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import io.github.bgaurav7.edgekernel.sample.di.AppContainer
 import io.github.bgaurav7.edgekernel.sample.presentation.chat.ChatViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.media.MediaViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.structured.StructuredViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.tools.ToolsViewModel
@@ -30,6 +31,9 @@ class ViewModelFactory(
             }
             modelClass.isAssignableFrom(StructuredViewModel::class.java) -> {
                 StructuredViewModel(connector = container.chatConnector) as T
+            }
+            modelClass.isAssignableFrom(MediaViewModel::class.java) -> {
+                MediaViewModel(connector = { container.mediaConnector }) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

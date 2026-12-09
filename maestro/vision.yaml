@@ -1,0 +1,18 @@
+# Vision: a bundled sample image goes to the model; any answer without an error passes.
+# The model answers, so allow a long wait.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Examples"
+- tapOn: "Vision"
+- tapOn: "Use sample image"
+- assertVisible: "Image: .* KB"
+- tapOn: "Ask"
+- extendedWaitUntil:
+    visible: "Asking…"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Asking…"
+    timeout: 240000
+- assertNotVisible: "Error.*"

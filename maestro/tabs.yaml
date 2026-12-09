@@ -8,9 +8,15 @@ appId: io.github.bgaurav7.edgekernel.sample
 - tapOn: "Examples"
 - tapOn: "Tools"
 - assertVisible: "Ask for something that needs a tool"
-- tapOn: "Examples"
+- runFlow: lib/back-to-examples.yaml
 - tapOn: "Structured output"
 - assertVisible: "Text about a person"
+- runFlow: lib/back-to-examples.yaml
+- tapOn: "Vision"
+- assertVisible: "Pick image"
+- runFlow: lib/back-to-examples.yaml
+- tapOn: "Audio"
+- assertVisible: "Record"
 - tapOn: "Lab"
 - assertVisible: "Performance"
 - assertVisible: "Backends"

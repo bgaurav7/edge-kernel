@@ -9,6 +9,8 @@ struct ExamplesView: View {
             List {
                 NavigationLink("Tools") { ToolsView(viewModel: container.toolsViewModel) }
                 NavigationLink("Structured output") { StructuredView(viewModel: container.structuredViewModel) }
+                NavigationLink("Vision") { VisionView(viewModel: container.visionViewModel) }
+                NavigationLink("Audio") { AudioView(viewModel: container.audioViewModel) }
             }
             .navigationTitle("Examples")
         }

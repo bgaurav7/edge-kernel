@@ -244,26 +244,6 @@ install_apk_retry() {
   adb -s "${ANDROID_SERIAL}" install -r "$apk" || return 1
 }
 
-require_edgekernel_maven_local() {
-  local version
-  version="$(grep -E 'edgeKernelCore[[:space:]]*=[[:space:]]*"' "${LIBS_VERSIONS}" \
-    | head -1 | sed -n 's/.*"\([^"]*\)".*/\1/p' | tr -d '[:space:]')"
-  if [[ -z "${version}" ]]; then
-    printf '%s\n' "edgeKernelCore version missing in ${LIBS_VERSIONS}" >&2
-    exit 1
-  fi
-  local m2_root="${M2_REPO:-${HOME}/.m2/repository}/io/github/bgaurav7/edgekernel"
-  local artifact aar
-  for artifact in edge-kernel-core edge-kernel-memory edge-kernel-ai; do
-    aar="${m2_root}/${artifact}/${version}/${artifact}-${version}.aar"
-    if [[ ! -f "${aar}" ]]; then
-      printf '%s\n' "Missing Maven Local artifact: ${aar}" >&2
-      printf '%s\n' "Publish edge-kernel-core AARs first: cd edge-kernel-core && make platform a" >&2
-      exit 1
-    fi
-  done
-}
-
 start_emulator_if_needed
 adb wait-for-device
 
@@ -273,8 +253,6 @@ wait_for_android_serial 60 || {
 }
 
 wait_for_boot_completed || exit 1
-
-require_edgekernel_maven_local
 
 cd "${SAMPLE_ANDROID}" || exit 1
 # --no-daemon: do not leave a Gradle JVM running after the build (see test-android.sh).

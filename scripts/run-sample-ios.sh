@@ -160,7 +160,7 @@ run_on_simulator() {
   xcodebuild \
     -project "${PROJECT}" \
     -scheme "${SCHEME}" \
-    -configuration Debug \
+    -configuration "${CONFIGURATION:-Debug}" \
     -destination "platform=iOS Simulator,id=${SIM_UDID}" \
     -derivedDataPath "${DERIVED}" \
     build

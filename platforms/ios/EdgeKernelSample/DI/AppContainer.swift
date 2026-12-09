@@ -13,10 +13,17 @@ final class AppContainer {
     let infoViewModel: InfoViewModel
     let toolsViewModel: ToolsViewModel
     let structuredViewModel: StructuredViewModel
+    let visionViewModel: MediaViewModel
+    let audioViewModel: MediaViewModel
 
-    private init(repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel) {
+    private init(
+        repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel,
+        vision: MediaViewModel, audio: MediaViewModel
+    ) {
         toolsViewModel = tools
         structuredViewModel = structured
+        visionViewModel = vision
+        audioViewModel = audio
         self.chatRepository = repository
         chatViewModel = ChatViewModel(repository: repository)
         settingsViewModel = SettingsViewModel(repository: repository)
@@ -55,7 +62,12 @@ final class AppContainer {
         }) else { return nil }
         guard let tools = try? ToolsViewModel(connector: chatConnector) else { return nil }
         guard let structured = try? StructuredViewModel(connector: chatConnector) else { return nil }
-        return AppContainer(repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured)
+        guard let vision = try? MediaViewModel(connector: chatConnector, question: "What is in this image?"),
+              let audio = try? MediaViewModel(connector: chatConnector, question: "What is said in this clip?")
+        else { return nil }
+        return AppContainer(
+            repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured,
+            vision: vision, audio: audio)
     }
 
     static func stagingErrorMessage() -> String {

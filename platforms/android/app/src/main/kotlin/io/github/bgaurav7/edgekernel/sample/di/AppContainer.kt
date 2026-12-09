@@ -47,6 +47,24 @@ class AppContainer(context: Context) {
         return ChatThread(thread, kernel)
     }
 
+    // Vision and audio need their encoders switched on, which the factory connector leaves off. One session,
+    // built on first use so the model is not loaded until a media screen asks.
+    // shortcut: CPU encoders run anywhere, including the emulator; try GPU for vision on a real phone.
+    val mediaConnector: ChatCompletionConnector by lazy {
+        LiteRtLmConnectorFactory.ensureNativeLibrariesLoaded()
+        val thread = AgentThread(EdgeKernelRuntime.getRuntime(), modelPath)
+        val settings = AiSettings(modelPath).apply {
+            accelerator = AiAccelerator.AUTO
+            waitTimeoutSeconds = 120
+            historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
+            enableVision = true
+            enableAudio = true
+            visionAccelerator = AiAccelerator.CPU
+            audioAccelerator = AiAccelerator.CPU
+        }
+        LiteRtLm.makeChatCompletion(thread.session, settings) as ChatCompletionConnector
+    }
+
     val chatRepository: ChatRepository = ChatRepositoryImpl(
         newThread = ::newChatThread,
         userContextStore = SampleUserContextStore(appContext),
