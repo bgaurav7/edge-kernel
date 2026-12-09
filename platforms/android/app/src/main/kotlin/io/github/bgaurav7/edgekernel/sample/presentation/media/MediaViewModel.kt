@@ -37,6 +37,7 @@ data class MediaUiState(
 class MediaViewModel(connector: ChatCompletionConnector) : ViewModel() {
     private val kernel = Kernel.builder().withChatCompletion(connector).build()
     private val recorder = PcmRecorder()
+    private var revision = 0 // bumped on every attach, so an answer for a replaced attachment is dropped
     private val _state = MutableStateFlow(MediaUiState(question = ""))
     val state: StateFlow<MediaUiState> = _state.asStateFlow()
 
@@ -49,11 +50,16 @@ class MediaViewModel(connector: ChatCompletionConnector) : ViewModel() {
     }
 
     fun attach(attachment: Attachment) {
+        revision++
         _state.value = _state.value.copy(attachment = attachment, answer = "", error = "")
     }
 
+    fun fail(cause: Throwable) {
+        _state.value = _state.value.copy(error = "Error: ${cause.message}")
+    }
+
     fun startRecording() {
-        runCatching { recorder.start() }
+        runCatching { recorder.start { failure -> viewModelScope.launch { onRecordingEnded(failure) } } }
             .onSuccess { _state.value = _state.value.copy(recording = true, error = "") }
             .onFailure { _state.value = _state.value.copy(error = "Error: ${it.message}") }
     }
@@ -64,11 +70,23 @@ class MediaViewModel(connector: ChatCompletionConnector) : ViewModel() {
         _state.value = _state.value.copy(recording = false)
     }
 
+    // The recorder ended by itself (length cap or read failure). A manual stop already cleared `recording`.
+    private fun onRecordingEnded(failure: Throwable?) {
+        if (!_state.value.recording) return
+        if (failure == null) {
+            stopRecording()
+            return
+        }
+        recorder.cancel()
+        _state.value = _state.value.copy(recording = false, error = "Error: ${failure.message}")
+    }
+
     fun ask() {
         val s = _state.value
         val attachment = s.attachment ?: return
         if (s.question.isBlank() || s.running) return
         _state.value = s.copy(running = true, answer = "", error = "")
+        val askedRevision = revision
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -81,6 +99,10 @@ class MediaViewModel(connector: ChatCompletionConnector) : ViewModel() {
                     agent.invoke(s.question).result.text
                 }
             }
+            if (askedRevision != revision) {
+                _state.value = _state.value.copy(running = false)
+                return@launch
+            }
             _state.value = _state.value.copy(
                 running = false,
                 answer = result.getOrNull() ?: "",
@@ -90,6 +112,6 @@ class MediaViewModel(connector: ChatCompletionConnector) : ViewModel() {
     }
 
     override fun onCleared() {
-        if (_state.value.recording) recorder.stop()
+        recorder.cancel()
     }
 }

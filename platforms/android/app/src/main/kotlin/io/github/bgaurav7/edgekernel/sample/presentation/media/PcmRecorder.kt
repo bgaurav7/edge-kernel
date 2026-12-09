@@ -13,31 +13,50 @@ class PcmRecorder {
     private var worker: Thread? = null
     private val pcm = ByteArrayOutputStream()
 
+    /**
+     * [onEnd] runs on the worker thread once capture ends: null when it hit the length cap or was stopped,
+     * otherwise the read failure. The caller decides what to do; the microphone is still held until [stop] or [cancel].
+     */
     @SuppressLint("MissingPermission")
-    fun start() {
+    fun start(onEnd: (Throwable?) -> Unit) {
         val rate = WavEncoder.SAMPLE_RATE
         val buffer = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) * 2
         val r = AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, buffer)
-        check(r.state == AudioRecord.STATE_INITIALIZED) { "Microphone is not available." }
+        if (r.state != AudioRecord.STATE_INITIALIZED) {
+            r.release()
+            error("Microphone is not available.")
+        }
         pcm.reset()
         record = r
         r.startRecording()
         worker = Thread {
             val chunk = ByteArray(buffer)
-            while (r.recordingState == AudioRecord.RECORDSTATE_RECORDING && pcm.size() < MAX_BYTES) {
+            var failure: Throwable? = null
+            while (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
                 val n = r.read(chunk, 0, chunk.size)
-                if (n > 0) synchronized(pcm) { pcm.write(chunk, 0, n) }
+                if (n < 0) {
+                    failure = IllegalStateException("Microphone read failed ($n).")
+                    break
+                }
+                if (synchronized(pcm) { pcm.write(chunk, 0, n); pcm.size() >= MAX_BYTES }) break
             }
+            onEnd(failure)
         }.also { it.start() }
     }
 
     /** Stops and returns the WAV bytes. */
     fun stop(): ByteArray {
+        cancel()
+        return WavEncoder.encode(synchronized(pcm) { pcm.toByteArray() })
+    }
+
+    /** Stops and releases the microphone, keeping nothing. Safe to call twice. */
+    fun cancel() {
         record?.stop()
         worker?.join()
         record?.release()
         record = null
-        return WavEncoder.encode(synchronized(pcm) { pcm.toByteArray() })
+        worker = null
     }
 
     private companion object {

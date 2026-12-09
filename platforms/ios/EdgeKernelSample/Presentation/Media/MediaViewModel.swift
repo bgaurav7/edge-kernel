@@ -2,6 +2,9 @@ import EdgeKernel
 import EdgeKernelCoreKit
 import Foundation
 import Observation
+import PhotosUI
+import SwiftUI
+import UIKit
 
 enum Attachment {
     case image(Data)
@@ -28,16 +31,46 @@ final class MediaViewModel {
 
     private let kernel: Kernel
     private let recorder = AudioRecorder()
+    private var revision = 0 // bumped on every attach, so an answer for a replaced attachment is dropped
+    private var imageLoad = 0 // bumped per picked image, so a slow older pick cannot overwrite a newer one
 
     init(connector: any ChatCompletionConnector, question: String) throws {
         kernel = try Kernel.builder().withChatCompletion(connector).build()
         self.question = question
+        recorder.onFinish = { [weak self] ok in Task { @MainActor in self?.recordingEnded(ok) } }
     }
 
     func attach(_ attachment: Attachment) {
+        revision += 1
         self.attachment = attachment
         answer = ""
         error = ""
+    }
+
+    /// Re-encodes as JPEG so HEIC and PNG picks all reach the model in one known format.
+    func loadImage(_ item: PhotosPickerItem) async {
+        imageLoad += 1
+        let load = imageLoad
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self),
+                  let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.9)
+            else { throw MediaError(errorDescription: "Could not read that image.") }
+            if load == imageLoad { attach(.image(jpeg)) }
+        } catch {
+            if load == imageLoad { self.error = "Error: \(error.localizedDescription)" }
+        }
+    }
+
+    // The recorder ended by itself (length cap or encoder error). A manual stop already cleared `recording`.
+    private func recordingEnded(_ ok: Bool) {
+        guard recording else { return }
+        recording = false
+        if ok {
+            do { attach(.audio(try recorder.stop())) } catch { self.error = "Error: \(error.localizedDescription)" }
+        } else {
+            recorder.cancel()
+            error = "Error: Recording failed."
+        }
     }
 
     func toggleRecording() {
@@ -64,6 +97,7 @@ final class MediaViewModel {
         answer = ""
         error = ""
         let kernel = kernel
+        let asked = revision
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result {
                 let agent = ChatCompletionAgent(kernel: kernel)
@@ -75,12 +109,17 @@ final class MediaViewModel {
                 return try agent.invoke(userMessage: question).result.text
             }
             Task { @MainActor in
+                defer { self.running = false }
+                guard asked == self.revision else { return }
                 switch result {
                 case .success(let text): self.answer = text
                 case .failure(let e): self.error = "Error: \(e.localizedDescription)"
                 }
-                self.running = false
             }
         }
     }
+}
+
+private struct MediaError: LocalizedError {
+    let errorDescription: String?
 }

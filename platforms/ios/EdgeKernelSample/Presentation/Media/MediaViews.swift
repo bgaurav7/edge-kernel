@@ -11,12 +11,9 @@ struct VisionView: View {
             PhotosPicker("Pick image", selection: $item, matching: .images)
         }
         .onChange(of: item) { _, new in
+            guard let new else { return }
             Task {
-                // Re-encode as JPEG so HEIC and PNG pickers all reach the model in one known format.
-                if let data = try? await new?.loadTransferable(type: Data.self),
-                   let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.9) {
-                    viewModel.attach(.image(jpeg))
-                }
+                await viewModel.loadImage(new)
                 item = nil
             }
         }

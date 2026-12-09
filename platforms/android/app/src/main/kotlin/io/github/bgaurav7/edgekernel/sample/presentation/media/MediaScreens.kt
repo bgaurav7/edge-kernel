@@ -1,6 +1,7 @@
 package io.github.bgaurav7.edgekernel.sample.presentation.media
 
 import android.Manifest
+import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,20 +16,29 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Pick an image, ask about it. */
 @Composable
 fun VisionScreen(viewModel: MediaViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        val bytes = uri?.let { context.contentResolver.openInputStream(it)?.use { s -> s.readBytes() } } ?: return@rememberLauncherForActivityResult
-        viewModel.attach(Attachment.Image(bytes, context.contentResolver.getType(uri) ?: "image/jpeg"))
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) { readImage(context.contentResolver, uri) } }
+                .onSuccess(viewModel::attach)
+                .onFailure(viewModel::fail)
+        }
     }
     MediaColumn(viewModel, "What is in this image?", modifier) {
         Button(onClick = { picker.launch("image/*") }) { Text("Pick image") }
@@ -42,6 +52,8 @@ fun AudioScreen(viewModel: MediaViewModel, modifier: Modifier = Modifier) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) viewModel.startRecording()
     }
+    // The view model outlives this screen; do not leave the microphone open when it goes.
+    DisposableEffect(Unit) { onDispose { viewModel.stopRecording() } }
     MediaColumn(viewModel, "What is said in this clip?", modifier) {
         if (state.recording) {
             Button(onClick = viewModel::stopRecording) { Text("Stop recording") }
@@ -49,6 +61,11 @@ fun AudioScreen(viewModel: MediaViewModel, modifier: Modifier = Modifier) {
             Button(onClick = { permission.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Record") }
         }
     }
+}
+
+private fun readImage(resolver: ContentResolver, uri: Uri): Attachment.Image {
+    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Could not open the image.")
+    return Attachment.Image(bytes, resolver.getType(uri) ?: "image/jpeg")
 }
 
 @Composable
