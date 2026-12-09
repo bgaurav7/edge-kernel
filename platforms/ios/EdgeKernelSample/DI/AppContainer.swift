@@ -17,12 +17,21 @@ final class AppContainer {
     let visionViewModel: MediaViewModel
     let audioViewModel: MediaViewModel
     let performanceViewModel: PerformanceViewModel
+    let backendsViewModel: BackendsViewModel
+    let accuracyViewModel: AccuracyViewModel
+    let edgeEvalViewModel: EdgeEvalViewModel
+    let history: RunHistory
 
     private init(
         repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel,
-        vision: MediaViewModel, audio: MediaViewModel, performance: PerformanceViewModel
+        vision: MediaViewModel, audio: MediaViewModel, performance: PerformanceViewModel,
+        backends: BackendsViewModel, accuracy: AccuracyViewModel, edgeEval: EdgeEvalViewModel, history: RunHistory
     ) {
         performanceViewModel = performance
+        backendsViewModel = backends
+        accuracyViewModel = accuracy
+        edgeEvalViewModel = edgeEval
+        self.history = history
         toolsViewModel = tools
         structuredViewModel = structured
         visionViewModel = vision
@@ -68,10 +77,27 @@ final class AppContainer {
         guard let vision = try? MediaViewModel(connector: chatConnector, question: "What is in this image?"),
               let audio = try? MediaViewModel(connector: chatConnector, question: "What is said in this clip?")
         else { return nil }
-        guard let performance = try? PerformanceViewModel(connector: chatConnector) else { return nil }
+        let history = RunHistory(dir: ModelPathResolver.documentsURL.appendingPathComponent("lab-runs"))
+        guard let performance = try? PerformanceViewModel(connector: chatConnector, history: history) else { return nil }
+        // A fresh session on one accelerator, for the Backends screen. Building it does not fail when the accelerator
+        // is missing; the first generation does, and the screen shows that as "unavailable".
+        let backends = BackendsViewModel(connectorFor: { accelerator in
+            let thread = AgentThread(runtime: EdgeKernelRuntime.getRuntime(), modelPath: modelPath)
+            var settings = AiSettings(modelPath: modelPath)
+            settings.accelerator = accelerator
+            settings.allowFallback = accelerator == .auto // a named backend that cannot run must fail, not quietly run on another one
+            settings.waitTimeoutSeconds = 120
+            settings.historyOverflowPolicy = .rollingWindow
+            return LiteRtLm.makeChatCompletion(session: thread.session, settings: settings)
+        }, history: history)
+        guard let accuracy = try? AccuracyViewModel(connector: chatConnector, history: history),
+              let edgeEval = try? EdgeEvalViewModel(
+                connector: chatConnector, dir: ModelPathResolver.documentsURL.appendingPathComponent("edgemmeval"), history: history)
+        else { return nil }
         return AppContainer(
             repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured,
-            vision: vision, audio: audio, performance: performance)
+            vision: vision, audio: audio, performance: performance,
+            backends: backends, accuracy: accuracy, edgeEval: edgeEval, history: history)
     }
 
     static func stagingErrorMessage() -> String {

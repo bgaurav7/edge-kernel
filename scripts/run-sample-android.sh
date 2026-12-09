@@ -270,6 +270,14 @@ install_apk_retry "$APK"
 
 stage_model
 
+# EdgeMMEval is staged when the dataset repo sits beside the SDK (or EDGE_MMEVAL points at it). Skipped when absent.
+EDGE_MMEVAL="${EDGE_MMEVAL:-${ROOT}/../edge-mmeval}"
+if [[ -f "${EDGE_MMEVAL}/data/test/metadata.jsonl" ]]; then
+  printf '%s\n' "Staging EdgeMMEval from ${EDGE_MMEVAL}"
+  adb -s "${ANDROID_SERIAL}" push "${EDGE_MMEVAL}/data/test" /data/local/tmp/edgemmeval >/dev/null
+  adb -s "${ANDROID_SERIAL}" shell "run-as ${APP_ID} mkdir -p files/edgemmeval && run-as ${APP_ID} cp -r /data/local/tmp/edgemmeval/. files/edgemmeval/ && rm -rf /data/local/tmp/edgemmeval"
+fi
+
 adb -s "${ANDROID_SERIAL}" shell am start -n "${MAIN_ACTIVITY}" >/dev/null
 
 pid=""

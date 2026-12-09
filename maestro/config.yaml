@@ -6,5 +6,9 @@ flows:
   - vision.yaml
   - audio.yaml
   - performance.yaml
+  - backends.yaml
+  - accuracy.yaml
+  - edgemmeval.yaml
+  - history.yaml
   - tools-decline.yaml
   - tools-allow.yaml

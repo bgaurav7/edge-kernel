@@ -1,0 +1,15 @@
+# Lab > EdgeMMEval: needs the dataset staged on the device (scripts stage it when ../edge-mmeval exists).
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Lab"
+- tapOn: "EdgeMMEval"
+- tapOn: "Run EdgeMMEval"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 1500000
+- assertVisible: ".*passed.*"
+- scrollUntilVisible:
+    element: "Share report.*"
+- assertNotVisible: "Error.*"

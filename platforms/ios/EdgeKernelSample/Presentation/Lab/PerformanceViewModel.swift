@@ -22,10 +22,12 @@ final class PerformanceViewModel {
 
     private let kernel: Kernel
     private let connector: any ChatCompletionConnector
+    private let history: RunHistory
     private var task: Task<Void, Never>?
 
-    init(connector: any ChatCompletionConnector) throws {
+    init(connector: any ChatCompletionConnector, history: RunHistory) throws {
         self.connector = connector
+        self.history = history
         kernel = try Kernel.builder().withChatCompletion(connector).build()
     }
 
@@ -42,6 +44,10 @@ final class PerformanceViewModel {
             defer { running = false }
             do {
                 report = try await measure()
+                if let r = report, let json = try? r.toJSON() {
+                    let sum = r.summary
+                    _ = try? history.save(kind: "performance", timestamp: Int64(r.timestamp.timeIntervalSince1970 * 1000), headline: String(format: "%.1f tok/s, TTFT %.0f ms", sum.tokensPerSecMedian, sum.ttft.median), report: json)
+                }
                 runs = report?.runs ?? runs
                 status = "Done"
             } catch is CancellationError {

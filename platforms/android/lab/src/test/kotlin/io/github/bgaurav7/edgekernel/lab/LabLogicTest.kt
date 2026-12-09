@@ -122,3 +122,40 @@ class LabLogicTest {
         assertEquals(0, RunHistory(File(tmp.root, "none")).list().size)
     }
 }
+
+class ReportsTest {
+    private val device = mapOf("model" to "Pixel", "os" to "Android 14")
+
+    @Test
+    fun `accuracy report carries device, model, backend and every metric`() {
+        val q = Question("q1", "math", "?", listOf("a", "b", "c", "d"), 'B')
+        val json = org.json.JSONObject(AccuracyResult(listOf(Answer(q, "B", 'B')), 10, 5.0, true).toReportJson(device, "gemma", "AUTO", 7L))
+        assertEquals("accuracy", json.getString("kind"))
+        assertEquals("Pixel", json.getJSONObject("device").getString("model"))
+        assertEquals("gemma", json.getString("model"))
+        assertEquals("AUTO", json.getString("backend"))
+        assertEquals(10, json.getInt("planned"))
+        assertEquals(1.0, json.getDouble("accuracy"), 0.0)
+        assertTrue(json.getBoolean("timedOut"))
+        assertEquals(1, json.getJSONObject("bySubject").getJSONObject("math").getInt("asked"))
+    }
+
+    @Test
+    fun `eval report lists every sample`() {
+        val s = EvalSample("T1", "text", null, "p", listOf("x"), "")
+        val r = EvalResult(listOf(EvalOutcome(s, "x", EvalScore(1.0, true, "contains"))), 3.0)
+        val json = org.json.JSONObject(r.toReportJson(device, "gemma", "AUTO", 7L))
+        assertEquals("edgemmeval", json.getString("kind"))
+        assertEquals(1, json.getInt("passed"))
+        assertEquals("T1", json.getJSONArray("samples").getJSONObject(0).getString("id"))
+    }
+
+    @Test
+    fun `backends report keeps an unavailable backend as unavailable with its reason`() {
+        val results = listOf(BackendResult("CPU", true, ttftMs = 400.0, tokensPerSec = 30.0, tokens = 32), BackendResult("NPU", false, "no delegate"))
+        val arr = org.json.JSONObject(backendsReportJson(results, device, "gemma", 7L)).getJSONArray("results")
+        assertEquals(false, arr.getJSONObject(1).getBoolean("available"))
+        assertEquals("no delegate", arr.getJSONObject(1).getString("error"))
+        assertEquals(30.0, arr.getJSONObject(0).getDouble("tokensPerSec"), 0.0)
+    }
+}

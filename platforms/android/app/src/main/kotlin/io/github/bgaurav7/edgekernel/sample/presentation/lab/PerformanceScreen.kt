@@ -1,6 +1,5 @@
 package io.github.bgaurav7.edgekernel.sample.presentation.lab
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,8 +32,8 @@ fun PerformanceScreen(viewModel: PerformanceViewModel, modifier: Modifier = Modi
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Choice("Iterations", listOf(3, 5, 10), state.iterations, state.running, viewModel::setIterations)
-        Choice("Warm-ups", listOf(0, 1, 2), state.warmups, state.running, viewModel::setWarmups)
+        ChoiceRow("Iterations", listOf(3, 5, 10), state.iterations, state.running, viewModel::setIterations)
+        ChoiceRow("Warm-ups", listOf(0, 1, 2), state.warmups, state.running, viewModel::setWarmups)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Prompt", modifier = Modifier.padding(top = 8.dp))
             FilterChip(!state.longPrompt, { viewModel.setLongPrompt(false) }, { Text("Short") }, enabled = !state.running)
@@ -51,19 +50,8 @@ fun PerformanceScreen(viewModel: PerformanceViewModel, modifier: Modifier = Modi
         state.report?.let { report ->
             Summary(report)
             DeviceBlock(report.device)
-            Button(onClick = {
-                val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, report.toJson())
-                context.startActivity(Intent.createChooser(send, "Share report"))
-            }) { Text("Share report (JSON)") }
+            Button(onClick = { share(context, report.toJson()) }) { Text("Share report (JSON)") }
         }
-    }
-}
-
-@Composable
-private fun Choice(label: String, options: List<Int>, selected: Int, locked: Boolean, onSelect: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, modifier = Modifier.padding(top = 8.dp))
-        options.forEach { n -> FilterChip(n == selected, { onSelect(n) }, { Text("$n") }, enabled = !locked) }
     }
 }
 
@@ -102,6 +90,3 @@ private fun DeviceBlock(device: Map<String, String>) {
     Text("Device", style = MaterialTheme.typography.titleSmall)
     device.forEach { (k, v) -> Mono("$k: $v") }
 }
-
-@Composable
-private fun Mono(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())

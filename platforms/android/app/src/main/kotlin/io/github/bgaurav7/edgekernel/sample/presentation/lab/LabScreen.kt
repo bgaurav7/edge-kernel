@@ -14,33 +14,41 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.Modifier
+import io.github.bgaurav7.edgekernel.lab.RunHistory
 
-/** Device measurements. Performance is built; Backends and Accuracy come next. */
+private val LAB_SCREENS = listOf(
+    "Performance" to "Time to first token, tokens per second, memory",
+    "Backends" to "The same run on CPU, GPU, NPU and AUTO",
+    "Accuracy" to "MMLU questions: score, time, by subject",
+    "EdgeMMEval" to "Text, image and audio samples with pass rates",
+    "History" to "Past runs on this device",
+)
+
+/** The Lab list: each entry is a measurement screen. */
 @Composable
-fun LabScreen(factory: ViewModelProvider.Factory, modifier: Modifier = Modifier) {
+fun LabScreen(factory: ViewModelProvider.Factory, history: RunHistory, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = open != null) { open = null }
-    if (open == "Performance") {
+    val screen = open
+    if (screen != null) {
         Column(modifier = modifier.fillMaxSize()) {
             TextButton(onClick = { open = null }) { Text("Lab") }
-            PerformanceScreen(viewModel(factory = factory))
+            when (screen) {
+                "Performance" -> PerformanceScreen(viewModel(factory = factory))
+                "Backends" -> BackendsScreen(viewModel(factory = factory))
+                "Accuracy" -> AccuracyScreen(viewModel(factory = factory))
+                "EdgeMMEval" -> EdgeEvalScreen(viewModel(factory = factory))
+                else -> HistoryScreen(history)
+            }
         }
         return
     }
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ListItem(
-            headlineContent = { Text("Performance") },
-            supportingContent = { Text("Time to first token, tokens per second, memory") },
-            modifier = Modifier.clickable { open = "Performance" },
-        )
-        listOf("Backends", "Accuracy").forEach { name ->
-            ListItem(
-                headlineContent = { Text(name) },
-                supportingContent = { Text("Not available yet") },
-            )
+        LAB_SCREENS.forEach { (name, blurb) ->
+            ListItem(headlineContent = { Text(name) }, supportingContent = { Text(blurb) }, modifier = Modifier.clickable { open = name })
         }
     }
 }

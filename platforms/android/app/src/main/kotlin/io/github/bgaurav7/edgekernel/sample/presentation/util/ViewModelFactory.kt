@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import io.github.bgaurav7.edgekernel.sample.di.AppContainer
 import io.github.bgaurav7.edgekernel.sample.presentation.chat.ChatViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.lab.AccuracyViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.lab.BackendsViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.lab.EdgeEvalViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.lab.PerformanceViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.media.MediaViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsViewModel
@@ -37,7 +40,16 @@ class ViewModelFactory(
                 MediaViewModel(connector = { container.mediaConnector }) as T
             }
             modelClass.isAssignableFrom(PerformanceViewModel::class.java) -> {
-                PerformanceViewModel(connector = container.chatConnector, context = container.appContext) as T
+                PerformanceViewModel(connector = container.chatConnector, context = container.appContext, history = container.history) as T
+            }
+            modelClass.isAssignableFrom(AccuracyViewModel::class.java) -> {
+                AccuracyViewModel(container.chatConnector, container.appContext, container.history) as T
+            }
+            modelClass.isAssignableFrom(BackendsViewModel::class.java) -> {
+                BackendsViewModel(container::connectorFor, container.appContext, container.history) as T
+            }
+            modelClass.isAssignableFrom(EdgeEvalViewModel::class.java) -> {
+                EdgeEvalViewModel({ container.mediaConnector }, container.appContext, container.evalDir, container.history) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

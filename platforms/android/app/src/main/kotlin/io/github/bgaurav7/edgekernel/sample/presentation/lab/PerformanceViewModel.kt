@@ -12,6 +12,7 @@ import io.github.bgaurav7.edgekernel.lab.Device
 import io.github.bgaurav7.edgekernel.lab.PerformanceReport
 import io.github.bgaurav7.edgekernel.lab.Prompts
 import io.github.bgaurav7.edgekernel.lab.Run
+import io.github.bgaurav7.edgekernel.lab.RunHistory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +38,7 @@ data class PerformanceUiState(
 class PerformanceViewModel(
     private val connector: ChatCompletionConnector,
     private val context: Context,
+    private val history: RunHistory,
 ) : ViewModel() {
     private val kernel by lazy { Kernel.builder().withChatCompletion(connector).build() }
     private val _state = MutableStateFlow(PerformanceUiState())
@@ -57,7 +59,7 @@ class PerformanceViewModel(
         _state.update { it.copy(running = true, runs = emptyList(), report = null, error = "", status = "Loading model…") }
         job = viewModelScope.launch {
             try {
-                val report = withContext(Dispatchers.IO) { measure(s) }
+                val report = withContext(Dispatchers.IO) { measure(s).also { saveRun(it) } }
                 _state.update { it.copy(report = report, runs = report.runs, status = "Done") }
             } catch (e: CancellationException) {
                 _state.update { it.copy(status = "Stopped") }
@@ -68,6 +70,11 @@ class PerformanceViewModel(
                 _state.update { it.copy(running = false) }
             }
         }
+    }
+
+    private fun saveRun(r: PerformanceReport) {
+        val sum = r.summary
+        history.save("performance", r.timestamp, "%.1f tok/s, TTFT %.0f ms".format(sum.tokensPerSecMedian, sum.ttft.median), r.toJson())
     }
 
     private suspend fun measure(s: PerformanceUiState): PerformanceReport {

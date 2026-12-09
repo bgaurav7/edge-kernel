@@ -84,6 +84,7 @@ fun AppNav(
             )
             AppTab.Lab -> LabScreen(
                 factory = factory,
+                history = container.history,
                 modifier = Modifier.padding(padding),
             )
             AppTab.Settings -> SettingsScreen(

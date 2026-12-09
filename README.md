@@ -145,9 +145,30 @@ cd platforms/android && ./gradlew :EdgeKernel:testDebugUnitTest
 scripts/test-ios.sh
 ```
 
+### Sample app: Examples and Lab
+
+The sample app (`platforms/android/app`, `platforms/ios/EdgeKernelSample`) has two parts.
+
+- **Examples**: Chat, Tools (asks before running a tool), Structured output, Vision, Audio, Settings, Info.
+- **Lab**: measurements on the device you hold. Each screen can share its result as one JSON text, and every run is also kept under **History**.
+
+| Lab screen | Measures |
+|---|---|
+| Performance | Warm up, then N streamed runs (short or long prompt): first-token time, total time, tokens per second, memory change; min, median, p95, max, mean; thermal state; device block |
+| Backends | The same short run on CPU, GPU, NPU and AUTO. A backend that cannot run shows as unavailable, with the reason |
+| Accuracy | 10, 25 or 100 MMLU questions: score, time, score per subject. A reply that names no choice counts as wrong |
+| EdgeMMEval | Text, image and audio rows of [EdgeMMEval](https://huggingface.co/datasets/bgaurav7/edge-mmeval): pass rate per modality and per sample |
+| History | Past runs on this device; open one to read, share or delete its JSON |
+
+A token is one streamed chunk. Time to first token is the time to the first chunk. Memory is the app's resident memory before and after a run. The backend column says what was asked for; the connector does not report which backend ran (AUTO is not resolved).
+
+EdgeMMEval is not bundled (its images and audio carry their own licenses). Copy `data/test/` from the dataset to the device: `scripts/run-sample-android.sh` does it when the dataset repo is beside this one (or `EDGE_MMEVAL=<path>`); on iOS copy it to `Documents/edgemmeval/`. Without it the screen says where to put it. Tool-call, structured-output and multi-turn rows are core tests and are not run here.
+
+The Lab logic (statistics, scoring, report JSON, history) is in `platforms/android/lab` and the Swift package `platforms/ios/EdgeKernelLab`, with unit tests: `make test a`, `scripts/test-ios.sh`.
+
 ### Sample app UI flows (Maestro)
 
-[Maestro](https://docs.maestro.dev/getting-started/installing-maestro) flows in `maestro/` open every tab, check that a declined tool call does not run, and that Chat and Structured output answer. They need a real model, so CI does not run them. Install the sample and stage the model (`scripts/run-sample-ios.sh` or `run-sample-android.sh`), then:
+[Maestro](https://docs.maestro.dev/getting-started/installing-maestro) flows in `maestro/` open every tab and every Lab screen, check that a declined tool call does not run, and that Chat, Structured output, Vision, Audio and the Lab screens answer. They need a real model, so CI does not run them. Install the sample and stage the model (`scripts/run-sample-ios.sh` or `run-sample-android.sh`), then:
 
 ```bash
 make ui i                   # or: make ui a

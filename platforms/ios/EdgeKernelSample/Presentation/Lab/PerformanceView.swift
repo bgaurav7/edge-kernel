@@ -64,10 +64,3 @@ private struct SummaryRows: View {
         String(format: "%@ %5.0f %7.0f %7.0f %7.0f %7.0f", label.padding(toLength: 9, withPad: " ", startingAt: 0) as NSString, s.min, s.median, s.p95, s.max, s.mean)
     }
 }
-
-private struct Mono: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-
-    var body: some View { Text(text).font(.system(.caption2, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7) }
-}
