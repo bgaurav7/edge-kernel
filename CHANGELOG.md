@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Sample apps: Chat on AgentThread
+- Chat now runs on an `AgentThread` on both platforms: each conversation has its own runtime session, Stop cancels that session only, and Clear closes it and starts a new one. Tools keeps its own connector, so Chat's Stop no longer reaches a Tools run.
+
 ### Sample apps: Tools
+- Maestro UI flows in `maestro/` (tabs, tool approval, missing model), run with `scripts/maestro-sample.sh`. Not run in CI: they need a real model.
 - A Tools screen on both platforms: a function filter asks before a tool runs. A declined call does not run and the model gets the refusal.
 
 ### Changed

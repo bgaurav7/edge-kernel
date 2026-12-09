@@ -1,7 +1,9 @@
 import EdgeKernel
 import EdgeKernelAIKit
 import EdgeKernelMemoryKit
+import EdgeKernelCoreKit
 import Foundation
+import SampleKit
 
 @MainActor
 final class AppContainer {
@@ -26,15 +28,31 @@ final class AppContainer {
         let modelPath = ModelPathResolver.resolve(relative)
         let chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath: modelPath)
         let embeddingConnector = LiteRtLmConnectorFactory.embedding(modelPath: modelPath)
-        guard let kernel = try? Kernel.builder()
-            .withChatCompletion(chatConnector)
-            .withEmbeddings(embeddingConnector)
-            .withPlugin(EchoPlugin.plugin)
-            .build()
-        else { return nil }
-        let repository = DefaultChatRepository(kernel: kernel, chatConnector: chatConnector)
+        // Each chat conversation is an AgentThread; its kernel talks through that thread's session.
+        guard let threads = try? ChatThreads(make: {
+            let thread = AgentThread(runtime: EdgeKernelRuntime.getRuntime(), modelPath: modelPath)
+            // shortcut: these repeat the factory's private defaults, until core offers a session overload.
+            var settings = AiSettings(modelPath: modelPath)
+            settings.accelerator = .auto
+            settings.numThreads = 4
+            settings.enableVision = true
+            settings.enableAudio = true
+            settings.visionAccelerator = .gpu
+            settings.audioAccelerator = .cpu
+            settings.allowFallback = true
+            settings.waitTimeoutSeconds = 120
+            settings.maxBatchSize = 1
+            settings.historyOverflowPolicy = .rollingWindow
+            let connector = LiteRtLm.makeChatCompletion(session: thread.session, settings: settings)
+            let kernel = try Kernel.builder()
+                .withChatCompletion(connector as! LiteRtLmChatCompletion)
+                .withEmbeddings(embeddingConnector)
+                .withPlugin(EchoPlugin.plugin)
+                .build()
+            return ChatThread(thread: thread, kernel: kernel)
+        }) else { return nil }
         guard let tools = try? ToolsViewModel(connector: chatConnector) else { return nil }
-        return AppContainer(repository: repository, tools: tools)
+        return AppContainer(repository: DefaultChatRepository(threads: threads), tools: tools)
     }
 
     static func stagingErrorMessage() -> String {

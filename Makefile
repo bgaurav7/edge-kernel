@@ -43,6 +43,8 @@ help:
 	@echo "  make test a           Android: JUnit + JaCoCo line coverage report"
 	@echo "  make test i           iOS: xcodebuild test + EdgeKernel target coverage"
 	@echo ""
+	@echo "  make ui a|i           Maestro UI flows on the installed sample (needs make dev first)"
+	@echo ""
 	@echo "  make dev needs a model: in edge-kernel-core, make download-model <id>"
 	@echo "  Default model: $(MODEL_ID); override: make dev a m=gemma-3-1b"
 	@echo "  CORE_ROOT=$(CORE_ROOT)"
@@ -56,7 +58,7 @@ _check-core-root:
 	  exit 1; \
 	}
 
-.PHONY: dev test clean a i
+.PHONY: dev test clean ui a i
 a:
 	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
 	  printf '%s\n' "Use: make dev a, make clean a, or make test a" >&2; exit 1; fi
@@ -103,6 +105,14 @@ dev: _check-core-root
 	  printf '%s\n' "Specify: make dev a  or  make dev i" >&2; \
 	  exit 1; \
 	fi
+
+# UI flows need the sample installed with a model staged (make dev a|i), and the Maestro CLI.
+ui:
+	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
+	if [ -n "$$_a" ]; then bash "$(CURDIR)/scripts/maestro-sample.sh" android; \
+	elif [ -n "$$_i" ]; then bash "$(CURDIR)/scripts/maestro-sample.sh" ios; \
+	else printf '%s\n' "Use: make ui a  or  make ui i" >&2; exit 1; fi
 
 # Tests resolve core from its releases and need no core checkout.
 test:

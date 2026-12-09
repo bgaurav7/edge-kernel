@@ -1,0 +1,17 @@
+# A declined tool call does not run and the model gets the refusal.
+# The model chooses to call the tool, so allow a long wait.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Tools"
+- tapOn: "Run"
+- extendedWaitUntil:
+    visible: "Run Echo.reverse\\?"
+    timeout: 180000
+- assertVisible: ".*edge.*"
+- tapOn: "Decline"
+- extendedWaitUntil:
+    visible: ".*The user declined this tool call.*"
+    timeout: 180000
+- assertNotVisible: ".*→ egde.*"
