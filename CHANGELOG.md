@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Sample apps: Vision and Audio
+- Vision (pick an image) and Audio (record a 16 kHz mono WAV clip) screens in the Examples tab on both platforms. Each asks the model one question about the input and checks `validateCapabilities()` first.
+- The sample asks for microphone access (`RECORD_AUDIO`, `NSMicrophoneUsageDescription`).
+
 ### Sample apps: Structured output
 - A Structured output screen on both platforms: free text in, one record out. The model is held to a JSON schema (`invokeWithSchema`) and the reply is checked before it is shown.
 - Tools and Structured output now live in one **Examples** tab (a list), so more examples can be added without crowding the tab bar.
