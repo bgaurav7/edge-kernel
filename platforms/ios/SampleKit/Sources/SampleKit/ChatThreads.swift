@@ -26,8 +26,10 @@ public final class ChatThreads {
 
     @discardableResult
     public func startNew() throws -> ChatThread {
+        // Make the new thread first: if that throws, the current conversation stays usable.
+        let next = try make()
         current.thread.close()
-        current = try make()
-        return current
+        current = next
+        return next
     }
 }

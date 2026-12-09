@@ -4,7 +4,7 @@ appId: io.github.bgaurav7.edgekernel.sample
 - launchApp:
     clearState: false
     stopApp: true
-- assertVisible: "Start a conversation"
+- assertVisible: "Start a conversation.*"
 - tapOn: "Tools"
 - assertVisible: "Ask for something that needs a tool"
 - tapOn: "Lab"

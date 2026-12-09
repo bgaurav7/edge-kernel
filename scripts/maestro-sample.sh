@@ -17,7 +17,11 @@ if [[ $# -gt 0 ]]; then
   flows=("$@")
 else
   flows=("${ROOT}/maestro/tabs.yaml" "${ROOT}/maestro/chat.yaml" "${ROOT}/maestro/tools-decline.yaml" "${ROOT}/maestro/tools-allow.yaml")
-  [[ "${MAESTRO_MISSING_MODEL:-}" == 1 ]] && flows+=("${ROOT}/maestro/missing-model.yaml")
+  # iOS only: Android crashes at startup without the model (AppContainer), so there is no message to check.
+  if [[ "${MAESTRO_MISSING_MODEL:-}" == 1 ]]; then
+    [[ "$platform" == ios ]] || { echo "MAESTRO_MISSING_MODEL is iOS only for now." >&2; exit 2; }
+    flows+=("${ROOT}/maestro/missing-model.yaml")
+  fi
 fi
 
 maestro --platform "$platform" test "${flows[@]}"

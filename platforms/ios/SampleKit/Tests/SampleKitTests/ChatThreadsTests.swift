@@ -64,4 +64,27 @@ private final class FakeRuntime: InferenceRuntime, @unchecked Sendable {
         #expect(fresh.thread.history.messages.isEmpty)
         #expect(runtime.getActiveSessionCount() == 1)
     }
+
+    @Test func failedNewThreadLeavesTheCurrentOneOpenAndUsable() throws {
+        let runtime = FakeRuntime()
+        var calls = 0
+        let chats = try ChatThreads {
+            calls += 1
+            if calls == 2 { throw FactoryError() }
+            return ChatThread(
+                thread: AgentThread(runtime: runtime, modelPath: "model"),
+                kernel: try Kernel.builder().build(allowMissingChatCompletion: true)
+            )
+        }
+        let before = chats.current
+
+        #expect(throws: FactoryError.self) { try chats.startNew() }
+
+        #expect(chats.current.thread === before.thread)
+        #expect(runtime.sessions[0].closes == 0)
+        chats.cancel()
+        #expect(runtime.sessions[0].cancels == 1)
+    }
 }
+
+private struct FactoryError: Error {}

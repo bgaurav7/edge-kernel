@@ -151,7 +151,7 @@ scripts/test-ios.sh
 
 ```bash
 make ui i                   # or: make ui a
-MAESTRO_MISSING_MODEL=1 scripts/maestro-sample.sh ios   # also checks the missing-model message; removes the staged model
+MAESTRO_MISSING_MODEL=1 make ui i   # iOS only: also checks the missing-model message; removes the staged model
 ```
 
 ---
