@@ -150,7 +150,7 @@ scripts/test-ios.sh
 [Maestro](https://docs.maestro.dev/getting-started/installing-maestro) flows in `maestro/` open every tab and check that a declined tool call does not run. They need a real model, so CI does not run them. Install the sample and stage the model (`scripts/run-sample-ios.sh` or `run-sample-android.sh`), then:
 
 ```bash
-scripts/maestro-sample.sh ios       # or android
+make ui i                   # or: make ui a
 MAESTRO_MISSING_MODEL=1 scripts/maestro-sample.sh ios   # also checks the missing-model message; removes the staged model
 ```
 
