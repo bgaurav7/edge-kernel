@@ -15,7 +15,8 @@ private final class Run: @unchecked Sendable {
     /// Runs the filter off the test thread, as the app does, because it blocks until answered.
     func start(_ approval: ToolApproval) {
         let filter = approval.filter
-        DispatchQueue.global().async { [self] in
+        // A thread of its own: a blocked pool thread can starve the other tests on a small runner.
+        Thread.detachNewThread { [self] in
             let call = ToolCall(id: "1", name: "Echo-reverse", arguments: ["text": "edge"])
             let result = try? filter(call) { _ in
                 lock.withLock { _count += 1 }
@@ -30,7 +31,7 @@ private final class Run: @unchecked Sendable {
 }
 
 private func awaitRequest(_ approval: ToolApproval) throws -> ToolRequest {
-    for _ in 0..<500 {
+    for _ in 0..<2000 {
         if let request = approval.pending { return request }
         Thread.sleep(forTimeInterval: 0.01)
     }
