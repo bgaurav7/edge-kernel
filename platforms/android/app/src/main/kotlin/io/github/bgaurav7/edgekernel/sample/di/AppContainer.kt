@@ -12,6 +12,14 @@ import io.github.bgaurav7.edgekernel.sample.presentation.chat.ChatViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsViewModel
 import io.github.bgaurav7.edgekernel.Kernel
+import io.github.bgaurav7.edgekernel.connectors.ChatCompletionConnector
+import io.github.bgaurav7.edgekernel.core.ai.AiAccelerator
+import io.github.bgaurav7.edgekernel.core.ai.AiHistoryOverflowPolicy
+import io.github.bgaurav7.edgekernel.core.ai.AiSettings
+import io.github.bgaurav7.edgekernel.core.ai.litertlm.LiteRtLm
+import io.github.bgaurav7.edgekernel.core.runtime.EdgeKernelRuntime
+import io.github.bgaurav7.edgekernel.runtime.AgentThread
+import io.github.bgaurav7.edgekernel.sample.data.ChatThread
 
 class AppContainer(context: Context) {
 
@@ -19,14 +27,28 @@ class AppContainer(context: Context) {
     private val modelPath = stagedModelPath(appContext)
     val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 
-    private val kernel = Kernel.builder()
-        .withChatCompletion(chatConnector)
-        .withEmbeddings(LiteRtLmConnectorFactory.embedding(modelPath))
-        .withPlugin(EchoPlugin.plugin)
-        .build()
+    private val embedding = LiteRtLmConnectorFactory.embedding(modelPath)
+
+    // Each chat conversation is an AgentThread; its kernel talks through that thread's session.
+    private fun newChatThread(): ChatThread {
+        LiteRtLmConnectorFactory.ensureNativeLibrariesLoaded()
+        val thread = AgentThread(EdgeKernelRuntime.getRuntime(), modelPath)
+        // shortcut: these repeat the factory's private defaults, until core offers a session overload.
+        val settings = AiSettings(modelPath).apply {
+            accelerator = AiAccelerator.AUTO
+            waitTimeoutSeconds = 120
+            historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
+        }
+        val kernel = Kernel.builder()
+            .withChatCompletion(LiteRtLm.makeChatCompletion(thread.session, settings) as ChatCompletionConnector)
+            .withEmbeddings(embedding)
+            .withPlugin(EchoPlugin.plugin)
+            .build()
+        return ChatThread(thread, kernel)
+    }
 
     val chatRepository: ChatRepository = ChatRepositoryImpl(
-        kernel = kernel,
+        newThread = ::newChatThread,
         userContextStore = SampleUserContextStore(appContext),
     )
 

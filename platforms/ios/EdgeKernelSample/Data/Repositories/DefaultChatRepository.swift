@@ -3,6 +3,7 @@ import EdgeKernelCoreKit
 import EdgeKernel
 import EdgeKernelMemoryKit
 import Foundation
+import SampleKit
 import Observation
 
 @MainActor
@@ -20,17 +21,29 @@ final class DefaultChatRepository: ChatRepository {
     private(set) var executionPreferences = ExecutionPreferences()
     private(set) var latestDiagnostics: AgentDiagnostics?
 
-    private let kernel: Kernel
-    private let chatConnector: any ChatCompletionConnector
+    private let threads: ChatThreads
+    private var kernel: Kernel { threads.current.kernel }
     private var agent: ChatCompletionAgent
     private var lastModelId: String?
     private var disabledPlugins = Set<String>()
     private var streamingTask: Task<Void, Never>?
 
-    init(kernel: Kernel, chatConnector: any ChatCompletionConnector) {
-        self.kernel = kernel
-        self.chatConnector = chatConnector
-        self.agent = ChatCompletionAgent(kernel: kernel, instructions: Self.defaultInstructions)
+    init(threads: ChatThreads) {
+        self.threads = threads
+        self.agent = Self.makeAgent(threads.current, instructions: Self.defaultInstructions)
+    }
+
+    private static func makeAgent(_ chat: ChatThread, instructions: String) -> ChatCompletionAgent {
+        ChatCompletionAgent(kernel: chat.kernel, instructions: instructions, history: chat.thread.history)
+    }
+
+    /// A new conversation: close the old thread and start a clean one.
+    private func startNewThread() {
+        guard let chat = try? threads.startNew() else {
+            error = "Could not start a new conversation."
+            return
+        }
+        agent = Self.makeAgent(chat, instructions: instructions)
     }
 func sendMessage(_ text: String) async {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -94,9 +107,8 @@ func generateEmbedding(text: String) async throws -> [Float] {
 }
 
     func stopGeneration() {
-        // Cancel at the native connector level so blocking runCompletion() calls
-        // also receive the stop signal, not just the Task wrapping them.
-        chatConnector.cancel()
+        // Cancel at the session so blocking runCompletion() calls also stop, and only this chat's.
+        threads.cancel()
         streamingTask?.cancel()
         streamingTask = nil
         messages = messages.map { msg in
@@ -275,7 +287,7 @@ func generateEmbedding(text: String) async throws -> [Float] {
     func clear() {
         streamingTask?.cancel()
         streamingTask = nil
-        agent = ChatCompletionAgent(kernel: kernel, instructions: instructions)
+        startNewThread()
         messages = []
         error = nil
         latestDiagnostics = nil
@@ -298,7 +310,10 @@ func generateEmbedding(text: String) async throws -> [Float] {
                 ]
             )
         }
-        return chatConnector.fetchModelInfo()
+        guard let connector: any ChatCompletionConnector = try? kernel.getRequiredService(ChatCompletionConnector.self) else {
+            return EdgeKernelCore.ModelInfo(modelId: lastModelId ?? "unknown", attributes: [:])
+        }
+        return connector.fetchModelInfo()
     }
 
     func getLatestDiagnostics() -> AgentDiagnostics? { latestDiagnostics }
@@ -512,7 +527,7 @@ func generateEmbedding(text: String) async throws -> [Float] {
         let block = "User context (recalled):\n\(saved)\n\n"
         let base = instructions.hasPrefix(block) ? String(instructions.dropFirst(block.count)) : instructions
         instructions = block + base
-        agent = ChatCompletionAgent(kernel: kernel, instructions: instructions)
+        startNewThread()
     }
 
     func memoryModuleSmokeGreet() -> String {

@@ -5,7 +5,8 @@ import io.github.bgaurav7.edgekernel.agents.ChatCompletionAgent
 import io.github.bgaurav7.edgekernel.connectors.ChatCompletionConnector
 import io.github.bgaurav7.edgekernel.connectors.defaultExecutionSettings
 import io.github.bgaurav7.edgekernel.connectors.jsonDecoding
-import io.github.bgaurav7.edgekernel.sample.data.SampleUserContextStore
+import io.github.bgaurav7.edgekernel.sample.data.ChatThread
+import io.github.bgaurav7.edgekernel.sample.data.UserContextStore
 import io.github.bgaurav7.edgekernel.sample.data.connector.ModelNotStagedException
 import io.github.bgaurav7.edgekernel.core.memory.LanguageCode
 import io.github.bgaurav7.edgekernel.memory.inmemory.MemoryConnectorFactory
@@ -43,14 +44,26 @@ import kotlinx.coroutines.withContext
 import kotlin.system.measureTimeMillis
 
 class ChatRepositoryImpl(
-    private val kernel: Kernel,
-    private val userContextStore: SampleUserContextStore,
+    private val newThread: () -> ChatThread,
+    private val userContextStore: UserContextStore,
 ) : ChatRepository {
 
-    private var agent = ChatCompletionAgent(
+    private var current = newThread()
+    private val kernel: Kernel get() = current.kernel
+    private var agent = newAgent(DEFAULT_INSTRUCTIONS)
+
+    private fun newAgent(instructions: String) = ChatCompletionAgent(
         kernel = kernel,
-        instructions = DEFAULT_INSTRUCTIONS,
+        instructions = instructions,
+        history = current.thread.history,
     )
+
+    /** A new conversation: close the old thread and start a clean one. */
+    private fun startNewThread() {
+        current.close()
+        current = newThread()
+        agent = newAgent(_instructions.value)
+    }
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     override val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -287,9 +300,8 @@ class ChatRepositoryImpl(
     }
 
     override fun stopGeneration() {
-        // Cancel at the native connector level so blocking runCompletion() calls
-        // also receive the stop signal, not just the coroutine wrapping them.
-        try { kernel.getRequiredService<ChatCompletionConnector>().cancel() } catch (_: Exception) {}
+        // Cancel at the session so blocking runCompletion() calls also stop, and only this chat's.
+        current.thread.cancel()
         streamingJob?.cancel()
     }
 
@@ -319,7 +331,7 @@ class ChatRepositoryImpl(
 
     override fun clear() {
         stopGeneration()
-        agent = ChatCompletionAgent(kernel, instructions = _instructions.value)
+        startNewThread()
         _messages.value = emptyList()
         _latestDiagnostics.value = null
     }
@@ -515,7 +527,7 @@ class ChatRepositoryImpl(
         val block = "User context (recalled):\n$saved\n\n"
         val base = _instructions.value.removePrefix(block)
         _instructions.value = block + base
-        agent = ChatCompletionAgent(kernel, instructions = _instructions.value)
+        startNewThread()
     }
 
     override fun memoryModuleSmokeGreet(): String {

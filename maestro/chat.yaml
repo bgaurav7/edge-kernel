@@ -1,0 +1,32 @@
+# Chat answers through its AgentThread, and a second message sees the first (same history).
+# The model decides what to say, so allow a long wait.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Message.*"
+- inputText: "Remember the secret word: kiwi. Reply with just OK."
+# Send ignores a tap while the app is busy, so tap until the field empties (placeholder returns).
+- repeat:
+    while:
+      notVisible: "Message.*"
+    times: 20
+    commands:
+      - tapOn: "Send"
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "(?i)^ok\\.?$"
+    timeout: 180000
+- tapOn: "Message.*"
+- inputText: "What is the secret word? Answer with one word."
+# Send ignores a tap while the app is busy, so tap until the field empties (placeholder returns).
+- repeat:
+    while:
+      notVisible: "Message.*"
+    times: 20
+    commands:
+      - tapOn: "Send"
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "(?i)^kiwi\\.?$"
+    timeout: 180000

@@ -50,6 +50,7 @@ struct ChatInputBar: View {
                         .font(.system(size: 32))
                         .foregroundStyle(Color.red)
                 }
+                .accessibilityLabel("Stop")
             } else {
                 Button(action: send) {
                     Image(systemName: "arrow.up.circle.fill")
@@ -58,6 +59,7 @@ struct ChatInputBar: View {
                             ? Color.accentColor
                             : Color.secondary)
                 }
+                .accessibilityLabel("Send")
                 .disabled(!canSend || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
