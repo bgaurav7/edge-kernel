@@ -43,6 +43,8 @@ public final class ChatHistory: @unchecked Sendable {
 
     public func clear() { _messages = [] }
 
+    func restore(_ messages: [ChatMessage]) { _messages = messages }
+
     private func append(role: ChatRole, text: String) {
         guard !text.isEmpty else { return }
         let part = ContentPart(type: .text, text: text, data: nil, mimeType: nil)

@@ -46,6 +46,19 @@ class ChatHistory {
 
     fun clear() = _messages.clear()
 
+    /**
+     * Encodes the history as JSON. Storage, encryption and deletion stay with the app.
+     * Image, audio and binary parts are not written; they come back as a text marker.
+     */
+    fun toJson(): String = encodeHistory(_messages)
+
+    internal fun restore(messages: List<ChatMessage>) { _messages.clear(); _messages += messages }
+
+    companion object {
+        /** Decodes [toJson] output into a new history; throws [HistoryFormatException]. */
+        fun fromJson(json: String): ChatHistory = decodeHistory(json)
+    }
+
     private fun addText(role: ChatRole, text: String) {
         if (text.isEmpty()) return
         val part = ContentPart(ContentPartType.TEXT).apply { this.text = text }
