@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Sample apps: Tools
+- A Tools screen on both platforms: a function filter asks before a tool runs. A declined call does not run and the model gets the refusal.
+
 ### Changed
 - **Sample apps**: the demo apps are now the sample apps (`EdgeKernelSample`, app id `io.github.bgaurav7.edgekernel.sample`) with a Lab tab. The Lab screens are not built yet.
 

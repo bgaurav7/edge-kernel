@@ -3,6 +3,7 @@ package io.github.bgaurav7.edgekernel.sample.presentation.navigation
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
@@ -26,10 +27,12 @@ import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.lab.LabScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.tools.ToolsScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.util.ViewModelFactory
 
 private enum class AppTab(val label: String) {
     Chat("Chat"),
+    Tools("Tools"),
     Lab("Lab"),
     Settings("Settings"),
     Info("Info"),
@@ -56,6 +59,7 @@ fun AppNav(
                             Icon(
                                 imageVector = when (tab) {
                                     AppTab.Chat -> Icons.AutoMirrored.Filled.Chat
+                                    AppTab.Tools -> Icons.Filled.Build
                                     AppTab.Lab -> Icons.Filled.Science
                                     AppTab.Settings -> Icons.Filled.Settings
                                     AppTab.Info -> Icons.Filled.Info
@@ -71,6 +75,10 @@ fun AppNav(
     ) { padding ->
         when (tabs[selectedTab]) {
             AppTab.Chat -> ChatScreen(
+                viewModel = viewModel(factory = factory),
+                modifier = Modifier.padding(padding),
+            )
+            AppTab.Tools -> ToolsScreen(
                 viewModel = viewModel(factory = factory),
                 modifier = Modifier.padding(padding),
             )

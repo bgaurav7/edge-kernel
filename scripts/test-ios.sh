@@ -36,16 +36,23 @@ fi
 
 pick_simulator() {
   local prefer_name="$1"
-  local dest_lines line
+  local dest_lines line output attempt
 
-  dest_lines="$(xcodebuild -scheme "${SCHEME}" -showdestinations 2>/dev/null \
-    | grep -F 'platform:iOS Simulator' \
-    | grep -v placeholder \
-    | grep -v 'error:' \
-    | grep -F 'name:iPhone' || true)"
+  # CI runners sometimes list no simulator on the first ask.
+  for attempt in 1 2 3; do
+    output="$(xcodebuild -scheme "${SCHEME}" -showdestinations 2>&1 || true)"
+    dest_lines="$(printf '%s\n' "$output" \
+      | grep -F 'platform:iOS Simulator' \
+      | grep -v placeholder \
+      | grep -v 'error:' \
+      | grep -F 'name:iPhone' || true)"
+    [[ -n "$dest_lines" ]] && break
+    [[ $attempt -lt 3 ]] && sleep "${SIM_RETRY_SECONDS:-20}"
+  done
 
   if [[ -z "$dest_lines" ]]; then
-    printf '%s\n' "No iPhone Simulator destinations for scheme ${SCHEME}." >&2
+    printf '%s\n' "No iPhone Simulator destinations for scheme ${SCHEME}. xcodebuild said:" >&2
+    printf '%s\n' "$output" | tail -20 >&2
     return 1
   fi
 
@@ -95,4 +102,8 @@ _xcode_rc="${PIPESTATUS[0]}"
 set -e
 
 print_ios_summary "$RESULT_BUNDLE" "$_xcode_rc" "$_log"
+
+printf '%s\n' "Running sample app logic tests (SampleKit)"
+(cd "${ROOT}/platforms/ios/SampleKit" && xcodebuild test -quiet -scheme SampleKit \
+  -destination "platform=iOS Simulator,id=${SIM_UDID}") || _xcode_rc=1
 exit "$_xcode_rc"
