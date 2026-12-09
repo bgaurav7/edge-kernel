@@ -12,9 +12,11 @@ final class AppContainer {
     let settingsViewModel: SettingsViewModel
     let infoViewModel: InfoViewModel
     let toolsViewModel: ToolsViewModel
+    let structuredViewModel: StructuredViewModel
 
-    private init(repository: ChatRepository, tools: ToolsViewModel) {
+    private init(repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel) {
         toolsViewModel = tools
+        structuredViewModel = structured
         self.chatRepository = repository
         chatViewModel = ChatViewModel(repository: repository)
         settingsViewModel = SettingsViewModel(repository: repository)
@@ -52,7 +54,8 @@ final class AppContainer {
             return ChatThread(thread: thread, kernel: kernel)
         }) else { return nil }
         guard let tools = try? ToolsViewModel(connector: chatConnector) else { return nil }
-        return AppContainer(repository: DefaultChatRepository(threads: threads), tools: tools)
+        guard let structured = try? StructuredViewModel(connector: chatConnector) else { return nil }
+        return AppContainer(repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured)
     }
 
     static func stagingErrorMessage() -> String {

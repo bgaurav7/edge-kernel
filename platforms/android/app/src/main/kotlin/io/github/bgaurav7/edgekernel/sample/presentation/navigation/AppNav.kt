@@ -22,17 +22,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.bgaurav7.edgekernel.sample.di.AppContainer
 import io.github.bgaurav7.edgekernel.sample.presentation.chat.ChatScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.chat.ChatViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.examples.ExamplesScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.lab.LabScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsViewModel
-import io.github.bgaurav7.edgekernel.sample.presentation.tools.ToolsScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.util.ViewModelFactory
 
 private enum class AppTab(val label: String) {
     Chat("Chat"),
-    Tools("Tools"),
+    Examples("Examples"),
     Lab("Lab"),
     Settings("Settings"),
     Info("Info"),
@@ -59,7 +59,7 @@ fun AppNav(
                             Icon(
                                 imageVector = when (tab) {
                                     AppTab.Chat -> Icons.AutoMirrored.Filled.Chat
-                                    AppTab.Tools -> Icons.Filled.Build
+                                    AppTab.Examples -> Icons.Filled.Build
                                     AppTab.Lab -> Icons.Filled.Science
                                     AppTab.Settings -> Icons.Filled.Settings
                                     AppTab.Info -> Icons.Filled.Info
@@ -78,8 +78,8 @@ fun AppNav(
                 viewModel = viewModel(factory = factory),
                 modifier = Modifier.padding(padding),
             )
-            AppTab.Tools -> ToolsScreen(
-                viewModel = viewModel(factory = factory),
+            AppTab.Examples -> ExamplesScreen(
+                factory = factory,
                 modifier = Modifier.padding(padding),
             )
             AppTab.Lab -> LabScreen(modifier = Modifier.padding(padding))

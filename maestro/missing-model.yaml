@@ -1,6 +1,6 @@
 # DESTRUCTIVE: clears app data, so the staged model is gone afterwards.
 # Without the model, the app says where to put it and does not crash.
-# Run only with MAESTRO_MISSING_MODEL=1, iOS only: Android crashes without the model.
+# Run only with MAESTRO_MISSING_MODEL=1 (scripts/maestro-sample.sh).
 appId: io.github.bgaurav7.edgekernel.sample
 ---
 - launchApp:

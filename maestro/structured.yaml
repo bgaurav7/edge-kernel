@@ -1,0 +1,14 @@
+# Structured output: the reply is checked against the schema and shown as fields.
+# The model fills the fields, so allow a long wait.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Examples"
+- tapOn: "Structured output"
+- tapOn: "Extract"
+- extendedWaitUntil:
+    visible: "(?s).*Age: 36.*"
+    timeout: 180000
+- assertVisible: "(?s).*Name: Ada.*"
+- assertVisible: "(?s).*City: London.*"
