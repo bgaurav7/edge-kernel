@@ -15,7 +15,7 @@ struct MainTabView: View {
                     Label("Examples", systemImage: "square.grid.2x2")
                 }
 
-            LabView()
+            LabView(container: container)
                 .tabItem {
                     Label("Lab", systemImage: "gauge.with.needle")
                 }

@@ -2,6 +2,7 @@ import EdgeKernel
 import EdgeKernelAIKit
 import EdgeKernelMemoryKit
 import EdgeKernelCoreKit
+import EdgeKernelLab
 import Foundation
 import SampleKit
 
@@ -15,11 +16,13 @@ final class AppContainer {
     let structuredViewModel: StructuredViewModel
     let visionViewModel: MediaViewModel
     let audioViewModel: MediaViewModel
+    let performanceViewModel: PerformanceViewModel
 
     private init(
         repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel,
-        vision: MediaViewModel, audio: MediaViewModel
+        vision: MediaViewModel, audio: MediaViewModel, performance: PerformanceViewModel
     ) {
+        performanceViewModel = performance
         toolsViewModel = tools
         structuredViewModel = structured
         visionViewModel = vision
@@ -65,9 +68,10 @@ final class AppContainer {
         guard let vision = try? MediaViewModel(connector: chatConnector, question: "What is in this image?"),
               let audio = try? MediaViewModel(connector: chatConnector, question: "What is said in this clip?")
         else { return nil }
+        guard let performance = try? PerformanceViewModel(connector: chatConnector) else { return nil }
         return AppContainer(
             repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured,
-            vision: vision, audio: audio)
+            vision: vision, audio: audio, performance: performance)
     }
 
     static func stagingErrorMessage() -> String {

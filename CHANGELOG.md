@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Sample apps: Lab Performance
+- Lab tab: a **Performance** screen on both platforms. Warm up, then time N streamed generations (short or long prompt): per run first-token time, total time, tokens, tokens per second and memory change; summary with min, median, p95, max and mean; memory flagged stable under 50 MB; thermal state at start and end.
+- Device block (manufacturer, model, OS, chip, architecture, RAM, cores, thermal) and a **Share report (JSON)** button.
+- Lab logic is its own module: `platforms/android/lab` and the Swift package `platforms/ios/EdgeKernelLab`, with unit tests for the statistics and the report. A token is one streamed chunk, as in the old bench.
+
 ### Sample apps: Vision and Audio
 - Vision (pick an image) and Audio (record a 16 kHz mono WAV clip) screens in the Examples tab on both platforms. Each asks the model one question about the input and checks `validateCapabilities()` first.
 - The sample asks for microphone access (`RECORD_AUDIO`, `NSMicrophoneUsageDescription`).

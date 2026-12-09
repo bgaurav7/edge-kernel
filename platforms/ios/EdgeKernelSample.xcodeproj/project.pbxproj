@@ -12,6 +12,7 @@
 		A0B3AE06000000000038AA02 /* EdgeKernelAIKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE07000000000038AA02 /* EdgeKernelAIKit */; };
 		A0B3AE0A000000000038AA02 /* EdgeKernelMemoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE0B000000000038AA02 /* EdgeKernelMemoryKit */; };
 		A0B3AE0C000000000038AA02 /* SampleKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE0D000000000038AA02 /* SampleKit */; };
+		A0B3AE10000000000038AA02 /* EdgeKernelLab in Frameworks */ = {isa = PBXBuildFile; productRef = A0B3AE11000000000038AA02 /* EdgeKernelLab */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 			files = (
 				A0B3AE01000000000038AA02 /* EdgeKernel in Frameworks */,
 				A0B3AE0C000000000038AA02 /* SampleKit in Frameworks */,
+				A0B3AE10000000000038AA02 /* EdgeKernelLab in Frameworks */,
 				A0B3AE04000000000038AA02 /* EdgeKernelCoreKit in Frameworks */,
 				A0B3AE06000000000038AA02 /* EdgeKernelAIKit in Frameworks */,
 				A0B3AE0A000000000038AA02 /* EdgeKernelMemoryKit in Frameworks */,
@@ -80,6 +82,7 @@
 			packageProductDependencies = (
 				A0B3AE02000000000038AA02 /* EdgeKernel */,
 				A0B3AE0D000000000038AA02 /* SampleKit */,
+				A0B3AE11000000000038AA02 /* EdgeKernelLab */,
 				A0B3AE05000000000038AA02 /* EdgeKernelCoreKit */,
 				A0B3AE07000000000038AA02 /* EdgeKernelAIKit */,
 				A0B3AE0B000000000038AA02 /* EdgeKernelMemoryKit */,
@@ -115,6 +118,7 @@
 			packageReferences = (
 				A0B3AE03000000000038AA02 /* XCLocalSwiftPackageReference "EdgeKernel" */,
 				A0B3AE0E000000000038AA02 /* XCLocalSwiftPackageReference "SampleKit" */,
+				A0B3AE12000000000038AA02 /* XCLocalSwiftPackageReference "EdgeKernelLab" */,
 				A0B3AE08000000000038AA02 /* XCRemoteSwiftPackageReference "edge-kernel-core" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -365,6 +369,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = SampleKit;
 		};
+		A0B3AE12000000000038AA02 /* XCLocalSwiftPackageReference "EdgeKernelLab" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = EdgeKernelLab;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -403,6 +411,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A0B3AE0E000000000038AA02 /* XCLocalSwiftPackageReference "SampleKit" */;
 			productName = SampleKit;
+		};
+		A0B3AE11000000000038AA02 /* EdgeKernelLab */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A0B3AE12000000000038AA02 /* XCLocalSwiftPackageReference "EdgeKernelLab" */;
+			productName = EdgeKernelLab;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

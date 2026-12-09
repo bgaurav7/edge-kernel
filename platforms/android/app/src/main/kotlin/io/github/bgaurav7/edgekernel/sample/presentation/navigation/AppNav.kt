@@ -82,7 +82,10 @@ fun AppNav(
                 factory = factory,
                 modifier = Modifier.padding(padding),
             )
-            AppTab.Lab -> LabScreen(modifier = Modifier.padding(padding))
+            AppTab.Lab -> LabScreen(
+                factory = factory,
+                modifier = Modifier.padding(padding),
+            )
             AppTab.Settings -> SettingsScreen(
                 viewModel = viewModel(factory = factory),
                 modifier = Modifier.padding(padding),

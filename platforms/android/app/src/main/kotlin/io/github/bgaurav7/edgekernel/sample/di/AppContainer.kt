@@ -23,7 +23,7 @@ import io.github.bgaurav7.edgekernel.sample.data.ChatThread
 
 class AppContainer(context: Context) {
 
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
     private val modelPath = stagedModelPath(appContext)
     val chatConnector = LiteRtLmConnectorFactory.chatCompletion(modelPath)
 

@@ -4,7 +4,8 @@
 #
 # Usage: scripts/maestro-sample.sh ios|android [flow.yaml ...]
 # Build the app in Release first with CONFIGURATION=Release (iOS) to check the optimized build.
-# Env: MAESTRO_MISSING_MODEL=1 also runs missing-model.yaml last. It clears app data
+# Env: MAESTRO_DEVICE=<udid or adb serial> picks the device when several are attached.
+#      MAESTRO_MISSING_MODEL=1 also runs missing-model.yaml last. It clears app data
 #      and so removes the staged model.
 set -euo pipefail
 
@@ -17,8 +18,8 @@ command -v maestro >/dev/null || { echo "maestro not found: https://docs.maestro
 if [[ $# -gt 0 ]]; then
   flows=("$@")
 else
-  flows=("${ROOT}/maestro/tabs.yaml" "${ROOT}/maestro/chat.yaml" "${ROOT}/maestro/structured.yaml" "${ROOT}/maestro/vision.yaml" "${ROOT}/maestro/audio.yaml" "${ROOT}/maestro/tools-decline.yaml" "${ROOT}/maestro/tools-allow.yaml")
+  flows=("${ROOT}/maestro/tabs.yaml" "${ROOT}/maestro/chat.yaml" "${ROOT}/maestro/structured.yaml" "${ROOT}/maestro/vision.yaml" "${ROOT}/maestro/audio.yaml" "${ROOT}/maestro/performance.yaml" "${ROOT}/maestro/tools-decline.yaml" "${ROOT}/maestro/tools-allow.yaml")
   [[ "${MAESTRO_MISSING_MODEL:-}" == 1 ]] && flows+=("${ROOT}/maestro/missing-model.yaml")
 fi
 
-maestro --platform "$platform" test "${flows[@]}"
+maestro --platform "$platform" ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test "${flows[@]}"
