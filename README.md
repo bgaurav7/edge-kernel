@@ -147,11 +147,11 @@ scripts/test-ios.sh
 
 ### Sample app UI flows (Maestro)
 
-[Maestro](https://docs.maestro.dev/getting-started/installing-maestro) flows in `maestro/` open every tab and check that a declined tool call does not run. They need a real model, so CI does not run them. Install the sample and stage the model (`scripts/run-sample-ios.sh` or `run-sample-android.sh`), then:
+[Maestro](https://docs.maestro.dev/getting-started/installing-maestro) flows in `maestro/` open every tab, check that a declined tool call does not run, and that Chat and Structured output answer. They need a real model, so CI does not run them. Install the sample and stage the model (`scripts/run-sample-ios.sh` or `run-sample-android.sh`), then:
 
 ```bash
 make ui i                   # or: make ui a
-MAESTRO_MISSING_MODEL=1 make ui i   # iOS only: also checks the missing-model message; removes the staged model
+MAESTRO_MISSING_MODEL=1 make ui i   # also checks the missing-model message; removes the staged model
 ```
 
 ---

@@ -4,6 +4,7 @@ appId: io.github.bgaurav7.edgekernel.sample
 ---
 - launchApp:
     stopApp: true
+- tapOn: "Examples"
 - tapOn: "Tools"
 - tapOn: "Run"
 - extendedWaitUntil:

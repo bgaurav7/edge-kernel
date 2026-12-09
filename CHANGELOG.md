@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Sample apps: Structured output
+- A Structured output screen on both platforms: free text in, one record out. The model is held to a JSON schema (`invokeWithSchema`) and the reply is checked before it is shown.
+- Tools and Structured output now live in one **Examples** tab (a list), so more examples can be added without crowding the tab bar.
+- Android shows where to stage the model instead of crashing when it is missing. The missing-model Maestro flow now runs on both platforms.
+
 ### Sample apps: Chat on AgentThread
 - Chat now runs on an `AgentThread` on both platforms: each conversation has its own runtime session, Stop cancels that session only, and Clear closes it and starts a new one. Tools keeps its own connector, so Chat's Stop no longer reaches a Tools run.
 

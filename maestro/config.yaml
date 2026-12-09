@@ -2,5 +2,6 @@
 flows:
   - tabs.yaml
   - chat.yaml
+  - structured.yaml
   - tools-decline.yaml
   - tools-allow.yaml
