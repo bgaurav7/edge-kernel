@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import io.github.bgaurav7.edgekernel.sample.di.AppContainer
 import io.github.bgaurav7.edgekernel.sample.presentation.chat.ChatViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.groupchat.GroupChatViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.info.InfoViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.lab.AccuracyViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.lab.BackendsViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.lab.EdgeEvalViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.lab.PerformanceViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.media.MediaViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.planner.PlannerViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.settings.SettingsViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.structured.StructuredViewModel
 import io.github.bgaurav7.edgekernel.sample.presentation.tools.ToolsViewModel
@@ -50,6 +52,12 @@ class ViewModelFactory(
             }
             modelClass.isAssignableFrom(EdgeEvalViewModel::class.java) -> {
                 EdgeEvalViewModel({ container.mediaConnector }, container.appContext, container.evalDir, container.history) as T
+            }
+            modelClass.isAssignableFrom(PlannerViewModel::class.java) -> {
+                PlannerViewModel(connector = container.chatConnector) as T
+            }
+            modelClass.isAssignableFrom(GroupChatViewModel::class.java) -> {
+                GroupChatViewModel(connector = container.chatConnector) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

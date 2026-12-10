@@ -18,7 +18,7 @@ command -v maestro >/dev/null || { echo "maestro not found: https://docs.maestro
 if [[ $# -gt 0 ]]; then
   flows=("$@")
 else
-  flows=("${ROOT}/maestro/tabs.yaml" "${ROOT}/maestro/chat.yaml" "${ROOT}/maestro/structured.yaml" "${ROOT}/maestro/vision.yaml" "${ROOT}/maestro/audio.yaml" "${ROOT}/maestro/performance.yaml" "${ROOT}/maestro/backends.yaml" "${ROOT}/maestro/accuracy.yaml" "${ROOT}/maestro/edgemmeval.yaml" "${ROOT}/maestro/history.yaml" "${ROOT}/maestro/tools-decline.yaml" "${ROOT}/maestro/tools-allow.yaml")
+  flows=("${ROOT}/maestro/tabs.yaml" "${ROOT}/maestro/chat.yaml" "${ROOT}/maestro/structured.yaml" "${ROOT}/maestro/vision.yaml" "${ROOT}/maestro/audio.yaml" "${ROOT}/maestro/planner.yaml" "${ROOT}/maestro/group-chat.yaml" "${ROOT}/maestro/performance.yaml" "${ROOT}/maestro/backends.yaml" "${ROOT}/maestro/accuracy.yaml" "${ROOT}/maestro/edgemmeval.yaml" "${ROOT}/maestro/history.yaml" "${ROOT}/maestro/tools-decline.yaml" "${ROOT}/maestro/tools-allow.yaml")
   [[ "${MAESTRO_MISSING_MODEL:-}" == 1 ]] && flows+=("${ROOT}/maestro/missing-model.yaml")
 fi
 

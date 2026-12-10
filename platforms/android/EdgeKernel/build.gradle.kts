@@ -46,6 +46,8 @@ dependencies {
     api(libs.edge.kernel.core)
 
     testImplementation(libs.junit)
+    // android.jar's org.json is a stub on the JVM; tests need the real one.
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

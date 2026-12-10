@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### SDK: invoke filter, planner, group chat (M6)
+- `InvokeFilter` wraps one `ChatCompletionAgent.invoke` (rewrite the prompt, block, cap, log). `KernelBuilder.withInvokeFilter`. Streaming invokes are not filtered.
+- `SequentialPlanner`: the model plans tool steps as JSON; the plan is checked as a whole (valid, at most `maxSteps`, tools registered) and runs through the function filters, stopping at the first error. `Planner` is now `createPlan(goal)`.
+- `GroupChat`: agents take turns round-robin on a shared transcript, with a turn cap, a stop predicate and `cancel()`.
+- Examples tab: **Planner** and **Group chat** screens on both platforms, with Maestro flows. See `docs/planning.md`.
+
 ### Sample apps: full Lab
 - Lab adds **Backends** (CPU, GPU, NPU, AUTO side by side; unavailable shows as unavailable), **Accuracy** (MMLU, score per subject), **EdgeMMEval** (text, image and audio rows, pass rate per modality) and **History** (past runs, share or delete). `mmlu_subset.json` moved here from core; its source is recorded in `NOTICE` as unverified.
 - EdgeMMEval is staged by hand like the model (`scripts/run-sample-android.sh` copies it from a sibling `edge-mmeval`).
