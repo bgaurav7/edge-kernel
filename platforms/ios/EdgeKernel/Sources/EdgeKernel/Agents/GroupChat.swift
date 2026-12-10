@@ -7,6 +7,14 @@ public struct GroupChatTurn: Equatable, Sendable {
     public let text: String
 }
 
+/// A speaker's turn failed in the runtime (the reply was empty and carried an error note).
+public struct GroupChatError: Error, LocalizedError, Equatable {
+    public let speaker: String
+    public let turn: Int
+    public let message: String
+    public var errorDescription: String? { "\(speaker) could not reply in turn \(turn): \(message)" }
+}
+
 /// One agent's seat in a `GroupChat`.
 public struct GroupChatSeat {
     public let agent: ChatCompletionAgent
@@ -76,7 +84,12 @@ public final class GroupChat: @unchecked Sendable {
                 }
                 lock.withLock { cancelActive = seat.cancel }
                 if lock.withLock({ cancelled }) { break }
-                reply = try seat.agent.invoke(userMessage: prompt(name: member.name, topic: topic, transcript: transcript)).text
+                let r = try seat.agent.invoke(userMessage: prompt(name: member.name, topic: topic, transcript: transcript))
+                // The runtime reports a failed generation as an empty reply with an error note, not as a throw.
+                if r.text.isEmpty, let note = r.result.metadata["error"] {
+                    throw GroupChatError(speaker: member.name, turn: turn, message: note)
+                }
+                reply = r.text
             }
             let spoken = GroupChatTurn(index: turn, speaker: member.name, text: reply)
             transcript.append(spoken)

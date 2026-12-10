@@ -1,5 +1,9 @@
 package io.github.bgaurav7.edgekernel.agents
 
+/** A speaker's turn failed in the runtime (the reply was empty and carried an error note). */
+class GroupChatException(val speaker: String, val turn: Int, val note: String) :
+    Exception("$speaker could not reply in turn $turn: $note")
+
 /** One reply in a [GroupChat]: who spoke ([speaker]), in which turn (from 1), and what. */
 data class GroupChatTurn(val index: Int, val speaker: String, val text: String)
 
@@ -53,7 +57,11 @@ class GroupChat(
             val reply = try {
                 cancelActive = seat.cancel
                 if (cancelled) break
-                seat.agent.invoke(prompt(member.name, topic, transcript)).text
+                val r = seat.agent.invoke(prompt(member.name, topic, transcript))
+                // The runtime reports a failed generation as an empty reply with an error note, not as a throw.
+                val note = r.result.metadata["error"]
+                if (r.text.isEmpty() && note != null) throw GroupChatException(member.name, turn, note)
+                r.text
             } finally {
                 cancelActive = {}
                 seat.close()

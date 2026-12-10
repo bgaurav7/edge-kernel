@@ -3,6 +3,8 @@ package io.github.bgaurav7.edgekernel
 import io.github.bgaurav7.edgekernel.agents.ChatCompletionAgent
 import io.github.bgaurav7.edgekernel.agents.GroupChat
 import io.github.bgaurav7.edgekernel.agents.GroupChatMember
+import io.github.bgaurav7.edgekernel.agents.GroupChatException
+import io.github.bgaurav7.edgekernel.connectors.FinishReason
 import io.github.bgaurav7.edgekernel.connectors.makeInferenceResult
 import io.github.bgaurav7.edgekernel.testing.ScriptedChatConnector
 import org.junit.Assert.assertEquals
@@ -60,5 +62,20 @@ class GroupChatTest {
         GroupChat(listOf(member("A"), b), maxTurns = 2).run("topic")
 
         assertTrue(seenByB, seenByB.contains("A: A speaks") && seenByB.contains("Reply as B."))
+    }
+
+    @Test
+    fun `an empty reply with a runtime error note ends the chat with an error and closes the seat`() {
+        val failing = GroupChatMember("A") {
+            open++
+            val connector = ScriptedChatConnector(makeInferenceResult(text = "", finishReason = FinishReason.OTHER, metadata = mapOf("error" to "boom")))
+            GroupChatMember.Seat(ChatCompletionAgent(Kernel.builder().withChatCompletion(connector).build(), name = "A"), close = { open-- })
+        }
+
+        val e = runCatching { GroupChat(listOf(failing), maxTurns = 2).run("topic") }.exceptionOrNull()
+
+        assertTrue(e is GroupChatException)
+        assertEquals("A could not reply in turn 1: boom", e?.message)
+        assertEquals(0, open)
     }
 }

@@ -67,4 +67,21 @@ struct GroupChatTests {
         #expect(seats.seenByLast.contains("A: A speaks"))
         #expect(seats.seenByLast.contains("Reply as B."))
     }
+
+    @Test("an empty reply with a runtime error note ends the chat with an error, and the seat is closed")
+    func runtimeFailure() {
+        let seats = Seats()
+        let failing = GroupChatMember(name: "A") {
+            seats.open += 1
+            let kernel = try Kernel.builder()
+                .withChatCompletion(ScriptedChatConnector(makeInferenceResult(text: "", finishReason: .other, metadata: ["error": "boom"])))
+                .build()
+            return GroupChatSeat(agent: ChatCompletionAgent(kernel: kernel, name: "A"), close: { seats.open -= 1 })
+        }
+
+        #expect(throws: GroupChatError(speaker: "A", turn: 1, message: "boom")) {
+            try GroupChat(members: [failing], maxTurns: 2).run(topic: "topic")
+        }
+        #expect(seats.open == 0)
+    }
 }
