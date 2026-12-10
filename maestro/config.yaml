@@ -5,6 +5,8 @@ flows:
   - structured.yaml
   - vision.yaml
   - audio.yaml
+  - planner.yaml
+  - group-chat.yaml
   - performance.yaml
   - backends.yaml
   - accuracy.yaml

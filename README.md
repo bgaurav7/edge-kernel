@@ -37,6 +37,7 @@ into the public SDK.
 - [`docs/capability-checks.md`](docs/capability-checks.md) — Model feature detection
 - [`docs/streaming.md`](docs/streaming.md) — UI integration and stop support
 - [`docs/plugins.md`](docs/plugins.md) — Tool calling and function orchestration
+- [`docs/planning.md`](docs/planning.md) — Invoke filters, planner and group chat
 - [`docs/diagnostics.md`](docs/diagnostics.md) — Performance and usage telemetry
 - [`docs/architecture.md`](docs/architecture.md) — In-depth architectural details
 
@@ -149,7 +150,7 @@ scripts/test-ios.sh
 
 The sample app (`platforms/android/app`, `platforms/ios/EdgeKernelSample`) has two parts.
 
-- **Examples**: Chat, Tools (asks before running a tool), Structured output, Vision, Audio, Settings, Info.
+- **Examples**: Chat, Tools (asks before running a tool), Structured output, Vision, Audio, Planner, Group chat, Settings, Info.
 - **Lab**: measurements on the device you hold. Each screen can share its result as one JSON text, and every run is also kept under **History**.
 
 | Lab screen | Measures |

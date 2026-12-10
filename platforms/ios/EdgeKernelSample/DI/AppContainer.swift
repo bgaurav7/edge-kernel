@@ -14,6 +14,8 @@ final class AppContainer {
     let infoViewModel: InfoViewModel
     let toolsViewModel: ToolsViewModel
     let structuredViewModel: StructuredViewModel
+    let plannerViewModel: PlannerViewModel
+    let groupChatViewModel: GroupChatViewModel
     let visionViewModel: MediaViewModel
     let audioViewModel: MediaViewModel
     let performanceViewModel: PerformanceViewModel
@@ -24,6 +26,7 @@ final class AppContainer {
 
     private init(
         repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel,
+        planner: PlannerViewModel, groupChat: GroupChatViewModel,
         vision: MediaViewModel, audio: MediaViewModel, performance: PerformanceViewModel,
         backends: BackendsViewModel, accuracy: AccuracyViewModel, edgeEval: EdgeEvalViewModel, history: RunHistory
     ) {
@@ -34,6 +37,8 @@ final class AppContainer {
         self.history = history
         toolsViewModel = tools
         structuredViewModel = structured
+        plannerViewModel = planner
+        groupChatViewModel = groupChat
         visionViewModel = vision
         audioViewModel = audio
         self.chatRepository = repository
@@ -74,6 +79,8 @@ final class AppContainer {
         }) else { return nil }
         guard let tools = try? ToolsViewModel(connector: chatConnector) else { return nil }
         guard let structured = try? StructuredViewModel(connector: chatConnector) else { return nil }
+        guard let planner = try? PlannerViewModel(connector: chatConnector) else { return nil }
+        let groupChat = GroupChatViewModel(connector: chatConnector)
         guard let vision = try? MediaViewModel(connector: chatConnector, question: "What is in this image?"),
               let audio = try? MediaViewModel(connector: chatConnector, question: "What is said in this clip?")
         else { return nil }
@@ -98,6 +105,7 @@ final class AppContainer {
         else { return nil }
         return AppContainer(
             repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured,
+            planner: planner, groupChat: groupChat,
             vision: vision, audio: audio, performance: performance,
             backends: backends, accuracy: accuracy, edgeEval: edgeEval, history: history)
     }

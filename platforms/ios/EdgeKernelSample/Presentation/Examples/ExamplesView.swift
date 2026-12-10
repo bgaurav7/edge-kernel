@@ -11,6 +11,8 @@ struct ExamplesView: View {
                 NavigationLink("Structured output") { StructuredView(viewModel: container.structuredViewModel) }
                 NavigationLink("Vision") { VisionView(viewModel: container.visionViewModel) }
                 NavigationLink("Audio") { AudioView(viewModel: container.audioViewModel) }
+                NavigationLink("Planner") { PlannerView(viewModel: container.plannerViewModel) }
+                NavigationLink("Group chat") { GroupChatView(viewModel: container.groupChatViewModel) }
             }
             .navigationTitle("Examples")
         }
