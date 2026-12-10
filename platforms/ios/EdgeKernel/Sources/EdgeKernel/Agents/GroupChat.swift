@@ -1,0 +1,94 @@
+import Foundation
+
+/// One reply in a `GroupChat`: who spoke (`speaker`), in which turn (from 1), and what.
+public struct GroupChatTurn: Equatable, Sendable {
+    public let index: Int
+    public let speaker: String
+    public let text: String
+}
+
+/// One agent's seat in a `GroupChat`.
+public struct GroupChatSeat {
+    public let agent: ChatCompletionAgent
+    public let cancel: () -> Void
+    public let close: () -> Void
+
+    public init(agent: ChatCompletionAgent, cancel: @escaping () -> Void = {}, close: @escaping () -> Void = {}) {
+        self.agent = agent
+        self.cancel = cancel
+        self.close = close
+    }
+}
+
+/// A member of a `GroupChat`. `open` is called when it is the agent's turn and must give an agent
+/// whose connector is ready (for example a new `AgentThread`); the seat's `close` is called when
+/// the turn ends, so only one runtime session is open at a time.
+public struct GroupChatMember {
+    public let name: String
+    public let open: () throws -> GroupChatSeat
+
+    public init(name: String, open: @escaping () throws -> GroupChatSeat) {
+        self.name = name
+        self.open = open
+    }
+}
+
+/// Agents take turns, round-robin, on one shared transcript. Each turn the speaker is shown the
+/// transcript so far and replies as itself. The chat ends after `maxTurns`, when `stopWhen` is
+/// true for a turn, or on `cancel()`. Only `cancel()` may be called from another thread.
+public final class GroupChat: @unchecked Sendable {
+    public let maxTurns: Int
+    private let members: [GroupChatMember]
+    private let stopWhen: (GroupChatTurn) -> Bool
+    private let lock = NSLock()
+    private var cancelled = false
+    private var cancelActive: () -> Void = {}
+
+    public init(members: [GroupChatMember], maxTurns: Int, stopWhen: @escaping (GroupChatTurn) -> Bool = { _ in false }) {
+        precondition(!members.isEmpty, "A group chat needs at least one member.")
+        precondition(maxTurns > 0, "maxTurns must be positive.")
+        self.members = members
+        self.maxTurns = maxTurns
+        self.stopWhen = stopWhen
+    }
+
+    public func cancel() {
+        let active: () -> Void = lock.withLock {
+            cancelled = true
+            return cancelActive
+        }
+        active()
+    }
+
+    /// Runs the chat; `onTurn` is called after each reply. Returns the transcript.
+    public func run(topic: String, onTurn: (GroupChatTurn) -> Void = { _ in }) throws -> [GroupChatTurn] {
+        lock.withLock { cancelled = false }
+        var transcript: [GroupChatTurn] = []
+        for turn in 1...maxTurns {
+            if lock.withLock({ cancelled }) { break }
+            let member = members[(turn - 1) % members.count]
+            let seat = try member.open()
+            let reply: String
+            do {
+                defer {
+                    lock.withLock { cancelActive = {} }
+                    seat.close()
+                }
+                lock.withLock { cancelActive = seat.cancel }
+                if lock.withLock({ cancelled }) { break }
+                reply = try seat.agent.invoke(userMessage: prompt(name: member.name, topic: topic, transcript: transcript)).text
+            }
+            let spoken = GroupChatTurn(index: turn, speaker: member.name, text: reply)
+            transcript.append(spoken)
+            onTurn(spoken)
+            if stopWhen(spoken) { break }
+        }
+        return transcript
+    }
+
+    private func prompt(name: String, topic: String, transcript: [GroupChatTurn]) -> String {
+        var text = "Topic: \(topic)\n"
+        for t in transcript { text += "\(t.speaker): \(t.text)\n" }
+        return text + "Reply as \(name)."
+    }
+}

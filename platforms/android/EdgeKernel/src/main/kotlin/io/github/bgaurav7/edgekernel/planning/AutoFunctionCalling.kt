@@ -9,7 +9,6 @@ import io.github.bgaurav7.edgekernel.plugins.PluginRegistry
 import io.github.bgaurav7.edgekernel.plugins.FunctionFilter
 import io.github.bgaurav7.edgekernel.plugins.FunctionResult
 import kotlinx.coroutines.ensureActive
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 
@@ -137,7 +136,7 @@ class AutoFunctionCalling(
         history.addAssistantWithToolCallsMessage(toolCalls, content)
 
         for (call in toolCalls) {
-            val functionResult = invokeWithFilters(call, plugins)
+            val functionResult = invokeToolWithFilters(call, plugins, filters)
 
             val resultText = when (functionResult) {
                 is FunctionResult.Success -> functionResult.value
@@ -149,33 +148,6 @@ class AutoFunctionCalling(
             history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)
         }
         return records
-    }
-
-    private fun invokeWithFilters(call: ToolCall, plugins: PluginRegistry): FunctionResult {
-        fun runFunction(target: ToolCall): FunctionResult = try {
-            val (pluginName, functionName) = parseToolName(target.name)
-            plugins.getPlugin(pluginName)?.functions?.get(functionName)?.invoke(target.arguments)
-                ?: FunctionResult.Error(
-                    "Plugin or function not found: '${target.name}'. " +
-                        "Ensure the plugin is registered with KernelBuilder.withPlugin()."
-                )
-        } catch (e: Exception) {
-            FunctionResult.Error(e.message ?: "Unknown error")
-        }
-
-        var next: (ToolCall) -> FunctionResult = ::runFunction
-        for (filter in filters.reversed()) {
-            val inner = next
-            next = { target -> filter.invoke(target, inner) }
-        }
-        return try {
-            // A copy: ToolCall is mutable, and history must keep what the model asked for.
-            next(ToolCall(call.id, call.name, call.arguments.toMap()))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            FunctionResult.Error(e.message ?: "Unknown error")
-        }
     }
 
     private fun buildToolDefinitions(plugins: PluginRegistry): List<ToolDefinition> =
@@ -209,15 +181,6 @@ class AutoFunctionCalling(
         copy.constrainedDecoding = settings.constrainedDecoding
         copy.enableThinking = settings.enableThinking
         return copy
-    }
-
-    private fun parseToolName(name: String): Pair<String, String> {
-        val dot = name.indexOf('.')
-        return if (dot > 0) {
-            name.substring(0, dot) to name.substring(dot + 1)
-        } else {
-            name to name
-        }
     }
 
     companion object {
