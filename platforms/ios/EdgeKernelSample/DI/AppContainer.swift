@@ -9,6 +9,7 @@ import SampleKit
 @MainActor
 final class AppContainer {
     let chatRepository: ChatRepository
+    let chatThreads: ChatThreads
     let chatViewModel: ChatViewModel
     let settingsViewModel: SettingsViewModel
     let infoViewModel: InfoViewModel
@@ -25,7 +26,7 @@ final class AppContainer {
     let history: RunHistory
 
     private init(
-        repository: ChatRepository, tools: ToolsViewModel, structured: StructuredViewModel,
+        repository: ChatRepository, threads: ChatThreads, tools: ToolsViewModel, structured: StructuredViewModel,
         planner: PlannerViewModel, groupChat: GroupChatViewModel,
         vision: MediaViewModel, audio: MediaViewModel, performance: PerformanceViewModel,
         backends: BackendsViewModel, accuracy: AccuracyViewModel, edgeEval: EdgeEvalViewModel, history: RunHistory
@@ -42,6 +43,7 @@ final class AppContainer {
         visionViewModel = vision
         audioViewModel = audio
         self.chatRepository = repository
+        chatThreads = threads
         chatViewModel = ChatViewModel(repository: repository)
         settingsViewModel = SettingsViewModel(repository: repository)
         infoViewModel = InfoViewModel(repository: repository)
@@ -104,7 +106,7 @@ final class AppContainer {
                 connector: chatConnector, dir: ModelPathResolver.documentsURL.appendingPathComponent("edgemmeval"), history: history)
         else { return nil }
         return AppContainer(
-            repository: DefaultChatRepository(threads: threads), tools: tools, structured: structured,
+            repository: DefaultChatRepository(threads: threads), threads: threads, tools: tools, structured: structured,
             planner: planner, groupChat: groupChat,
             vision: vision, audio: audio, performance: performance,
             backends: backends, accuracy: accuracy, edgeEval: edgeEval, history: history)
