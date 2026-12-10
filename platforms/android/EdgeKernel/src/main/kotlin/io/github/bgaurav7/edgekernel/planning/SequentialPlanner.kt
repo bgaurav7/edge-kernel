@@ -35,6 +35,7 @@ class SequentialPlanner(
 
     /** Runs the steps in order through the function filters; stops after the first error. */
     fun run(plan: Plan): PlanOutcome {
+        validate(plan) // a hand-built plan gets the same checks as a model's
         val results = mutableListOf<PlanStepResult>()
         for ((i, step) in plan.steps.withIndex()) {
             val result = invokeToolWithFilters(
@@ -57,28 +58,41 @@ class SequentialPlanner(
                 val step = array.getJSONObject(i)
                 val args = step.optJSONArray("arguments")
                 PlanStep(
-                    tool = step.getString("tool"),
+                    tool = step.requireString("tool"),
                     arguments = (0 until (args?.length() ?: 0)).associate { j ->
                         val pair = args!!.getJSONObject(j)
-                        pair.getString("name") to pair.getString("value")
+                        pair.requireString("name") to pair.requireString("value")
                     },
                 )
             }
         } catch (e: JSONException) {
             throw PlanningException("The plan is not valid JSON in the expected shape: ${e.message}")
         }
-        if (steps.isEmpty()) throw PlanningException("The plan has no steps.")
-        if (steps.size > maxSteps) throw PlanningException("The plan has ${steps.size} steps; the limit is $maxSteps.")
-        steps.firstOrNull { !isRegistered(it.tool) }?.let {
-            throw PlanningException("The plan uses an unknown tool '${it.tool}'.")
-        }
-        return Plan(goal, steps)
+        return Plan(goal, steps).also(::validate)
     }
 
-    private fun isRegistered(tool: String): Boolean {
-        val (plugin, function) = parseToolName(tool)
-        return kernel.plugins.getFunction(plugin, function) != null
+    /** Checks the whole plan before any step runs. */
+    private fun validate(plan: Plan) {
+        val steps = plan.steps
+        if (steps.isEmpty()) throw PlanningException("The plan has no steps.")
+        if (steps.size > maxSteps) throw PlanningException("The plan has ${steps.size} steps; the limit is $maxSteps.")
+        for (step in steps) {
+            val (plugin, function) = parseToolName(step.tool)
+            val meta = kernel.plugins.getFunction(plugin, function)?.metadata
+                ?: throw PlanningException("The plan uses an unknown tool '${step.tool}'.")
+            val known = meta.parameters.map { it.name }.toSet()
+            step.arguments.keys.firstOrNull { it !in known }?.let {
+                throw PlanningException("'${step.tool}' has no argument '$it'.")
+            }
+            meta.parameters.firstOrNull { it.isRequired && it.name !in step.arguments }?.let {
+                throw PlanningException("'${step.tool}' needs the argument '${it.name}'.")
+            }
+        }
     }
+
+    // org.json on Android turns numbers into strings; the plan must carry real strings, as on iOS.
+    private fun JSONObject.requireString(key: String): String =
+        get(key) as? String ?: throw JSONException("'$key' is not a string")
 
     private fun instructions(): String {
         val tools = kernel.plugins.allFunctions().joinToString("\n") { f ->

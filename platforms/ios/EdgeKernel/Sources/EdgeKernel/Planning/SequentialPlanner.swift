@@ -30,6 +30,7 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
 
     /// Runs the steps in order through the function filters; stops after the first error.
     public func run(_ plan: Plan) throws -> PlanOutcome {
+        try validate(plan) // a hand-built plan gets the same checks as a model's
         var results: [PlanStepResult] = []
         for (i, step) in plan.steps.enumerated() {
             let call = ToolCall(id: "plan-\(i + 1)", name: step.tool, arguments: step.arguments)
@@ -71,17 +72,29 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
         } catch {
             throw PlanningError("The plan is not valid JSON in the expected shape.")
         }
-        if steps.isEmpty { throw PlanningError("The plan has no steps.") }
-        if steps.count > maxSteps { throw PlanningError("The plan has \(steps.count) steps; the limit is \(maxSteps).") }
-        if let unknown = steps.first(where: { !isRegistered($0.tool) }) {
-            throw PlanningError("The plan uses an unknown tool '\(unknown.tool)'.")
-        }
-        return Plan(goal: goal, steps: steps)
+        let plan = Plan(goal: goal, steps: steps)
+        try validate(plan)
+        return plan
     }
 
-    private func isRegistered(_ tool: String) -> Bool {
-        let (plugin, function) = parseToolName(tool)
-        return kernel.plugins.getFunction(pluginName: plugin, functionName: function) != nil
+    /// Checks the whole plan before any step runs.
+    private func validate(_ plan: Plan) throws {
+        let steps = plan.steps
+        if steps.isEmpty { throw PlanningError("The plan has no steps.") }
+        if steps.count > maxSteps { throw PlanningError("The plan has \(steps.count) steps; the limit is \(maxSteps).") }
+        for step in steps {
+            let (plugin, function) = parseToolName(step.tool)
+            guard let meta = kernel.plugins.getFunction(pluginName: plugin, functionName: function)?.metadata else {
+                throw PlanningError("The plan uses an unknown tool '\(step.tool)'.")
+            }
+            let known = Set(meta.parameters.map(\.name))
+            if let extra = step.arguments.keys.first(where: { !known.contains($0) }) {
+                throw PlanningError("'\(step.tool)' has no argument '\(extra)'.")
+            }
+            if let missing = meta.parameters.first(where: { $0.isRequired && step.arguments[$0.name] == nil }) {
+                throw PlanningError("'\(step.tool)' needs the argument '\(missing.name)'.")
+            }
+        }
     }
 
     private func instructions() -> String {

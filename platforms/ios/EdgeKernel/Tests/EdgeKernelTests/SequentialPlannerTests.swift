@@ -72,4 +72,31 @@ struct SequentialPlannerTests {
         }
         #expect(log.ran.isEmpty)
     }
+
+    @Test("a later step with a missing or unknown argument stops the plan before any step runs")
+    func badArguments() throws {
+        let log = Log()
+        let bad = [
+            #"{"steps":[\#(step("Note.add")),{"tool":"Note.add"}]}"#,
+            #"{"steps":[\#(step("Note.add")),{"tool":"Note.add","arguments":[{"name":"nope","value":"v"}]}]}"#,
+            #"{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":5}]}]}"#,
+        ]
+        for json in bad {
+            let p = try planner(log, json)
+            #expect(throws: PlanningError.self) { try p.createAndRun(goal: "g") }
+        }
+        #expect(log.ran.isEmpty)
+    }
+
+    @Test("a hand-built plan is checked before it runs")
+    func handBuilt() throws {
+        let log = Log()
+        let p = try planner(log, #"{"steps":[]}"#, maxSteps: 2)
+
+        #expect(throws: PlanningError.self) {
+            try p.run(Plan(goal: "g", steps: Array(repeating: PlanStep(tool: "Note.add", arguments: ["text": "x"]), count: 3)))
+        }
+        #expect(throws: PlanningError.self) { try p.run(Plan(goal: "g", steps: [PlanStep(tool: "Note.nope")])) }
+        #expect(log.ran.isEmpty)
+    }
 }

@@ -1,6 +1,8 @@
 package io.github.bgaurav7.edgekernel
 
 import io.github.bgaurav7.edgekernel.connectors.makeInferenceResult
+import io.github.bgaurav7.edgekernel.planning.Plan
+import io.github.bgaurav7.edgekernel.planning.PlanStep
 import io.github.bgaurav7.edgekernel.planning.PlanningException
 import io.github.bgaurav7.edgekernel.planning.SequentialPlanner
 import io.github.bgaurav7.edgekernel.plugins.FunctionFilter
@@ -69,6 +71,27 @@ class SequentialPlannerTest {
         ).forEach { json ->
             assertThrows(PlanningException::class.java) { planner(json, maxSteps = 1).createAndRun("g") }
         }
+        assertTrue(ran.isEmpty())
+    }
+
+    @Test
+    fun `a later step with a missing or unknown argument stops the plan before any step runs`() {
+        listOf(
+            """{"steps":[${step("Note.add")},{"tool":"Note.add"}]}""",
+            """{"steps":[${step("Note.add")},{"tool":"Note.add","arguments":[{"name":"nope","value":"v"}]}]}""",
+            """{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":5}]}]}""",
+        ).forEach { json ->
+            assertThrows(PlanningException::class.java) { planner(json).createAndRun("g") }
+        }
+        assertTrue(ran.isEmpty())
+    }
+
+    @Test
+    fun `a hand-built plan is checked before it runs`() {
+        val p = planner("""{"steps":[]}""", maxSteps = 2)
+
+        assertThrows(PlanningException::class.java) { p.run(Plan("g", List(3) { PlanStep("Note.add", mapOf("text" to "x")) })) }
+        assertThrows(PlanningException::class.java) { p.run(Plan("g", listOf(PlanStep("Note.nope")))) }
         assertTrue(ran.isEmpty())
     }
 }
