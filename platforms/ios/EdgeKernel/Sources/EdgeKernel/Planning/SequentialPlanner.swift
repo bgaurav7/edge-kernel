@@ -9,7 +9,7 @@ import Foundation
 public final class SequentialPlanner: Planner, @unchecked Sendable {
     public static let defaultMaxSteps = 5
 
-    public static let planSchema = #"{"type":"object","properties":{"steps":{"type":"array","items":{"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"}},"required":["name","value"]}}},"required":["tool"]}}},"required":["steps"]}"#
+    public static let planSchema = #"{"type":"object","properties":{"steps":{"type":"array","items":{"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"}},"required":["name","value"]}}},"required":["tool","arguments"]}}},"required":["steps"]}"#
 
     private let kernel: Kernel
     public let maxSteps: Int
@@ -25,7 +25,8 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
         // An empty registry: the model must answer with the plan, not call tools itself.
         let reply = try ChatCompletionAgent(kernel: kernel, name: "Planner", instructions: instructions())
             .invoke(userMessage: "Goal: \(goal)", options: AgentInvokeOptions(executionSettings: settings), plugins: PluginRegistry())
-        return try parsePlan(goal: goal, json: reply.text)
+        do { return try parsePlan(goal: goal, json: reply.text) }
+        catch let e as PlanningError { throw PlanningError("\(e.message) Model said: \(reply.text.prefix(400))") }
     }
 
     /// Runs the steps in order through the function filters; stops after the first error.
@@ -102,6 +103,7 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
             "- \(f.fullyQualifiedName)(\(f.parameters.map(\.name).joined(separator: ", "))): \(f.description)"
         }.joined(separator: "\n")
         return "Make a plan of at most \(maxSteps) steps to reach the goal. Use only these tools, " +
-            "by their exact names. Give each argument as a name and a value.\n\(tools)"
+            "by their exact names. Give each tool's \"arguments\" as a list of name and value pairs (empty if none). " +
+            "Example: {\"steps\":[{\"tool\":\"Plugin.name\",\"arguments\":[{\"name\":\"text\",\"value\":\"abc\"}]}]}\n\(tools)"
     }
 }

@@ -30,7 +30,11 @@ class SequentialPlanner(
         // An empty registry: the model must answer with the plan, not call tools itself.
         val reply = ChatCompletionAgent(kernel, name = "Planner", instructions = instructions())
             .invoke("Goal: $goal", AgentInvokeOptions(settings), plugins = PluginRegistry())
-        return parsePlan(goal, reply.text)
+        return try {
+            parsePlan(goal, reply.text)
+        } catch (e: PlanningException) {
+            throw PlanningException("${e.message} Model said: ${reply.text.take(400)}")
+        }
     }
 
     /** Runs the steps in order through the function filters; stops after the first error. */
@@ -100,12 +104,13 @@ class SequentialPlanner(
             "- ${f.fullyQualifiedName}($params): ${f.description}"
         }
         return "Make a plan of at most $maxSteps steps to reach the goal. Use only these tools, " +
-            "by their exact names. Give each argument as a name and a value.\n$tools"
+            "by their exact names. Give each tool's \"arguments\" as a list of name and value pairs (empty if none). " +
+            "Example: {\"steps\":[{\"tool\":\"Plugin.name\",\"arguments\":[{\"name\":\"text\",\"value\":\"abc\"}]}]}\n$tools"
     }
 
     companion object {
         const val DEFAULT_MAX_STEPS = 5
 
-        const val PLAN_SCHEMA = """{"type":"object","properties":{"steps":{"type":"array","items":{"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"}},"required":["name","value"]}}},"required":["tool"]}}},"required":["steps"]}"""
+        const val PLAN_SCHEMA = """{"type":"object","properties":{"steps":{"type":"array","items":{"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"}},"required":["name","value"]}}},"required":["tool","arguments"]}}},"required":["steps"]}"""
     }
 }
