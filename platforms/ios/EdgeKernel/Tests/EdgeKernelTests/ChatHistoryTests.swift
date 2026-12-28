@@ -48,6 +48,16 @@ struct ChatHistoryTests {
         #expect(msg.metadata[MetadataKeys.toolCalls] != nil)
     }
 
+    @Test("encoded tool calls stay valid JSON when arguments hold quotes")
+    func toolCallArgumentsAreEscaped() throws {
+        let h = ChatHistory()
+        let nested = "{\"x\":\"a \\\\ b\"}"
+        h.addAssistantWithToolCallsMessage([ToolCall(id: "tc1", name: "Foo.bar", arguments: ["o": nested])])
+        let encoded = try #require(h.messages[0].metadata[MetadataKeys.toolCalls])
+        let calls = try #require(JSONSerialization.jsonObject(with: Data(encoded.utf8)) as? [[String: Any]])
+        #expect((calls[0]["arguments"] as? [String: String])?["o"] == nested)
+    }
+
     @Test("addToolResultMessage stores tool role with ToolResult")
     func toolResultMessage() {
         let h = ChatHistory()
