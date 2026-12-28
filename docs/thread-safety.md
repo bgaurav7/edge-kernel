@@ -81,9 +81,9 @@ viewModelScope.launch(Dispatchers.IO) {
     val response = agent.invoke("Hello")
 }
 
-// ✅ Also correct — suspend convenience overload dispatches to IO automatically
+// ✅ Also correct — suspend convenience wrapper dispatches to IO automatically
 viewModelScope.launch {
-    val response = agent.invoke("Hello")  // suspend fun invoke(input: String)
+    val response = agent.invokeOnIO("Hello")
 }
 
 // ❌ Never call on the main thread

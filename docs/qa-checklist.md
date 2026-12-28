@@ -173,7 +173,7 @@ Recorded on the old demo apps, before they became the sample apps. Not re-run on
 | Agent invoked with no connector registered → clean error thrown | ✅ | ✅ |
 | Plugin returns `Failure` during tool loop → loop continues gracefully | ✅ | ✅ |
 | `maxToolIterations = 0` → agent returns immediately | ✅ | ✅ |
-| Concurrent invocations on same agent → no data race / crash | ✅ | ✅ |
+| Concurrent invocations on same agent are unsupported — use one agent per conversation (see [thread-safety.md](thread-safety.md)) | ⚠️ | ⚠️ |
 
 ---
 

@@ -35,7 +35,8 @@ if (visionSupported) {
 #### iOS (SwiftUI)
 
 ```swift
-let visionSupported = agent.modelInfo?.supportsVision ?? false
+let modelInfo = kernel.getService(ChatCompletionConnector.self)?.fetchModelInfo()
+let visionSupported = modelInfo?.supportsVision() ?? false
 
 if visionSupported {
     PhotosPicker(...)
