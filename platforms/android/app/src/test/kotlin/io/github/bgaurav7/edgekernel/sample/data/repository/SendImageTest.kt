@@ -117,6 +117,7 @@ class SendImageTest {
         // The image reached the model in the same request as the prompt.
         assertEquals(1, connector.seenHistories.size)
         assertTrue(connector.seenHistories[0].any { it.parts.any { part -> part.type == ContentPartType.IMAGE } })
+        assertEquals(1, promptCount(connector.seenHistories[0], "Describe this"))
         // UI list is unchanged: image placeholder + prompt + assistant reply.
         assertEquals(3, repo.messages.value.size)
     }
@@ -134,6 +135,7 @@ class SendImageTest {
         assertEquals(1, imageCount(history))
         assertEquals(1, connector.seenHistories.size)
         assertTrue(connector.seenHistories[0].any { it.parts.any { part -> part.type == ContentPartType.IMAGE } })
+        assertEquals(1, promptCount(connector.seenHistories[0], "Describe this"))
         assertEquals(3, repo.messages.value.size)
     }
 }

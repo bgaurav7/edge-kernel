@@ -84,6 +84,17 @@ struct ToolCallChunkAssemblerTests {
         #expect(args["a"] == "[1,2]")
     }
 
+    @Test("top-level scalar JSON yields empty arguments")
+    func topLevelScalars() {
+        for input in ["\"just a string\"", "1.5", "true", "null"] {
+            let assembler = ToolCallChunkAssembler()
+            _ = assembler.processChunk(chunk(index: 0, id: "c0", name: "fn", args: input))
+            let finalized = assembler.finalizeInference()
+            #expect(finalized.count == 1)
+            #expect(finalized[0].arguments.isEmpty, "input \(input) should yield empty map")
+        }
+    }
+
     @Test("non-object JSON yields empty arguments")
     func nonObject() {
         let assembler = ToolCallChunkAssembler()

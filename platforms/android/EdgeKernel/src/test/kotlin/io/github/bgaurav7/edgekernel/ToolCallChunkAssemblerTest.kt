@@ -98,6 +98,17 @@ class ToolCallChunkAssemblerTest {
     }
 
     @Test
+    fun `top-level scalar JSON yields empty arguments`() {
+        listOf("\"just a string\"", "1.5", "true", "null").forEach { input ->
+            val assembler = ToolCallChunkAssembler()
+            assembler.processChunk(chunk(0, "c0", "fn", input))
+            val finalized = assembler.finalizeInference()
+            assertEquals(1, finalized.size)
+            assertTrue("input $input should yield empty map", finalized[0].arguments.isEmpty())
+        }
+    }
+
+    @Test
     fun `non-object JSON yields empty arguments`() {
         val assembler = ToolCallChunkAssembler()
         assembler.processChunk(chunk(0, "c0", "fn", "[1]"))

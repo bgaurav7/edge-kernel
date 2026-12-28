@@ -290,14 +290,22 @@ struct StreamingCancellationTests {
 
         let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: chunks)))
 
-        var partialCount = 0
-        for try await chunk in try agent.invokeStreaming(userMessage: "go") {
-            if !chunk.isFinal { partialCount += 1 }
-            if partialCount == 3 { break }
+        let historyBefore = agent.history.messages.count
+        // Abandon the stream after three chunks, before any final chunk.
+        var taken = 0
+        for try await _ in try agent.invokeStreaming(userMessage: "go") {
+            taken += 1
+            if taken == 3 { break }
         }
 
+        // Only the user message was committed: no partial assistant message.
+        // This fails if a partial assistant message were added on cancellation.
+        let historyAfter = agent.history.messages
+        #expect(historyAfter.count == historyBefore + 1)
+        #expect(!historyAfter.contains { $0.role == .assistant })
+
         let response = try agent.invoke(userMessage: "follow-up")
-        #expect(!response.text.isEmpty || response.text.isEmpty)
+        #expect(response.text == "non-streaming reply")
     }
 
     @Test("onTermination calls connector.cancel() when Task is cancelled")

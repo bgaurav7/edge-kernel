@@ -90,7 +90,7 @@ Legacy SDK types (`ChatMessageContent`, `StreamingChunk`, `ModelMetadata`) were 
 | `EdgeCaseTest` | Empty/whitespace prompts, connector errors, empty stream, empty tool result, sequential calls, disabled plugins | ✅ (expanded) |
 | `CoreTypeAliasParityTest` | Core typealias resolution and construction (foundational + advanced types) | ✅ (Phase 1) |
 | `EmbeddingConnectorTest` | `generateEmbedding`, `generateEmbeddings`, `fetchModelInfo` smoke tests | ✅ (Phase 1) |
-| `SendImageTest` | sendImage blocking/streaming: prompt once + image once in history, image reaches the model, UI list unchanged | ✅ (new) |
+| `SendImageTest` | sendImage blocking/streaming: prompt once + image once in history, prompt and image each reach the model exactly once, UI list unchanged | ✅ (new) |
 
 ### iOS unit tests
 
