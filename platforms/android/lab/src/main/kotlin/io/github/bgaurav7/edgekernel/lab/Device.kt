@@ -26,6 +26,7 @@ object Device {
 
     /** Thermal state by name: NONE is cool, anything above means the phone may be throttling. */
     fun thermal(context: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "UNKNOWN"
         val status = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
         return when (status) {
             PowerManager.THERMAL_STATUS_NONE -> "NONE"
