@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vision (pick an image) and Audio (record a 16 kHz mono WAV clip) screens in the Examples tab on both platforms. Each asks the model one question about the input and checks `validateCapabilities()` first.
 - The sample asks for microphone access (`RECORD_AUDIO`, `NSMicrophoneUsageDescription`).
 
+### Save and restore chat history (M7)
+- `ChatHistory.toJson()` and `ChatHistory.fromJson(json)` (Swift: `toJson()` and `ChatHistory(json:)`) turn a conversation, including tool calls and results, into JSON and back. Resume a conversation by building a new `AgentThread` with the same id and the restored history; the first reply is slower because the model re-reads the history.
+- The SDK does not write files. Where the JSON is stored, encrypted and deleted is the app's choice.
+- Images and audio are not saved (files get large); they come back as `[image omitted]` or `[audio omitted]` text.
+- Broken JSON or a newer file version throws `HistoryFormatException` (Swift: `HistoryFormatError`) and changes nothing.
+- Not in this change: saving the model's KV cache, traces, background execution.
+
 ### Sample apps: Structured output
 - A Structured output screen on both platforms: free text in, one record out. The model is held to a JSON schema (`invokeWithSchema`) and the reply is checked before it is shown.
 - Tools and Structured output now live in one **Examples** tab (a list), so more examples can be added without crowding the tab bar.
