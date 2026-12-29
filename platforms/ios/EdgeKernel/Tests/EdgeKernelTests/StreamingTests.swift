@@ -280,24 +280,30 @@ struct StreamingCancellationTests {
 
     @Test("cancellation mid-stream does not corrupt history")
     func cancellationPreservesHistory() async throws {
-        var idx: Int32 = 0
-        var chunks: [StreamingChunk] = (0..<20).map { i in
-            let c = StreamingChunk(text: "chunk\(i)", index: idx, metadata: [:])
-            idx += 1
-            return c
+        // No final chunk: the iOS stream is push-buffered, so a fake that finishes would commit the reply
+        // before the consumer reads three chunks. A cancelled inference never sends one.
+        let chunks: [StreamingChunk] = (0..<20).map { i in
+            StreamingChunk(text: "chunk\(i)", index: Int32(i), metadata: [:])
         }
-        chunks.append(StreamingChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
 
         let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: chunks)))
 
-        var partialCount = 0
-        for try await chunk in try agent.invokeStreaming(userMessage: "go") {
-            if !chunk.isFinal { partialCount += 1 }
-            if partialCount == 3 { break }
+        let historyBefore = agent.history.messages.count
+        // Abandon the stream after three chunks.
+        var taken = 0
+        for try await _ in try agent.invokeStreaming(userMessage: "go") {
+            taken += 1
+            if taken == 3 { break }
         }
 
+        // Only the user message was committed: no partial assistant message.
+        // This fails if a partial assistant message were added on cancellation.
+        let historyAfter = agent.history.messages
+        #expect(historyAfter.count == historyBefore + 1)
+        #expect(!historyAfter.contains { $0.role == .assistant })
+
         let response = try agent.invoke(userMessage: "follow-up")
-        #expect(!response.text.isEmpty || response.text.isEmpty)
+        #expect(response.text == "non-streaming reply")
     }
 
     @Test("onTermination calls connector.cancel() when Task is cancelled")

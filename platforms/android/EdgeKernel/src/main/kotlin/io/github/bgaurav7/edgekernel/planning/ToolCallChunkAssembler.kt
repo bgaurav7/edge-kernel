@@ -2,6 +2,7 @@ package io.github.bgaurav7.edgekernel.planning
 
 import io.github.bgaurav7.edgekernel.connectors.ToolCall
 import io.github.bgaurav7.edgekernel.connectors.ToolCallChunk
+import org.json.JSONObject
 
 /**
  * Incrementally assembles [ToolCallChunk] fragments into complete [ToolCall] objects.
@@ -36,14 +37,18 @@ class ToolCallChunkAssembler {
     private fun parseArguments(json: String): Map<String, String> {
         if (json.isBlank()) return emptyMap()
         return try {
+            val obj = JSONObject(json)
             val map = mutableMapOf<String, String>()
-            val content = json.trim().removePrefix("{").removeSuffix("}")
-            content.split(",").forEach { pair ->
-                val parts = pair.split(":")
-                if (parts.size == 2) {
-                    val k = parts[0].trim().removeSurrounding("\"")
-                    val v = parts[1].trim().removeSurrounding("\"")
-                    if (k.isNotEmpty()) map[k] = v
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                map[k] = if (obj.isNull(k)) {
+                    "null"
+                } else {
+                    when (val v = obj.get(k)) {
+                        is String -> v
+                        else -> v.toString()
+                    }
                 }
             }
             map

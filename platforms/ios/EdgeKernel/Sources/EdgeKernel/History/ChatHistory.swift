@@ -50,10 +50,9 @@ public final class ChatHistory: @unchecked Sendable {
     }
 
     private func encodeToolCalls(_ calls: [ToolCall]) -> String {
-        let items = calls.map { call -> String in
-            let args = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
-            return "{\"id\":\"\(call.id)\",\"name\":\"\(call.name)\",\"arguments\":{\(args)}}"
-        }
-        return "[\(items.joined(separator: ","))]"
+        let items: [[String: Any]] = calls.map { ["id": $0.id, "name": $0.name, "arguments": $0.arguments] }
+        guard let data = try? JSONSerialization.data(withJSONObject: items),
+              let text = String(data: data, encoding: .utf8) else { return "[]" }
+        return text
     }
 }

@@ -36,17 +36,36 @@ public final class ToolCallChunkAssembler: @unchecked Sendable {
     }
 
     private func parseArguments(_ json: String) -> [String: String] {
-        guard !json.trimmingCharacters(in: .whitespaces).isEmpty else { return [:] }
+        guard let data = json.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+        else { return [:] }
         var map: [String: String] = [:]
-        let content = json.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "{}"))
-        content.split(separator: ",").forEach { pair in
-            let parts = pair.split(separator: ":", maxSplits: 1)
-            if parts.count == 2 {
-                let k = parts[0].trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-                let v = parts[1].trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-                if !k.isEmpty { map[k] = v }
-            }
+        for (k, v) in obj {
+            map[k] = stringifyArgument(v)
         }
         return map
+    }
+
+    private func stringifyArgument(_ value: Any) -> String {
+        if let s = value as? String { return s }
+        if value is NSNull { return "null" }
+        if let num = value as? NSNumber {
+            // CFBoolean and CFNumber share NSNumber bridging: only the type ID tells them apart.
+            if CFGetTypeID(num) == CFBooleanGetTypeID() {
+                return num.boolValue ? "true" : "false"
+            }
+            return num.stringValue
+        }
+        if let dict = value as? [String: Any],
+           let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+           let text = String(data: data, encoding: .utf8) {
+            return text
+        }
+        if let arr = value as? [Any],
+           let data = try? JSONSerialization.data(withJSONObject: arr, options: []),
+           let text = String(data: data, encoding: .utf8) {
+            return text
+        }
+        return "\(value)"
     }
 }

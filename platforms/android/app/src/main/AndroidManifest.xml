@@ -21,6 +21,7 @@
         <uses-native-library
             android:name="libvndksupport.so"
             android:required="false" />
+        <!-- nosemgrep: java.android.security.exported_activity.exported_activity (launcher activity must be exported) -->
         <activity
             android:name=".presentation.MainActivity"
             android:exported="true"
