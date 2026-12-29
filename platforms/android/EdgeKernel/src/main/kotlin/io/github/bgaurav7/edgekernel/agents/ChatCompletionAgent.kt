@@ -29,6 +29,19 @@ class ChatCompletionAgent(
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = null,
     ): AgentResponse {
+        var next: (InvokeContext) -> AgentResponse = { ctx -> runInvoke(ctx.prompt, ctx.options, plugins) }
+        for (filter in kernel.invokeFilters.reversed()) {
+            val inner = next
+            next = { ctx -> filter.invoke(ctx, inner) }
+        }
+        return next(InvokeContext(userMessage, options))
+    }
+
+    private fun runInvoke(
+        userMessage: String,
+        options: AgentInvokeOptions,
+        plugins: PluginRegistry?,
+    ): AgentResponse {
         if (history.messages.isEmpty() && instructions.isNotBlank()) {
             history.addSystemMessage(instructions)
         }

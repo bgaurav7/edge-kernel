@@ -1,0 +1,12 @@
+# Group chat: two agents take turns, four replies. Each turn is a model run, so allow a long wait.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Examples"
+- tapOn: "Group chat"
+- tapOn: "Start"
+- extendedWaitUntil:
+    visible: "(?s).*Skeptic:.*"
+    timeout: 240000
+- assertVisible: "(?s).*Optimist:.*"

@@ -24,6 +24,21 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
     ) throws -> AgentResponse {
+        var next: (InvokeContext) throws -> AgentResponse = { [self] ctx in
+            try runInvoke(userMessage: ctx.prompt, options: ctx.options, plugins: plugins)
+        }
+        for filter in kernel.invokeFilters.reversed() {
+            let inner = next
+            next = { ctx in try filter(ctx, inner) }
+        }
+        return try next(InvokeContext(prompt: userMessage, options: options))
+    }
+
+    private func runInvoke(
+        userMessage: String,
+        options: AgentInvokeOptions,
+        plugins: PluginRegistry?
+    ) throws -> AgentResponse {
         if history.messages.isEmpty && !instructions.isEmpty {
             history.addSystemMessage(instructions)
         }

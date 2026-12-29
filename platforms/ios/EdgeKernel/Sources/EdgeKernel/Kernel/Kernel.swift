@@ -5,11 +5,13 @@ public final class Kernel: @unchecked Sendable {
     private let services: ServiceRegistry
     public let plugins: PluginRegistry
     public let functionFilters: [FunctionFilter]
+    public let invokeFilters: [InvokeFilter]
 
-    public init(services: ServiceRegistry, plugins: PluginRegistry, functionFilters: [FunctionFilter] = []) {
+    public init(services: ServiceRegistry, plugins: PluginRegistry, functionFilters: [FunctionFilter] = [], invokeFilters: [InvokeFilter] = []) {
         self.services = services
         self.plugins = plugins
         self.functionFilters = functionFilters
+        self.invokeFilters = invokeFilters
     }
 
     public static func builder() -> KernelBuilder {

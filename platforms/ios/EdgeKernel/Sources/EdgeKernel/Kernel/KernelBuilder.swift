@@ -6,6 +6,7 @@ public final class KernelBuilder: @unchecked Sendable {
     private let plugins = PluginRegistry()
     private var pluginNames = Set<String>()
     private var functionFilters: [FunctionFilter] = []
+    private var invokeFilters: [InvokeFilter] = []
 
     public init() {}
 
@@ -44,6 +45,12 @@ public final class KernelBuilder: @unchecked Sendable {
         return self
     }
 
+    @discardableResult
+    public func withInvokeFilter(_ filter: @escaping InvokeFilter) -> KernelBuilder {
+        invokeFilters.append(filter)
+        return self
+    }
+
     /// - Parameter allowMissingChatCompletion: When true, builds without a chat connector (e.g. embedding-only kernels).
     public func build(allowMissingChatCompletion: Bool = false) throws -> Kernel {
         if !allowMissingChatCompletion,
@@ -55,6 +62,6 @@ public final class KernelBuilder: @unchecked Sendable {
                 """
             )
         }
-        return Kernel(services: services, plugins: plugins, functionFilters: functionFilters)
+        return Kernel(services: services, plugins: plugins, functionFilters: functionFilters, invokeFilters: invokeFilters)
     }
 }

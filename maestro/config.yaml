@@ -3,5 +3,14 @@ flows:
   - tabs.yaml
   - chat.yaml
   - structured.yaml
+  - vision.yaml
+  - audio.yaml
+  - planner.yaml
+  - group-chat.yaml
+  - performance.yaml
+  - backends.yaml
+  - accuracy.yaml
+  - edgemmeval.yaml
+  - history.yaml
   - tools-decline.yaml
   - tools-allow.yaml

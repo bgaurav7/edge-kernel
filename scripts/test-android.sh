@@ -29,6 +29,7 @@ cd "${ANDROID_DIR}"
 set +e
 ./gradlew \
   :EdgeKernel:testDebugUnitTest \
+  :lab:testDebugUnitTest \
   :app:testDebugUnitTest \
   :EdgeKernel:createDebugUnitTestCoverageReport \
   --no-daemon \

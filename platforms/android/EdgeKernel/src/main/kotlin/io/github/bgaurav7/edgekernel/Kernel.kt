@@ -9,11 +9,13 @@ import io.github.bgaurav7.edgekernel.connectors.StreamingListener
 import io.github.bgaurav7.edgekernel.plugins.PluginRegistry
 import io.github.bgaurav7.edgekernel.plugins.Plugin
 import io.github.bgaurav7.edgekernel.plugins.FunctionFilter
+import io.github.bgaurav7.edgekernel.agents.InvokeFilter
 
 class Kernel(
     val services: ServiceRegistry,
     val plugins: PluginRegistry,
     val functionFilters: List<FunctionFilter> = emptyList(),
+    val invokeFilters: List<InvokeFilter> = emptyList(),
 ) {
     fun <T : Any> getService(serviceClass: Class<T>): T? = services.getOrNull(serviceClass)
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct EdgeKernelSampleApp: App {
@@ -6,6 +7,9 @@ struct EdgeKernelSampleApp: App {
         WindowGroup {
             if let container = AppContainer.make() {
                 MainTabView(container: container)
+                    // A Lab run takes minutes; the screen locking would stop it.
+                    .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+                    .task { if DeviceTest.requested { await DeviceTest.run(container) } }
             } else {
                 ModelStagingErrorView(message: AppContainer.stagingErrorMessage())
             }

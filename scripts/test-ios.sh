@@ -112,4 +112,13 @@ _kit_log="${LOG_DIR}/${_ts}_samplekit.log"
   grep -E 'error:|✘|Fatal|Crash|crash' "$_kit_log" | head -30 >&2 || true
   tail -40 "$_kit_log" >&2
 }
+printf '%s\n' "Running Lab logic tests (EdgeKernelLab)"
+_lab_log="${LOG_DIR}/${_ts}_lab.log"
+(cd "${ROOT}/platforms/ios/EdgeKernelLab" && xcodebuild test -scheme EdgeKernelLab \
+  -destination "platform=iOS Simulator,id=${SIM_UDID}" >"$_lab_log" 2>&1) || {
+  _xcode_rc=1
+  printf '%s\n' "EdgeKernelLab tests failed. Last lines of ${_lab_log}:" >&2
+  grep -E 'error:|✘|Fatal|Crash|crash' "$_lab_log" | head -30 >&2 || true
+  tail -40 "$_lab_log" >&2
+}
 exit "$_xcode_rc"

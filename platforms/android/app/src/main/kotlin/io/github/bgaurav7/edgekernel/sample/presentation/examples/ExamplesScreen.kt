@@ -18,12 +18,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.groupchat.GroupChatScreen
+import io.github.bgaurav7.edgekernel.sample.presentation.media.AudioScreen
+import io.github.bgaurav7.edgekernel.sample.presentation.media.MediaViewModel
+import io.github.bgaurav7.edgekernel.sample.presentation.media.VisionScreen
+import io.github.bgaurav7.edgekernel.sample.presentation.planner.PlannerScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.structured.StructuredScreen
 import io.github.bgaurav7.edgekernel.sample.presentation.tools.ToolsScreen
 
 private enum class Example(val label: String) {
     Tools("Tools"),
     Structured("Structured output"),
+    Vision("Vision"),
+    Audio("Audio"),
+    Planner("Planner"),
+    GroupChat("Group chat"),
 }
 
 /** One list of small examples. Each opens full screen; back returns here. */
@@ -49,6 +58,10 @@ fun ExamplesScreen(factory: ViewModelProvider.Factory, modifier: Modifier = Modi
         when (example) {
             Example.Tools -> ToolsScreen(viewModel(factory = factory))
             Example.Structured -> StructuredScreen(viewModel(factory = factory))
+            Example.Vision -> VisionScreen(viewModel<MediaViewModel>(key = "vision", factory = factory))
+            Example.Audio -> AudioScreen(viewModel<MediaViewModel>(key = "audio", factory = factory))
+            Example.Planner -> PlannerScreen(viewModel(factory = factory))
+            Example.GroupChat -> GroupChatScreen(viewModel(factory = factory))
         }
     }
 }

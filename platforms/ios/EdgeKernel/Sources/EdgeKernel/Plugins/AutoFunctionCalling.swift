@@ -143,7 +143,7 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         var records: [ToolCallRecord] = []
 
         for call in toolCalls {
-            let functionResult = try invokeWithFilters(call, plugins: plugins)
+            let functionResult = try invokeToolWithFilters(call, plugins: plugins, filters: filters)
 
             let resultText: String
             let isError: Bool
@@ -166,38 +166,6 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             )
         }
         return records
-    }
-
-    private func invokeWithFilters(_ call: ToolCall, plugins: PluginRegistry) throws -> FunctionResult {
-        func runFunction(_ target: ToolCall) throws -> FunctionResult {
-            do {
-                let (pluginName, functionName) = parseToolName(target.name)
-                if let plugin = plugins.getPlugin(named: pluginName),
-                   let function = plugin.functions[functionName] {
-                    return try function.invoke(arguments: target.arguments)
-                } else {
-                    return .failure(
-                        "Plugin or function not found: '\(target.name)'. " +
-                            "Ensure the plugin is registered via KernelBuilder.withPlugin()."
-                    )
-                }
-            } catch {
-                return .failure(error.localizedDescription)
-            }
-        }
-
-        var next: (ToolCall) throws -> FunctionResult = runFunction
-        for filter in filters.reversed() {
-            let inner = next
-            next = { target throws in try filter(target, inner) }
-        }
-        do {
-            return try next(call)
-        } catch let cancellation as CancellationError {
-            throw cancellation
-        } catch {
-            return .failure(error.localizedDescription)
-        }
     }
 
     private func buildToolDefinitions(plugins: PluginRegistry) -> [ToolDefinition] {
@@ -231,14 +199,5 @@ public final class AutoFunctionCalling: @unchecked Sendable {
         copy.toolChoice = settings.toolChoice
         copy.constrainedDecoding = settings.constrainedDecoding
         return copy
-    }
-
-    private func parseToolName(_ name: String) -> (plugin: String, function: String) {
-        let components = name.split(separator: ".", maxSplits: 1)
-        if components.count == 2 {
-            return (String(components[0]), String(components[1]))
-        } else {
-            return (name, name)
-        }
     }
 }
