@@ -26,7 +26,12 @@ object Device {
 
     /** Thermal state by name: NONE is cool, anything above means the phone may be throttling. */
     fun thermal(context: Context): String = thermalName(Build.VERSION.SDK_INT) {
-        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
+        // Checked again here because lint does not follow the guard inside thermalName.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
+        } else {
+            -1
+        }
     }
 
     /** [status] is read only from Android 10 (API 29) on, where the call exists. */
