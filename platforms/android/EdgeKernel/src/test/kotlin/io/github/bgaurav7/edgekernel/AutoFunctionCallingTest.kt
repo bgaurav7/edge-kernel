@@ -178,6 +178,25 @@ class AutoFunctionCallingTest {
     }
 
     @Test
+    fun `an oversized tool result is capped with a marker`() {
+        val big = "x".repeat(20_000)
+        val plugin = Plugin.builder("Big", "big")
+            .addFunction(kernelFunction(name = "blob", description = "big") { FunctionResult.Success(big) })
+            .build()
+        val connector = ScriptedChatConnector(
+            makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Big.blob", emptyMap()))),
+            makeInferenceResult(text = "done"),
+        )
+        val agent = ChatCompletionAgent(buildKernel(connector, plugin))
+
+        val response = agent.invoke("go")
+
+        val expected = "x".repeat(16_000) + " [truncated]"
+        assertEquals(expected, response.toolCallLog.single().result)
+        assertEquals(expected, agent.history.messages.first { it.toolResults.isNotEmpty() }.toolResults.single().result)
+    }
+
+    @Test
     fun `unknown function call recorded as error result and loop continues`() {
         val connector = ScriptedChatConnector(
             makeInferenceResult("", toolCalls = listOf(ToolCall("c1", "Ghost.noSuchFn", emptyMap()))),

@@ -57,6 +57,14 @@ struct InvokeFilterTests {
         #expect(connector.callCount == 0)
     }
 
+    @Test("calling next a second time in one filter throws")
+    func doubleNext() throws {
+        let connector = ScriptedChatConnector(makeInferenceResult(text: "model answer"))
+        let a = try agent(connector, [{ ctx, next in _ = try next(ctx); return try next(ctx) }])
+
+        #expect(throws: InvokeFilterUsageError.self) { try a.invoke(userMessage: "hello") }
+    }
+
     @Test("the first filter is the outermost and sees the final answer")
     func order() throws {
         let seen = Seen()

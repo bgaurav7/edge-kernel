@@ -7,6 +7,13 @@ public struct GroupChatTurn: Equatable, Sendable {
     public let text: String
 }
 
+/// A group chat was built with no members or a non-positive turn cap, like Android's
+/// `IllegalArgumentException` for the same misuse.
+public struct GroupChatConfigurationError: Error, LocalizedError, Equatable {
+    public let message: String
+    public var errorDescription: String? { message }
+}
+
 /// A speaker's turn failed in the runtime (the reply was empty and carried an error note).
 public struct GroupChatError: Error, LocalizedError, Equatable {
     public let speaker: String
@@ -47,6 +54,8 @@ public struct GroupChatMember {
 /// transcript so far and replies as itself. The chat ends after `maxTurns`, when `stopWhen` is
 /// true for a turn, or on `cancel()`. Only `cancel()` may be called from another thread.
 public final class GroupChat: @unchecked Sendable {
+    /// At most this many trailing turns are shown to the next speaker.
+    public static let maxTurnsInPrompt = 12
     public let maxTurns: Int
     private let members: [GroupChatMember]
     private let stopWhen: (GroupChatTurn) -> Bool
@@ -54,9 +63,13 @@ public final class GroupChat: @unchecked Sendable {
     private var cancelled = false
     private var cancelActive: () -> Void = {}
 
-    public init(members: [GroupChatMember], maxTurns: Int, stopWhen: @escaping (GroupChatTurn) -> Bool = { _ in false }) {
-        precondition(!members.isEmpty, "A group chat needs at least one member.")
-        precondition(maxTurns > 0, "maxTurns must be positive.")
+    public init(members: [GroupChatMember], maxTurns: Int, stopWhen: @escaping (GroupChatTurn) -> Bool = { _ in false }) throws {
+        guard !members.isEmpty else {
+            throw GroupChatConfigurationError(message: "A group chat needs at least one member.")
+        }
+        guard maxTurns > 0 else {
+            throw GroupChatConfigurationError(message: "maxTurns must be positive.")
+        }
         self.members = members
         self.maxTurns = maxTurns
         self.stopWhen = stopWhen
@@ -101,9 +114,16 @@ public final class GroupChat: @unchecked Sendable {
         return transcript
     }
 
+    // The prompt shows the topic and at most the last 12 turns. Newlines inside a speaker
+    // name or reply are indented, so a turn cannot forge a new "Name:" line.
     private func prompt(name: String, topic: String, transcript: [GroupChatTurn]) -> String {
         var text = "Topic: \(topic)\n"
-        for t in transcript { text += "\(t.speaker): \(t.text)\n" }
+        for t in transcript.suffix(Self.maxTurnsInPrompt) { text += "\(sanitize(t.speaker)): \(sanitize(t.text))\n" }
         return text + "Reply as \(name)."
+    }
+
+    private func sanitize(_ value: String) -> String {
+        value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\n", with: "\n  ")
     }
 }

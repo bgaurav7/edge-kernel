@@ -138,11 +138,11 @@ class AutoFunctionCalling(
         for (call in toolCalls) {
             val functionResult = invokeToolWithFilters(call, plugins, filters)
 
-            val resultText = when (functionResult) {
+            val resultText = truncateToolResult(when (functionResult) {
                 is FunctionResult.Success -> functionResult.value
                 is FunctionResult.Error -> "Error: ${functionResult.message}"
                 else -> "Unknown error"
-            }
+            })
 
             records += ToolCallRecord(call, resultText)
             history.addToolResultMessage(call.id, call.name, resultText, functionResult is FunctionResult.Error)

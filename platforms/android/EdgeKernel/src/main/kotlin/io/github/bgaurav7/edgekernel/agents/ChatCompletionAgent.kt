@@ -32,7 +32,14 @@ class ChatCompletionAgent(
         var next: (InvokeContext) -> AgentResponse = { ctx -> runInvoke(ctx.prompt, ctx.options, plugins) }
         for (filter in kernel.invokeFilters.reversed()) {
             val inner = next
-            next = { ctx -> filter.invoke(ctx, inner) }
+            next = { ctx ->
+                var called = false
+                filter.invoke(ctx) { passed ->
+                    check(!called) { "InvokeFilter next() must be called at most once per invoke." }
+                    called = true
+                    inner(passed)
+                }
+            }
         }
         return next(InvokeContext(userMessage, options))
     }

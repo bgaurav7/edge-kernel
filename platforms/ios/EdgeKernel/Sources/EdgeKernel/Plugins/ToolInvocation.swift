@@ -44,3 +44,12 @@ func invokeToolWithFilters(_ call: ToolCall, plugins: PluginRegistry, filters: [
         return .failure(error.localizedDescription)
     }
 }
+
+/// Tool results are capped before they are recorded: huge outputs would bloat history and the next prompt.
+let maxToolResultChars = 16_000
+
+/// Caps a tool result at `maxToolResultChars` characters, marking capped results.
+func truncateToolResult(_ result: String) -> String {
+    guard result.count > maxToolResultChars else { return result }
+    return String(result.prefix(maxToolResultChars)) + " [truncated]"
+}

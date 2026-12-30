@@ -89,13 +89,28 @@ struct SequentialPlannerTests {
         let bad = [
             #"{"steps":[\#(step("Note.add")),{"tool":"Note.add"}]}"#,
             #"{"steps":[\#(step("Note.add")),{"tool":"Note.add","arguments":[{"name":"nope","value":"v"}]}]}"#,
-            #"{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":5}]}]}"#,
+            #"{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":[1]}]}]}"#,
+            #"{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":{"v":1}}]}]}"#,
+            #"{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":null}]}]}"#,
         ]
         for json in bad {
             let p = try planner(log, json)
             #expect(throws: PlanningError.self) { try p.createAndRun(goal: "g") }
         }
         #expect(log.ran.isEmpty)
+    }
+
+    @Test("number and boolean argument values become strings")
+    func numberAndBooleanValues() throws {
+        let log = Log()
+        let p = try planner(log, #"{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":5}]}]}"#)
+        _ = try p.createAndRun(goal: "g")
+        #expect(log.ran == ["add:5"])
+
+        log.ran = []
+        let q = try planner(log, #"{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":true}]}]}"#)
+        _ = try q.createAndRun(goal: "g")
+        #expect(log.ran == ["add:true"])
     }
 
     @Test("a hand-built plan is checked before it runs")

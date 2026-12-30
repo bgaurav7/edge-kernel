@@ -214,6 +214,33 @@ struct AutoFunctionCallingIterationLimitTests {
 
 // MARK: - Unknown function graceful fallback
 
+@Suite("Result capping")
+struct AutoFunctionCallingCappingTests {
+
+    @Test("an oversized tool result is capped with a marker")
+    func oversizedResultCapped() throws {
+        let big = String(repeating: "x", count: 20_000)
+        let plugin = Plugin(name: "Big", description: "big")
+            .addFunction(KernelFunctionDefinition(
+                metadata: KernelFunctionMetadata(pluginName: "Big", name: "blob", description: "big", parameters: []),
+                handler: { _ in .success(big) }
+            ))
+        let connector = ScriptedChatConnector(
+            makeInferenceResult(toolCalls: [ToolCall(id: "c1", name: "Big.blob", arguments: [:])]),
+            makeInferenceResult(text: "done")
+        )
+        let agent = ChatCompletionAgent(kernel: try buildKernel(connector, plugin: plugin))
+
+        let response = try agent.invoke(userMessage: "go")
+
+        let expected = String(repeating: "x", count: 16_000) + " [truncated]"
+        #expect(response.toolCallLog.first?.result == expected)
+        #expect(agent.history.messages.first(where: { !$0.toolResults.isEmpty })?.toolResults.first?.result == expected)
+    }
+}
+
+// MARK: - Unknown function fallback
+
 @Suite("Unknown function fallback")
 struct AutoFunctionCallingUnknownFunctionTests {
 

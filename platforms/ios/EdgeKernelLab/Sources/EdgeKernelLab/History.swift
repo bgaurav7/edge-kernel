@@ -16,6 +16,8 @@ public struct SavedRun: Sendable, Equatable {
 /// A history file that cannot be decoded; the file is left out of the listing.
 public enum HistoryError: Error, Equatable {
     case invalidFile
+    /// A `kind` outside `[a-zA-Z0-9_-]+`; it becomes part of the file name, so it is rejected.
+    case invalidKind
 }
 
 /// Past runs on the device: one JSON file per run in `dir`.
@@ -27,8 +29,12 @@ public struct RunHistory: Sendable {
     }
 
     /// Writes the report and returns its file name. `headline` is the one-line result shown in the list.
+    /// `kind` becomes part of the file name, so only letters, digits, `_` and `-` are allowed.
     @discardableResult
     public func save(kind: String, timestamp: Int64, headline: String, report: String) throws -> String {
+        guard kind.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else {
+            throw HistoryError.invalidKind
+        }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let name = "\(kind)-\(timestamp).json"
         guard let reportData = report.data(using: .utf8),

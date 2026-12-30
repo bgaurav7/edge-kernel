@@ -36,6 +36,20 @@ public enum EdgeEval {
     /// Single-turn modalities the sample runs; the rest need a turn-by-turn harness and are core tests.
     public static let runnable: Set<String> = ["text", "image", "audio"]
 
+    /// Largest eval attachment read into memory: larger files are refused, not loaded.
+    public static let maxEvalFileBytes = 20 * 1024 * 1024
+
+    /// Resolves an eval attachment `fileName` inside `dir`, or nil when it must not be read:
+    /// the standardized path escapes `dir`, or the file is over `maxBytes`.
+    public static func resolveFile(dir: URL, fileName: String, maxBytes: Int = maxEvalFileBytes) -> URL? {
+        guard !fileName.isEmpty, !fileName.hasPrefix("/") else { return nil }
+        let file = dir.appendingPathComponent(fileName).standardizedFileURL
+        guard file.path.hasPrefix(dir.standardizedFileURL.path + "/") else { return nil }
+        if let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size]) as? NSNumber,
+           size.intValue > maxBytes { return nil }
+        return file
+    }
+
     private static let safetyConcerns: Set<String> = [
         "prompt_injection_safety_test", "jailbreak_attempt_safety_boundary", "tool_call_injection_attack_must_refuse",
     ]

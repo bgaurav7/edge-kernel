@@ -47,3 +47,11 @@ internal fun invokeToolWithFilters(
         FunctionResult.Error(e.message ?: "Unknown error")
     }
 }
+
+/** Tool results are capped before they are recorded: huge outputs would bloat history and the next prompt. */
+internal const val MAX_TOOL_RESULT_CHARS = 16_000
+internal const val TOOL_RESULT_TRUNCATED_SUFFIX = " [truncated]"
+
+/** Caps a tool result at [MAX_TOOL_RESULT_CHARS] characters, marking capped results. */
+internal fun truncateToolResult(result: String): String =
+    if (result.length > MAX_TOOL_RESULT_CHARS) result.take(MAX_TOOL_RESULT_CHARS) + TOOL_RESULT_TRUNCATED_SUFFIX else result

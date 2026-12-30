@@ -43,9 +43,14 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
         var results: [PlanStepResult] = []
         for (i, step) in plan.steps.enumerated() {
             let call = ToolCall(id: "plan-\(i + 1)", name: step.tool, arguments: step.arguments)
-            let result: FunctionResult = approve(step)
+            let rawResult: FunctionResult = approve(step)
                 ? try invokeToolWithFilters(call, plugins: kernel.plugins, filters: kernel.functionFilters)
                 : .failure("not approved")
+            let result: FunctionResult
+            switch rawResult {
+            case .success(let value): result = .success(truncateToolResult(value))
+            case .failure(let message): result = .failure(truncateToolResult(message))
+            }
             results.append(PlanStepResult(step: step, result: result))
             if case .failure = result { break }
         }
@@ -71,10 +76,10 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
                 let pairs = (step["arguments"] as? [[String: Any]]) ?? []
                 var args: [String: String] = [:]
                 for pair in pairs {
-                    guard let name = pair["name"] as? String, let value = pair["value"] as? String else {
+                    guard let name = pair["name"] as? String else {
                         throw PlanningError("A plan argument needs a name and a value.")
                     }
-                    args[name] = value
+                    args[name] = try planString(pair["value"])
                 }
                 return PlanStep(tool: tool, arguments: args)
             }
@@ -106,6 +111,19 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
                 throw PlanningError("'\(step.tool)' needs the argument '\(missing.name)'.")
             }
         }
+    }
+
+    /// Argument values may be strings, numbers or booleans; all become strings the same way on
+    /// both platforms (integer 5 -> "5", true -> "true"). Objects, arrays and null are rejected.
+    private func planString(_ value: Any?) throws -> String {
+        if let s = value as? String { return s }
+        if let num = value as? NSNumber {
+            if CFGetTypeID(num) == CFBooleanGetTypeID() { return num.boolValue ? "true" : "false" }
+            let d = num.doubleValue
+            if !d.isInfinite && d == d.rounded() && abs(d) < 9e15 { return String(Int64(d)) }
+            return num.stringValue
+        }
+        throw PlanningError("A plan argument needs a name and a value.")
     }
 
     private func instructions() -> String {

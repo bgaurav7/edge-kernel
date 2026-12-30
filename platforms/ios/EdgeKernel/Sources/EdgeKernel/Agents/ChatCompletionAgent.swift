@@ -29,7 +29,14 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         }
         for filter in kernel.invokeFilters.reversed() {
             let inner = next
-            next = { ctx in try filter(ctx, inner) }
+            next = { ctx in
+                var called = false
+                return try filter(ctx) { passed in
+                    guard !called else { throw InvokeFilterUsageError() }
+                    called = true
+                    return try inner(passed)
+                }
+            }
         }
         return try next(InvokeContext(prompt: userMessage, options: options))
     }

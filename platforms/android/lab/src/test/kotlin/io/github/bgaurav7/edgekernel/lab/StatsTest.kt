@@ -50,6 +50,14 @@ class StatsTest {
     }
 
     @Test
+    fun `p95 is the hand-computed index for three ten and twenty values`() {
+        // p95 index is min((n * 0.95).toInt(), n - 1): n=3 -> 2, n=10 -> 9, n=20 -> 19.
+        assertEquals(3.0, Stats.of(listOf(1.0, 2.0, 3.0)).p95, 0.0)
+        assertEquals(10.0, Stats.of((1..10).map { it.toDouble() }).p95, 0.0)
+        assertEquals(20.0, Stats.of((1..20).map { it.toDouble() }).p95, 0.0)
+    }
+
+    @Test
     fun `p95 of twenty values is the last but one`() {
         assertEquals(20.0, Stats.of((1..20).map { it.toDouble() }).p95, 0.0) // index 19
         assertEquals(10.0, Stats.of((1..10).map { it.toDouble() }).p95, 0.0) // index 9

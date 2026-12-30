@@ -38,32 +38,36 @@ class GroupChat(
         require(maxTurns > 0) { "maxTurns must be positive." }
     }
 
-    @Volatile private var cancelled = false
-    @Volatile private var cancelActive: () -> Unit = {}
+    private val lock = Any()
+    private var cancelled = false
+    private var cancelActive: () -> Unit = {}
 
     fun cancel() {
-        cancelled = true
-        cancelActive()
+        val active = synchronized(lock) {
+            cancelled = true
+            cancelActive
+        }
+        active()
     }
 
     /** Runs the chat; [onTurn] is called after each reply. Returns the transcript. */
     fun run(topic: String, onTurn: (GroupChatTurn) -> Unit = {}): List<GroupChatTurn> {
-        cancelled = false
+        synchronized(lock) { cancelled = false }
         val transcript = mutableListOf<GroupChatTurn>()
         for (turn in 1..maxTurns) {
-            if (cancelled) break
+            if (synchronized(lock) { cancelled }) break
             val member = members[(turn - 1) % members.size]
             val seat = member.open()
             val reply = try {
-                cancelActive = seat.cancel
-                if (cancelled) break
+                synchronized(lock) { cancelActive = seat.cancel }
+                if (synchronized(lock) { cancelled }) break
                 val r = seat.agent.invoke(prompt(member.name, topic, transcript))
                 // The runtime reports a failed generation as an empty reply with an error note, not as a throw.
                 val note = r.result.metadata["error"]
                 if (r.text.isEmpty() && note != null) throw GroupChatException(member.name, turn, note, transcript.toList())
                 r.text
             } finally {
-                cancelActive = {}
+                synchronized(lock) { cancelActive = {} }
                 seat.close()
             }
             val spoken = GroupChatTurn(turn, member.name, reply)
@@ -74,10 +78,21 @@ class GroupChat(
         return transcript
     }
 
+    // The prompt shows the topic and at most the last 12 turns. Newlines inside a speaker
+    // name or reply are indented, so a turn cannot forge a new "Name:" line.
     private fun prompt(name: String, topic: String, transcript: List<GroupChatTurn>): String =
         buildString {
             append("Topic: ").append(topic).append('\n')
-            transcript.forEach { append(it.speaker).append(": ").append(it.text).append('\n') }
+            transcript.takeLast(MAX_TURNS_IN_PROMPT).forEach {
+                append(sanitize(it.speaker)).append(": ").append(sanitize(it.text)).append('\n')
+            }
             append("Reply as ").append(name).append('.')
         }
+
+    private fun sanitize(value: String): String =
+        value.replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\n  ")
+
+    companion object {
+        const val MAX_TURNS_IN_PROMPT = 12
+    }
 }

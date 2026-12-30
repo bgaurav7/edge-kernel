@@ -8,8 +8,12 @@ data class SavedRun(val name: String, val kind: String, val timestamp: Long, val
 
 /** Past runs on the device: one JSON file per run in [dir]. */
 class RunHistory(private val dir: File) {
-    /** Writes the report and returns its file name. [headline] is the one-line result shown in the list. */
+    /**
+     * Writes the report and returns its file name. [headline] is the one-line result shown in the list.
+     * [kind] becomes part of the file name, so only letters, digits, `_` and `-` are allowed.
+     */
     fun save(kind: String, timestamp: Long, headline: String, report: String): String {
+        require(kind.matches(Regex("[A-Za-z0-9_-]+"))) { "kind must match [a-zA-Z0-9_-]+: '$kind'" }
         dir.mkdirs()
         val name = "$kind-$timestamp.json"
         File(dir, name).writeText(JSONObject().put("kind", kind).put("timestamp", timestamp).put("headline", headline).put("report", JSONObject(report)).toString())

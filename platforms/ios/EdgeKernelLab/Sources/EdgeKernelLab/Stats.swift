@@ -37,6 +37,7 @@ public struct Stats: Sendable, Equatable {
         self.min = min; self.median = median; self.p95 = p95; self.max = max; self.mean = mean
     }
 
+    /// p95 is the sorted value at index min(Int(Double(n) * 0.95), n - 1).
     public init(of values: [Double]) {
         guard !values.isEmpty else { self = .empty; return }
         let sorted = values.sorted()

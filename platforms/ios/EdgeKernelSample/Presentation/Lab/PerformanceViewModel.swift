@@ -46,7 +46,13 @@ final class PerformanceViewModel {
                 report = try await measure()
                 if let r = report, let json = try? r.toJSON() {
                     let sum = r.summary
-                    _ = try? history.save(kind: "performance", timestamp: Int64(r.timestamp.timeIntervalSince1970 * 1000), headline: String(format: "%.1f tok/s, TTFT %.0f ms", sum.tokensPerSecMedian, sum.ttft.median), report: json)
+                    do {
+                        _ = try history.save(kind: "performance", timestamp: Int64(r.timestamp.timeIntervalSince1970 * 1000), headline: String(format: "%.1f tok/s, TTFT %.0f ms", sum.tokensPerSecMedian, sum.ttft.median), report: json)
+                    } catch {
+                        runs = report?.runs ?? runs
+                        status = "Done, but saving failed: \(error.localizedDescription)"
+                        return
+                    }
                 }
                 runs = report?.runs ?? runs
                 status = "Done"

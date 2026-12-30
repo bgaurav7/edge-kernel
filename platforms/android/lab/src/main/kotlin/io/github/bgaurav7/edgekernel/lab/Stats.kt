@@ -32,6 +32,7 @@ data class Stats(val min: Double, val median: Double, val p95: Double, val max: 
     companion object {
         val EMPTY = Stats(0.0, 0.0, 0.0, 0.0, 0.0)
 
+        /** p95 is the sorted value at index min((n * 0.95).toInt(), n - 1). */
         fun of(values: List<Double>): Stats {
             if (values.isEmpty()) return EMPTY
             val sorted = values.sorted()

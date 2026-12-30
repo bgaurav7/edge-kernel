@@ -33,6 +33,13 @@ import Testing
         #expect(Stats(of: []) == .empty)
     }
 
+    @Test func p95IsTheHandComputedIndexForThreeTenAndTwentyValues() {
+        // p95 index is min(Int(Double(n) * 0.95), n - 1): n=3 -> 2, n=10 -> 9, n=20 -> 19.
+        #expect(Stats(of: [1, 2, 3]).p95 == 3)
+        #expect(Stats(of: (1...10).map(Double.init)).p95 == 10)
+        #expect(Stats(of: (1...20).map(Double.init)).p95 == 20)
+    }
+
     @Test func p95IsTheLastButOneOfTwenty() {
         #expect(Stats(of: (1...20).map(Double.init)).p95 == 20)
         #expect(Stats(of: (1...10).map(Double.init)).p95 == 10)

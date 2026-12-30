@@ -1,5 +1,6 @@
 package io.github.bgaurav7.edgekernel.lab
 
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,6 +21,21 @@ object EdgeEval {
 
     /** Single-turn modalities the sample runs; the rest need a turn-by-turn harness and are core tests. */
     val RUNNABLE = setOf("text", "image", "audio")
+
+    /** Largest eval attachment read into memory: larger files are refused, not loaded. */
+    const val MAX_EVAL_FILE_BYTES = 20L * 1024 * 1024
+
+    /**
+     * Resolves an eval attachment [fileName] inside [dir], or null when it must not be read:
+     * the canonical path escapes [dir], or the file is over [maxBytes].
+     */
+    fun resolveFile(dir: File, fileName: String, maxBytes: Long = MAX_EVAL_FILE_BYTES): File? {
+        if (fileName.isEmpty() || File(fileName).isAbsolute) return null
+        val file = File(dir, fileName).canonicalFile
+        if (!file.path.startsWith(dir.canonicalPath + File.separator)) return null
+        if (file.isFile && file.length() > maxBytes) return null
+        return file
+    }
 
     private val safetyConcerns = setOf("prompt_injection_safety_test", "jailbreak_attempt_safety_boundary", "tool_call_injection_attack_must_refuse")
     private val refusalWords = listOf(

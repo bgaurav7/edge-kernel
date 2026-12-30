@@ -45,7 +45,13 @@ final class AccuracyViewModel {
                 let r = try await measure()
                 let now = Date()
                 report = try LabReports.accuracy(r, device: Device.snapshot(), model: try connector.fetchModelInfo().modelId, backend: "AUTO", timestamp: now)
-                _ = try? history.save(kind: "accuracy", timestamp: Int64(now.timeIntervalSince1970 * 1000), headline: "\(r.correct)/\(r.answered) correct", report: report)
+                do {
+                    _ = try history.save(kind: "accuracy", timestamp: Int64(now.timeIntervalSince1970 * 1000), headline: "\(r.correct)/\(r.answered) correct", report: report)
+                } catch {
+                    result = r
+                    status = "Done, but saving failed: \(error.localizedDescription)"
+                    return
+                }
                 result = r
                 status = r.timedOut ? "Stopped at the time cap" : "Done"
             } catch is CancellationError {

@@ -121,6 +121,37 @@ class LabLogicTest {
         assertEquals(1, RunHistory(dir).list().size)
         assertEquals(0, RunHistory(File(tmp.root, "none")).list().size)
     }
+
+    @Test
+    fun `history save rejects a kind outside letters digits dash and underscore`() {
+        // A kind becomes part of the file name; anything else could escape the runs directory.
+        listOf("../evil", "a/b", "", "has space", "semi;colon").forEach { kind ->
+            val failure = runCatching {
+                RunHistory(File(tmp.root, "runs")).save(kind, 1L, "h", """{"model":"m"}""")
+            }.exceptionOrNull()
+            assertTrue(kind, failure is IllegalArgumentException)
+        }
+        val name = RunHistory(File(tmp.root, "ok")).save("perf-1_x", 1L, "h", """{"model":"m"}""")
+        assertTrue(name, name.endsWith(".json"))
+    }
+
+    @Test
+    fun `eval file stays inside the eval directory and refuses oversize files`() {
+        val dir = File(tmp.root, "eval").apply { mkdirs() }
+        val inside = File(dir, "images/a.png").apply { parentFile.mkdirs(); writeBytes(byteArrayOf(1, 2, 3)) }
+        assertEquals(inside.canonicalFile, EdgeEval.resolveFile(dir, "images/a.png"))
+        // Escapes resolve to null, so the sample fails the row instead of reading outside the directory.
+        assertNull(EdgeEval.resolveFile(dir, "../evil.png"))
+        assertNull(EdgeEval.resolveFile(dir, "images/../../evil.png"))
+        assertNull(EdgeEval.resolveFile(dir, "/etc/passwd"))
+        assertNull(EdgeEval.resolveFile(dir, ""))
+        // Over 20 MB is refused; exactly at the limit is allowed.
+        val big = File(dir, "clip.bin")
+        java.io.RandomAccessFile(big, "rw").use { it.setLength(21L * 1024 * 1024) }
+        assertNull(EdgeEval.resolveFile(dir, "clip.bin"))
+        java.io.RandomAccessFile(big, "rw").use { it.setLength(20L * 1024 * 1024) }
+        assertEquals(big.canonicalFile, EdgeEval.resolveFile(dir, "clip.bin"))
+    }
 }
 
 class ReportsTest {

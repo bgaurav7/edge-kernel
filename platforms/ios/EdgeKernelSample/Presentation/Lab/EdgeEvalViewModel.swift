@@ -53,7 +53,13 @@ final class EdgeEvalViewModel {
                 let r = try await measure()
                 let now = Date()
                 report = try LabReports.edgeEval(r, device: Device.snapshot(), model: try connector.fetchModelInfo().modelId, backend: "AUTO", timestamp: now)
-                _ = try? history.save(kind: "edgemmeval", timestamp: Int64(now.timeIntervalSince1970 * 1000), headline: "\(r.passed)/\(r.outcomes.count) passed", report: report)
+                do {
+                    _ = try history.save(kind: "edgemmeval", timestamp: Int64(now.timeIntervalSince1970 * 1000), headline: "\(r.passed)/\(r.outcomes.count) passed", report: report)
+                } catch {
+                    result = r
+                    status = "Done, but saving failed: \(error.localizedDescription)"
+                    return
+                }
                 result = r
                 status = "Done"
             } catch is CancellationError {
@@ -79,10 +85,15 @@ final class EdgeEvalViewModel {
             status = "\(s.testId) (\(i + 1)/\(picked.count))…"
             let output: String
             do {
+                if let name = s.file, EdgeEval.resolveFile(dir: dir, fileName: name) == nil {
+                    throw LabError.missing("unsafe or oversized file: \(name)")
+                }
                 output = try await askOnce(kernel, s.prompt, maxTokens: Self.maxTokens) { agent in
-                    guard let file = s.file, let data = try? Data(contentsOf: dir.appendingPathComponent(file)) else { return }
+                    guard let name = s.file,
+                          let url = EdgeEval.resolveFile(dir: dir, fileName: name),
+                          let data = try? Data(contentsOf: url) else { return }
                     if s.modality == "image" {
-                        agent.history.addUserImage(imageData: data, mimeType: file.hasSuffix(".png") ? "image/png" : "image/jpeg")
+                        agent.history.addUserImage(imageData: data, mimeType: name.hasSuffix(".png") ? "image/png" : "image/jpeg")
                     } else if s.modality == "audio" {
                         agent.history.addUserAudio(audioData: data)
                     }

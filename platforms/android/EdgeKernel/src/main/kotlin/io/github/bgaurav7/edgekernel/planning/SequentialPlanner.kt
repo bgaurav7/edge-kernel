@@ -47,7 +47,7 @@ class SequentialPlanner(
         validate(plan) // a hand-built plan gets the same checks as a model's
         val results = mutableListOf<PlanStepResult>()
         for ((i, step) in plan.steps.withIndex()) {
-            val result = if (!approve(step)) {
+            val rawResult = if (!approve(step)) {
                 FunctionResult.Error("not approved")
             } else {
                 invokeToolWithFilters(
@@ -55,6 +55,10 @@ class SequentialPlanner(
                     kernel.plugins,
                     kernel.functionFilters,
                 )
+            }
+            val result = when (rawResult) {
+                is FunctionResult.Success -> FunctionResult.Success(truncateToolResult(rawResult.value))
+                is FunctionResult.Error -> FunctionResult.Error(truncateToolResult(rawResult.message), rawResult.cause)
             }
             results += PlanStepResult(step, result)
             if (result is FunctionResult.Error) break
@@ -74,7 +78,7 @@ class SequentialPlanner(
                     tool = step.requireString("tool"),
                     arguments = (0 until (args?.length() ?: 0)).associate { j ->
                         val pair = args!!.getJSONObject(j)
-                        pair.requireString("name") to pair.requireString("value")
+                        pair.requireString("name") to pair.argString("value")
                     },
                 )
             }
@@ -103,9 +107,27 @@ class SequentialPlanner(
         }
     }
 
-    // org.json on Android turns numbers into strings; the plan must carry real strings, as on iOS.
     private fun JSONObject.requireString(key: String): String =
         get(key) as? String ?: throw JSONException("'$key' is not a string")
+
+    // Argument values may be strings, numbers or booleans; all become strings the same way on
+    // both platforms (integer 5 -> "5", true -> "true"). Objects, arrays and null are rejected.
+    private fun JSONObject.argString(key: String): String {
+        if (isNull(key)) throw JSONException("'$key' is null")
+        return when (val value = get(key)) {
+            is String -> value
+            is Boolean -> value.toString()
+            is Number -> {
+                val d = value.toDouble()
+                if (!d.isInfinite() && d == kotlin.math.floor(d) && kotlin.math.abs(d) < 9e15) {
+                    value.toLong().toString()
+                } else {
+                    value.toString()
+                }
+            }
+            else -> throw JSONException("'$key' is not a string, number or boolean")
+        }
+    }
 
     private fun instructions(): String {
         val tools = kernel.plugins.allFunctions().joinToString("\n") { f ->

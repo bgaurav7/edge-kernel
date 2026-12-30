@@ -42,7 +42,7 @@ let outcome = try SequentialPlanner(kernel: kernel) { step in askUser(step) }.cr
 
 ## Group chat
 
-`GroupChat` lets agents take turns, round-robin, on one shared transcript. Each turn the speaker sees the topic and the replies so far and answers as itself. It ends after `maxTurns`, when `stopWhen` is true for a turn, or on `cancel()` (after the reply being written).
+`GroupChat` lets agents take turns, round-robin, on one shared transcript. Each turn the speaker sees the topic and the replies so far and answers as itself. It ends after `maxTurns`, when `stopWhen` is true for a turn, or on `cancel()` (after the reply being written). The prompt shows the topic and at most the last 12 turns; newlines inside a speaker name or reply are indented two spaces, so a turn cannot forge a new `Name:` line.
 
 A `GroupChatMember` opens a seat when its turn comes (`Seat(agent, cancel, close)`) and the seat is closed when the turn ends, so only one runtime session has to be open at a time. A seat can wrap a new `AgentThread`, or all members can share one connector, as the sample does.
 

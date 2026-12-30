@@ -149,10 +149,10 @@ public final class AutoFunctionCalling: @unchecked Sendable {
             let isError: Bool
             switch functionResult {
             case .success(let value):
-                resultText = value
+                resultText = truncateToolResult(value)
                 isError = false
             case .failure(let message):
-                resultText = "Error: \(message)"
+                resultText = truncateToolResult("Error: \(message)")
                 isError = true
             }
 

@@ -80,11 +80,25 @@ class SequentialPlannerTest {
         listOf(
             """{"steps":[${step("Note.add")},{"tool":"Note.add"}]}""",
             """{"steps":[${step("Note.add")},{"tool":"Note.add","arguments":[{"name":"nope","value":"v"}]}]}""",
-            """{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":5}]}]}""",
+            """{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":[1]}]}]}""",
+            """{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":{"v":1}}]}]}""",
+            """{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":null}]}]}""",
         ).forEach { json ->
             assertThrows(PlanningException::class.java) { planner(json).createAndRun("g") }
         }
         assertTrue(ran.isEmpty())
+    }
+
+    @Test
+    fun `number and boolean argument values become strings`() {
+        val p = planner("""{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":5}]}]}""")
+        p.createAndRun("g")
+        assertEquals(listOf("add:5"), ran)
+
+        ran.clear()
+        val q = planner("""{"steps":[{"tool":"Note.add","arguments":[{"name":"text","value":true}]}]}""")
+        q.createAndRun("g")
+        assertEquals(listOf("add:true"), ran)
     }
 
     @Test

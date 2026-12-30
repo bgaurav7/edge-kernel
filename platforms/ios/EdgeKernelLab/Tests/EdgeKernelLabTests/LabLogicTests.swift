@@ -136,4 +136,42 @@ import Testing
         #expect(RunHistory(dir: dir).list().count == 1)
         #expect(RunHistory(dir: tmp.appendingPathComponent("none")).list().count == 0)
     }
+
+    @Test func historySaveRejectsAKindOutsideLettersDigitsDashAndUnderscore() throws {
+        // A kind becomes part of the file name; anything else could escape the runs directory.
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        for kind in ["../evil", "a/b", "", "has space", "semi;colon"] {
+            #expect(throws: HistoryError.invalidKind, "accepted: \(kind)") {
+                try RunHistory(dir: tmp.appendingPathComponent("runs")).save(
+                    kind: kind, timestamp: 1, headline: "h", report: #"{"model":"m"}"#)
+            }
+        }
+        let name = try RunHistory(dir: tmp.appendingPathComponent("ok")).save(
+            kind: "perf-1_x", timestamp: 1, headline: "h", report: #"{"model":"m"}"#)
+        #expect(name.hasSuffix(".json"))
+    }
+
+    @Test func evalFileStaysInsideTheEvalDirectoryAndRefusesOversizeFiles() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = tmp.appendingPathComponent("eval")
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("images"), withIntermediateDirectories: true)
+        let inside = dir.appendingPathComponent("images/a.png")
+        #expect(FileManager.default.createFile(atPath: inside.path, contents: Data([1, 2, 3])))
+        #expect(EdgeEval.resolveFile(dir: dir, fileName: "images/a.png") == inside.standardizedFileURL)
+        // Escapes resolve to nil, so the sample fails the row instead of reading outside the directory.
+        for bad in ["../evil.png", "images/../../evil.png", "/etc/passwd", ""] {
+            #expect(EdgeEval.resolveFile(dir: dir, fileName: bad) == nil, "accepted: \(bad)")
+        }
+        // Over 20 MB is refused; exactly at the limit is allowed.
+        let big = dir.appendingPathComponent("clip.bin")
+        FileManager.default.createFile(atPath: big.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: big)
+        try handle.truncate(atOffset: 21 * 1024 * 1024)
+        try handle.close()
+        #expect(EdgeEval.resolveFile(dir: dir, fileName: "clip.bin") == nil)
+        let handle2 = try FileHandle(forWritingTo: big)
+        try handle2.truncate(atOffset: 20 * 1024 * 1024)
+        try handle2.close()
+        #expect(EdgeEval.resolveFile(dir: dir, fileName: "clip.bin") == big.standardizedFileURL)
+    }
 }

@@ -59,6 +59,13 @@ class InvokeFilterTest {
     }
 
     @Test
+    fun `calling next a second time in one filter throws`() {
+        val agent = agent(InvokeFilter { ctx, next -> next(ctx).also { next(ctx) } })
+
+        assertThrows(IllegalStateException::class.java) { agent.invoke("hello") }
+    }
+
+    @Test
     fun `streaming refuses a kernel with invoke filters`() {
         val agent = agent(InvokeFilter { _, _ -> InvokeFilter.blocked("no") })
 

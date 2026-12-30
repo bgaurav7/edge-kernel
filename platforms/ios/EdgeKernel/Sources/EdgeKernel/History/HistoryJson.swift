@@ -12,9 +12,9 @@ extension ChatHistory {
     /// Encodes the history as JSON. Storage, encryption and deletion stay with the app.
     /// Image, audio and binary parts are not written (files get large); they come back as a text marker.
     public func toJson() throws -> String {
-        let messages: [[String: Any]] = self.messages.map { m in
+        let messages: [[String: Any]] = try self.messages.map { m throws -> [String: Any] in
             var o: [String: Any] = [
-                "role": roleName(m.role),
+                "role": try roleName(m.role),
                 "parts": m.parts.map(encodePart),
                 "toolResults": m.toolResults.map {
                     ["callId": $0.callId, "name": $0.name, "result": $0.result, "isError": $0.isError] as [String: Any]
@@ -46,13 +46,13 @@ extension ChatHistory {
     }
 }
 
-private func roleName(_ r: ChatRole) -> String {
+private func roleName(_ r: ChatRole) throws -> String {
     switch r {
     case .system: return "SYSTEM"
     case .user: return "USER"
     case .assistant: return "ASSISTANT"
     case .tool: return "TOOL"
-    @unknown default: return "USER"
+    @unknown default: throw HistoryFormatError(description: "Unknown role")
     }
 }
 

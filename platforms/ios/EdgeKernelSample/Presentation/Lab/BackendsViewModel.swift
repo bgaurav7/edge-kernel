@@ -45,7 +45,12 @@ final class BackendsViewModel {
                 let now = Date()
                 report = try LabReports.backends(results, device: Device.snapshot(), model: model, timestamp: now)
                 let headline = results.map { "\($0.backend) " + ($0.available ? String(format: "%.1f tok/s", $0.tokensPerSec) : "n/a") }.joined(separator: ", ")
-                _ = try? history.save(kind: "backends", timestamp: Int64(now.timeIntervalSince1970 * 1000), headline: headline, report: report)
+                do {
+                    _ = try history.save(kind: "backends", timestamp: Int64(now.timeIntervalSince1970 * 1000), headline: headline, report: report)
+                } catch {
+                    status = "Done, but saving failed: \(error.localizedDescription)"
+                    return
+                }
                 status = "Done"
             } catch is CancellationError {
                 status = "Stopped"

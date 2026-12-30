@@ -25,6 +25,12 @@ public func blockedResponse(_ reason: String) -> AgentResponse {
     AgentResponse(result: makeInferenceResult(text: reason))
 }
 
+/// Calling `next` a second time inside one invoke filter. Each filter may continue the chain once.
+public struct InvokeFilterUsageError: Error, LocalizedError {
+    public init() {}
+    public var errorDescription: String? { "InvokeFilter next() must be called at most once per invoke." }
+}
+
 /// `invokeStreaming` was called on a kernel with invoke filters. Use `invoke` there.
 public struct StreamingNotFilteredError: Error, LocalizedError {
     public var errorDescription: String? { "Streaming is not filtered: use invoke() on a kernel with invoke filters." }

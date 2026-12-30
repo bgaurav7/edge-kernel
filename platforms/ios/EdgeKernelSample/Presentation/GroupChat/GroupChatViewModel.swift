@@ -41,10 +41,17 @@ final class GroupChatViewModel {
         running = true
         transcript = ""
         let connector = connector
-        let group = GroupChat(
-            members: [Self.member("Optimist", "You see the upside.", connector),
-                      Self.member("Skeptic", "You point out the risk.", connector)],
-            maxTurns: Self.turns)
+        let group: GroupChat
+        do {
+            group = try GroupChat(
+                members: [Self.member("Optimist", "You see the upside.", connector),
+                          Self.member("Skeptic", "You point out the risk.", connector)],
+                maxTurns: Self.turns)
+        } catch {
+            transcript += "Error: \(error.localizedDescription)"
+            running = false
+            return
+        }
         chat = group
         DispatchQueue.global(qos: .userInitiated).async {
             var failure: String?

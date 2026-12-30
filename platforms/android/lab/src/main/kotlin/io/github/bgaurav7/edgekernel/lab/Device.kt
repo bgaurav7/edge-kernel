@@ -25,10 +25,14 @@ object Device {
     }
 
     /** Thermal state by name: NONE is cool, anything above means the phone may be throttling. */
-    fun thermal(context: Context): String {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "UNKNOWN"
-        val status = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
-        return when (status) {
+    fun thermal(context: Context): String = thermalName(Build.VERSION.SDK_INT) {
+        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
+    }
+
+    /** [status] is read only from Android 10 (API 29) on, where the call exists. */
+    internal fun thermalName(sdkInt: Int, status: () -> Int): String {
+        if (sdkInt < Build.VERSION_CODES.Q) return "UNKNOWN"
+        return when (status()) {
             PowerManager.THERMAL_STATUS_NONE -> "NONE"
             PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"
             PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE"

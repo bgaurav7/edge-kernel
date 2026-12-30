@@ -12,6 +12,7 @@ import io.github.bgaurav7.edgekernel.lab.EvalResult
 import io.github.bgaurav7.edgekernel.lab.RunHistory
 import io.github.bgaurav7.edgekernel.lab.toReportJson
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,9 +89,10 @@ class EdgeEvalViewModel(
             _state.update { it.copy(status = "${s.testId} (${i + 1}/${picked.size})…") }
             val output = runCatching {
                 askOnce(kernel, s.prompt, MAX_TOKENS) { agent ->
-                    val file = s.file?.let { File(dir, it) }
+                    val name = s.file ?: return@askOnce
+                    val file = EdgeEval.resolveFile(dir, name)
+                        ?: throw IOException("unsafe or oversized file: $name")
                     when {
-                        file == null -> Unit
                         s.modality == "image" -> agent.history.addUserImage(file.readBytes(), if (file.extension == "png") "image/png" else "image/jpeg")
                         s.modality == "audio" -> agent.history.addUserAudio(file.readBytes())
                     }
