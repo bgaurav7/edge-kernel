@@ -4,8 +4,8 @@ import io.github.bgaurav7.edgekernel.connectors.*
 import io.github.bgaurav7.edgekernel.history.ChatHistory
 import io.github.bgaurav7.edgekernel.history.HistoryFormatException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 class HistoryJsonTest {
@@ -53,7 +53,7 @@ class HistoryJsonTest {
     fun `broken json fails and a new version fails`() {
         for (bad in listOf("", "not json", "{", """{"version":2,"messages":[]}""", """{"messages":[]}""",
             """{"version":1}""", """{"version":1,"messages":[{"role":"NOPE","parts":[]}]}""")) {
-            try { ChatHistory.fromJson(bad); fail("accepted: $bad") } catch (_: HistoryFormatException) {}
+            assertThrows("accepted: $bad", HistoryFormatException::class.java) { ChatHistory.fromJson(bad) }
         }
     }
 
@@ -77,7 +77,7 @@ class HistoryJsonTest {
     fun `a failed decode leaves an existing history unchanged`() {
         val h = full()
         val before = shape(h)
-        try { ChatHistory.fromJson("{") } catch (_: HistoryFormatException) {}
+        assertThrows(HistoryFormatException::class.java) { ChatHistory.fromJson("{") }
         assertEquals(before, shape(h))
     }
 }

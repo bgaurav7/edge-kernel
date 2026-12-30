@@ -8,6 +8,7 @@ import io.github.bgaurav7.edgekernel.connectors.ToolCall
 import io.github.bgaurav7.edgekernel.connectors.schemaDecoding
 import io.github.bgaurav7.edgekernel.plugins.FunctionResult
 import io.github.bgaurav7.edgekernel.plugins.PluginRegistry
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -73,11 +74,11 @@ class SequentialPlanner(
             val array = JSONObject(json).getJSONArray("steps")
             (0 until array.length()).map { i ->
                 val step = array.getJSONObject(i)
-                val args = step.optJSONArray("arguments")
+                val args = step.optJSONArray("arguments") ?: JSONArray()
                 PlanStep(
                     tool = step.requireString("tool"),
-                    arguments = (0 until (args?.length() ?: 0)).associate { j ->
-                        val pair = args!!.getJSONObject(j)
+                    arguments = (0 until args.length()).associate { j ->
+                        val pair = args.getJSONObject(j)
                         pair.requireString("name") to pair.argString("value")
                     },
                 )

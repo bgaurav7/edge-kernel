@@ -1,6 +1,5 @@
 package io.github.bgaurav7.edgekernel.sample.presentation.media
 
-import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -17,11 +16,14 @@ class PcmRecorder {
      * [onEnd] runs on the worker thread once capture ends: null when it hit the length cap or was stopped,
      * otherwise the read failure. The caller decides what to do; the microphone is still held until [stop] or [cancel].
      */
-    @SuppressLint("MissingPermission")
     fun start(onEnd: (Throwable?) -> Unit) {
         val rate = WavEncoder.SAMPLE_RATE
         val buffer = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) * 2
-        val r = AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, buffer)
+        val r = try {
+            AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, buffer)
+        } catch (e: SecurityException) {
+            throw IllegalStateException("Microphone permission is not granted.", e)
+        }
         if (r.state != AudioRecord.STATE_INITIALIZED) {
             r.release()
             error("Microphone is not available.")

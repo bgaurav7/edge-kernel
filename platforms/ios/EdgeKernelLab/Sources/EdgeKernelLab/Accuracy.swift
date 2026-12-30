@@ -46,15 +46,12 @@ public enum Mmlu {
     }
 
     // shortcut: the first standalone capital A to D wins; "A" starting a sentence can fool it. Upgrade if replies get wordy.
-    private static let letter: NSRegularExpression = {
-        // The pattern is a fixed literal, so it always compiles.
-        try! NSRegularExpression(pattern: "(?<![A-Za-z])([A-D])(?![A-Za-z])")
-    }()
+    private static let letter = try? NSRegularExpression(pattern: "(?<![A-Za-z])([A-D])(?![A-Za-z])")
 
     /// The letter the reply chose, or nil when it names none (that counts as wrong).
     public static func extractLetter(_ reply: String) -> Character? {
         let range = NSRange(reply.startIndex..., in: reply)
-        guard let match = letter.firstMatch(in: reply, range: range),
+        guard let match = letter?.firstMatch(in: reply, range: range),
               let group = Range(match.range(at: 1), in: reply)
         else { return nil }
         return reply[group].first
