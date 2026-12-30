@@ -7,7 +7,7 @@ private final class Log: @unchecked Sendable {
     var filtered: [String] = []
 }
 
-private func planner(_ log: Log, _ planJson: String, maxSteps: Int = 5) throws -> SequentialPlanner {
+private func planner(_ log: Log, _ planJson: String, maxSteps: Int = 5, refused: Set<String> = []) throws -> SequentialPlanner {
     let plugin = Plugin(name: "Note", description: "Notes")
         .addFunction(KernelFunctionDefinition(
             metadata: KernelFunctionMetadata(pluginName: "Note", name: "add", description: "Adds a note",
@@ -23,7 +23,7 @@ private func planner(_ log: Log, _ planJson: String, maxSteps: Int = 5) throws -
         .withPlugin(plugin)
         .withFunctionFilter { call, next in log.filtered.append(call.name); return try next(call) }
         .build()
-    return SequentialPlanner(kernel: kernel, maxSteps: maxSteps)
+    return SequentialPlanner(kernel: kernel, maxSteps: maxSteps) { !refused.contains($0.tool) }
 }
 
 private func step(_ tool: String, _ text: String = "x") -> String {
@@ -32,6 +32,16 @@ private func step(_ tool: String, _ text: String = "x") -> String {
 
 @Suite("Sequential planner")
 struct SequentialPlannerTests {
+    @Test("a refused step does not run and ends the plan")
+    func refusedStep() throws {
+        let log = Log()
+        let p = try planner(log, #"{"steps":[\#(step("Note.add")),{"tool":"Note.fail"},\#(step("Note.add"))]}"#, refused: ["Note.fail"])
+        let outcome = try p.createAndRun(goal: "g")
+        #expect(log.ran == ["add:x"])
+        #expect(log.filtered == ["Note.add"])
+        #expect(outcome.failed)
+    }
+
 
     @Test("a 3-step plan runs in order through the function filters")
     func runsInOrder() throws {

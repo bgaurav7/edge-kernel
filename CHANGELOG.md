@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### SDK: invoke filter, planner, group chat (M6)
-- `InvokeFilter` wraps one `ChatCompletionAgent.invoke` (rewrite the prompt, block, cap, log). `KernelBuilder.withInvokeFilter`. Streaming invokes are not filtered.
-- `SequentialPlanner`: the model plans tool steps as JSON; the plan is checked as a whole (valid, at most `maxSteps`, tools registered) and runs through the function filters, stopping at the first error. `Planner` is now `createPlan(goal)`.
+- `InvokeFilter` wraps one `ChatCompletionAgent.invoke` (rewrite the prompt, block, cap, log). `KernelBuilder.withInvokeFilter`. `invokeStreaming` refuses a kernel that has invoke filters.
+- `SequentialPlanner`: the model plans tool steps as JSON; the plan is checked as a whole (valid, at most `maxSteps`, tools registered) and runs through the function filters, stopping at the first error. It requires an `approve` callback, asked before each step. `Planner` is now `createPlan(goal)`.
 - `GroupChat`: agents take turns round-robin on a shared transcript, with a turn cap, a stop predicate and `cancel()`.
 - Examples tab: **Planner** and **Group chat** screens on both platforms, with Maestro flows. See `docs/planning.md`.
 
@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sample asks for microphone access (`RECORD_AUDIO`, `NSMicrophoneUsageDescription`).
 
 ### Save and restore chat history (M7)
-- `ChatHistory.toJson()` and `ChatHistory.fromJson(json)` (Swift: `toJson()` and `ChatHistory(json:)`) turn a conversation, including tool calls and results, into JSON and back. Resume a conversation by building a new `AgentThread` with the same id and the restored history; the first reply is slower because the model re-reads the history.
+- `ChatHistory.toJson()` and `ChatHistory.fromJson(json)` (Swift: `toJson()` and `ChatHistory(json:)`) turn a conversation, including tool calls and results, into JSON and back; restored system messages are dropped unless `trustSystem` is set. Resume a conversation by building a new `AgentThread` with the same id and the restored history; the first reply is slower because the model re-reads the history.
 - The SDK does not write files. Where the JSON is stored, encrypted and deleted is the app's choice.
 - Images and audio are not saved (files get large); they come back as `[image omitted]` or `[audio omitted]` text.
 - Broken JSON or a newer file version throws `HistoryFormatException` (Swift: `HistoryFormatError`) and changes nothing.

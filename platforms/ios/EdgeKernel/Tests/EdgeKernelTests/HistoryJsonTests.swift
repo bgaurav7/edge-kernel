@@ -30,8 +30,14 @@ struct HistoryJsonTests {
     @Test("round trip keeps system, user, assistant, tool call and tool result messages")
     func roundTrip() throws {
         let original = full()
-        let restored = try ChatHistory(json: original.toJson())
+        let restored = try ChatHistory(json: original.toJson(), trustSystem: true)
         #expect(shape(restored) == shape(original))
+    }
+
+    @Test("a restored file cannot bring its own system message unless trusted")
+    func systemDropped() throws {
+        let restored = try ChatHistory(json: full().toJson())
+        #expect(!restored.messages.contains { $0.role == .system })
     }
 
     @Test("empty history round trips")

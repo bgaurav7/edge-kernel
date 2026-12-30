@@ -30,6 +30,7 @@ final class PlannerViewModel {
             .build()
     }
 
+    // Every step is approved: the only tools are the demo ones, which just transform text.
     func run() {
         let goal = goal.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !goal.isEmpty, !running else { return }
@@ -40,7 +41,7 @@ final class PlannerViewModel {
         DispatchQueue.global(qos: .userInitiated).async {
             let text: String
             do {
-                let outcome = try SequentialPlanner(kernel: kernel).createAndRun(goal: goal)
+                let outcome = try SequentialPlanner(kernel: kernel) { _ in true }.createAndRun(goal: goal)
                 let plan = outcome.plan.steps.enumerated().map { "\($0.offset + 1). \($0.element.tool) \($0.element.arguments)" }
                 let results = outcome.results.map { r -> String in
                     switch r.result {

@@ -2,7 +2,10 @@
 import Foundation
 
 /// Asks the model for a plan as structured JSON (ordered tool steps), then runs the steps through
-/// the same tool path as chat, so `FunctionFilter`s (and any approval step) apply.
+/// the same tool path as chat, so `FunctionFilter`s apply.
+///
+/// The model picks the tools, so `approve` is required: it is asked before each step, and a refused
+/// step does not run and ends the plan.
 ///
 /// A plan is checked as a whole before anything runs: valid JSON, at most `maxSteps` steps, every
 /// tool registered. Running stops at the first error. No nested plans: a step is one tool call.
@@ -13,10 +16,12 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
 
     private let kernel: Kernel
     public let maxSteps: Int
+    private let approve: @Sendable (PlanStep) -> Bool
 
-    public init(kernel: Kernel, maxSteps: Int = SequentialPlanner.defaultMaxSteps) {
+    public init(kernel: Kernel, maxSteps: Int = SequentialPlanner.defaultMaxSteps, approve: @escaping @Sendable (PlanStep) -> Bool) {
         self.kernel = kernel
         self.maxSteps = maxSteps
+        self.approve = approve
     }
 
     public func createPlan(goal: String) throws -> Plan {
@@ -25,6 +30,9 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
         // An empty registry: the model must answer with the plan, not call tools itself.
         let reply = try ChatCompletionAgent(kernel: kernel, name: "Planner", instructions: instructions())
             .invoke(userMessage: "Goal: \(goal)", options: AgentInvokeOptions(executionSettings: settings), plugins: PluginRegistry())
+        if reply.text.isEmpty, let error = reply.result.metadata["error"] {
+            throw PlanningError("The model could not make a plan: \(error)")
+        }
         do { return try parsePlan(goal: goal, json: reply.text) }
         catch let e as PlanningError { throw PlanningError("\(e.message) Model said: \(reply.text.prefix(400))") }
     }
@@ -35,7 +43,9 @@ public final class SequentialPlanner: Planner, @unchecked Sendable {
         var results: [PlanStepResult] = []
         for (i, step) in plan.steps.enumerated() {
             let call = ToolCall(id: "plan-\(i + 1)", name: step.tool, arguments: step.arguments)
-            let result = try invokeToolWithFilters(call, plugins: kernel.plugins, filters: kernel.functionFilters)
+            let result: FunctionResult = approve(step)
+                ? try invokeToolWithFilters(call, plugins: kernel.plugins, filters: kernel.functionFilters)
+                : .failure("not approved")
             results.append(PlanStepResult(step: step, result: result))
             if case .failure = result { break }
         }

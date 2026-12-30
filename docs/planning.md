@@ -7,7 +7,7 @@ An `InvokeFilter` wraps one `ChatCompletionAgent.invoke`: it runs before the mod
 - Call `next` to continue, with the same or a changed context.
 - Return without calling `next` to block: the model is not called and the history is not touched. Build the reply with `InvokeFilter.blocked(reason)` (Kotlin) or `blockedResponse(reason)` (Swift).
 - A filter that throws stops the invoke and the error reaches the caller.
-- Streaming invokes are not filtered. Tool calls have their own hook: [`FunctionFilter`](plugins.md).
+- Streaming invokes cannot be filtered, so `invokeStreaming` refuses a kernel that has invoke filters. Tool calls have their own hook: [`FunctionFilter`](plugins.md).
 
 ```kotlin
 val kernel = Kernel.builder()
@@ -25,7 +25,7 @@ let kernel = try Kernel.builder()
 
 ## Sequential planner
 
-`SequentialPlanner` asks the model for a plan as JSON (ordered steps, each a tool name and arguments), checks the whole plan, then runs the steps through the normal tool path, so function filters (and any approval step) apply.
+`SequentialPlanner` asks the model for a plan as JSON (ordered steps, each a tool name and arguments), checks the whole plan, then runs the steps through the normal tool path, so function filters apply. You must pass an `approve` callback: it is asked before each step, and a refused step does not run.
 
 - `createPlan(goal)` throws `PlanningException` (Kotlin) / `PlanningError` (Swift) for broken JSON, no steps, more than `maxSteps` (default 5) or a tool that is not registered. Nothing runs then.
 - `run(plan)` stops at the first error; `PlanOutcome.failed` says so.
@@ -33,11 +33,11 @@ let kernel = try Kernel.builder()
 - The model's plan is only as good as the model. Check `PlanOutcome` and keep an approval filter on tools that change things.
 
 ```kotlin
-val outcome = SequentialPlanner(kernel).createAndRun("Reverse the word edge, then count its words")
+val outcome = SequentialPlanner(kernel) { step -> askUser(step) }.createAndRun("Reverse the word edge, then count its words")
 ```
 
 ```swift
-let outcome = try SequentialPlanner(kernel: kernel).createAndRun(goal: "Reverse the word edge, then count its words")
+let outcome = try SequentialPlanner(kernel: kernel) { step in askUser(step) }.createAndRun(goal: "Reverse the word edge, then count its words")
 ```
 
 ## Group chat

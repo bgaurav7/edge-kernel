@@ -36,13 +36,14 @@ class PlannerViewModel(connector: ChatCompletionConnector) : ViewModel() {
         _state.value = _state.value.copy(goal = goal)
     }
 
+    // Every step is approved: the only tools are the demo ones, which just transform text.
     fun run() {
         val goal = _state.value.goal
         if (goal.isBlank() || _state.value.running) return
         _state.value = _state.value.copy(running = true, output = "")
         viewModelScope.launch {
             val output = try {
-                withContext(Dispatchers.IO) { describe(SequentialPlanner(kernel).createAndRun(goal)) }
+                withContext(Dispatchers.IO) { describe(SequentialPlanner(kernel) { true }.createAndRun(goal)) }
             } catch (e: PlanningException) {
                 "No plan: ${e.message}"
             } catch (e: Exception) {

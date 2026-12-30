@@ -31,7 +31,9 @@ extension ChatHistory {
     }
 
     /// Decodes `toJson()` output into a new history. Throws `HistoryFormatError`; nothing else is changed.
-    public convenience init(json: String) throws {
+    /// System messages are dropped, so an edited file cannot replace the agent's instructions.
+    /// Pass `trustSystem` only for JSON that nothing outside the app could have changed.
+    public convenience init(json: String, trustSystem: Bool = false) throws {
         self.init()
         guard let data = json.data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -39,7 +41,8 @@ extension ChatHistory {
         guard let version = root["version"] as? Int else { throw HistoryFormatError(description: "Missing version") }
         guard version == historyVersion else { throw HistoryFormatError(description: "Unsupported history version \(version)") }
         guard let items = root["messages"] as? [[String: Any]] else { throw HistoryFormatError(description: "Missing messages") }
-        restore(try items.map(decodeMessage))
+        let decoded = try items.map(decodeMessage)
+        restore(trustSystem ? decoded : decoded.filter { $0.role != .system })
     }
 }
 

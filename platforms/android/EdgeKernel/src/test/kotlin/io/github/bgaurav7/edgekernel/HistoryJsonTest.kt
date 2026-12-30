@@ -33,8 +33,15 @@ class HistoryJsonTest {
     @Test
     fun `round trip keeps system user assistant tool call and tool result messages`() {
         val original = full()
-        val restored = ChatHistory.fromJson(original.toJson())
+        val restored = ChatHistory.fromJson(original.toJson(), trustSystem = true)
         assertEquals(shape(original), shape(restored))
+    }
+
+    @Test
+    fun `a restored file cannot bring its own system message unless trusted`() {
+        val json = full().toJson()
+
+        assertTrue(ChatHistory.fromJson(json).messages.none { it.role == ChatRole.SYSTEM })
     }
 
     @Test

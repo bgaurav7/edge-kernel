@@ -57,4 +57,12 @@ class InvokeFilterTest {
         assertEquals(listOf("a before", "b before", "b after", "a after"), seen)
         assertEquals("model answer", response.text)
     }
+
+    @Test
+    fun `streaming refuses a kernel with invoke filters`() {
+        val agent = agent(InvokeFilter { _, _ -> InvokeFilter.blocked("no") })
+
+        assertThrows(IllegalStateException::class.java) { agent.invokeStreaming("hi") }
+        assertTrue(agent.history.messages.isEmpty())
+    }
 }

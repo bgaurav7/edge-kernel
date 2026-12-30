@@ -42,9 +42,7 @@ class ChatCompletionAgent(
         options: AgentInvokeOptions,
         plugins: PluginRegistry?,
     ): AgentResponse {
-        if (history.messages.isEmpty() && instructions.isNotBlank()) {
-            history.addSystemMessage(instructions)
-        }
+        history.ensureSystemMessage(instructions)
         history.addUserMessage(userMessage)
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
@@ -138,9 +136,9 @@ class ChatCompletionAgent(
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = null,
     ): Flow<StreamChunk> {
-        if (history.messages.isEmpty() && instructions.isNotBlank()) {
-            history.addSystemMessage(instructions)
-        }
+        // Invoke filters cannot see a stream, so a kernel that has them refuses to stream rather than skip them.
+        check(kernel.invokeFilters.isEmpty()) { "Streaming is not filtered: use invoke() on a kernel with invoke filters." }
+        history.ensureSystemMessage(instructions)
         history.addUserMessage(userMessage)
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()

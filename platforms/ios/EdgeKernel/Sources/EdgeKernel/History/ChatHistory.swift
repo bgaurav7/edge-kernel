@@ -43,6 +43,13 @@ public final class ChatHistory: @unchecked Sendable {
 
     public func clear() { _messages = [] }
 
+    /// Puts `content` first unless a system message is already there.
+    func ensureSystemMessage(_ content: String) {
+        guard !content.isEmpty, !_messages.contains(where: { $0.role == .system }) else { return }
+        addSystemMessage(content)
+        _messages.insert(_messages.removeLast(), at: 0)
+    }
+
     func restore(_ messages: [ChatMessage]) { _messages = messages }
 
     private func append(role: ChatRole, text: String) {

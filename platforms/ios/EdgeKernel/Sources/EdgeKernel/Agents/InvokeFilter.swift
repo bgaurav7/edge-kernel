@@ -24,3 +24,8 @@ public typealias InvokeFilter = @Sendable (_ context: InvokeContext, _ next: (In
 public func blockedResponse(_ reason: String) -> AgentResponse {
     AgentResponse(result: makeInferenceResult(text: reason))
 }
+
+/// `invokeStreaming` was called on a kernel with invoke filters. Use `invoke` there.
+public struct StreamingNotFilteredError: Error, LocalizedError {
+    public var errorDescription: String? { "Streaming is not filtered: use invoke() on a kernel with invoke filters." }
+}

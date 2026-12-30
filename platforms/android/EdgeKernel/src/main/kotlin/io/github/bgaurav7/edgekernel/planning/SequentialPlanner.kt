@@ -13,8 +13,10 @@ import org.json.JSONObject
 
 /**
  * Asks the model for a plan as structured JSON (ordered tool steps), then runs the steps through
- * the same tool path as chat, so [io.github.bgaurav7.edgekernel.plugins.FunctionFilter]s (and any
- * approval step) apply.
+ * the same tool path as chat, so [io.github.bgaurav7.edgekernel.plugins.FunctionFilter]s apply.
+ *
+ * The model picks the tools, so [approve] is required: it is asked before each step, and a refused
+ * step does not run and ends the plan.
  *
  * A plan is checked as a whole before anything runs: valid JSON, at most [maxSteps] steps, every
  * tool registered. Running stops at the first error. No nested plans: a step is one tool call.
@@ -22,6 +24,7 @@ import org.json.JSONObject
 class SequentialPlanner(
     private val kernel: Kernel,
     val maxSteps: Int = DEFAULT_MAX_STEPS,
+    private val approve: (PlanStep) -> Boolean,
 ) : Planner {
 
     override fun createPlan(goal: String): Plan {
@@ -30,6 +33,8 @@ class SequentialPlanner(
         // An empty registry: the model must answer with the plan, not call tools itself.
         val reply = ChatCompletionAgent(kernel, name = "Planner", instructions = instructions())
             .invoke("Goal: $goal", AgentInvokeOptions(settings), plugins = PluginRegistry())
+        val error = reply.result.metadata["error"]
+        if (reply.text.isEmpty() && error != null) throw PlanningException("The model could not make a plan: $error")
         return try {
             parsePlan(goal, reply.text)
         } catch (e: PlanningException) {
@@ -42,11 +47,15 @@ class SequentialPlanner(
         validate(plan) // a hand-built plan gets the same checks as a model's
         val results = mutableListOf<PlanStepResult>()
         for ((i, step) in plan.steps.withIndex()) {
-            val result = invokeToolWithFilters(
-                ToolCall("plan-${i + 1}", step.tool, step.arguments),
-                kernel.plugins,
-                kernel.functionFilters,
-            )
+            val result = if (!approve(step)) {
+                FunctionResult.Error("not approved")
+            } else {
+                invokeToolWithFilters(
+                    ToolCall("plan-${i + 1}", step.tool, step.arguments),
+                    kernel.plugins,
+                    kernel.functionFilters,
+                )
+            }
             results += PlanStepResult(step, result)
             if (result is FunctionResult.Error) break
         }

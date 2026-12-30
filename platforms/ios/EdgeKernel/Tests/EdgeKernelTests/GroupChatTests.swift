@@ -79,7 +79,7 @@ struct GroupChatTests {
             return GroupChatSeat(agent: ChatCompletionAgent(kernel: kernel, name: "A"), close: { seats.open -= 1 })
         }
 
-        #expect(throws: GroupChatError(speaker: "A", turn: 1, message: "boom")) {
+        #expect(throws: GroupChatError(speaker: "A", turn: 1, message: "boom", transcript: [])) {
             try GroupChat(members: [failing], maxTurns: 2).run(topic: "topic")
         }
         #expect(seats.open == 0)

@@ -14,6 +14,13 @@ private final class Seen: @unchecked Sendable { var lines: [String] = [] }
 
 @Suite("Invoke filters")
 struct InvokeFilterTests {
+    @Test("streaming refuses a kernel with invoke filters")
+    func streamingRefused() throws {
+        let a = try agent(ScriptedChatConnector(makeInferenceResult(text: "x")), [{ _, _ in blockedResponse("no") }])
+        #expect(throws: StreamingNotFilteredError.self) { _ = try a.invokeStreaming(userMessage: "hi") }
+        #expect(a.history.messages.isEmpty)
+    }
+
 
     @Test("a filter can rewrite the prompt the model sees")
     func rewrites() throws {

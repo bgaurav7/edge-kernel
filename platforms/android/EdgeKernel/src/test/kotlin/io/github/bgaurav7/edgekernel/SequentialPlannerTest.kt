@@ -18,6 +18,7 @@ import org.junit.Test
 
 class SequentialPlannerTest {
     private val ran = mutableListOf<String>()
+    private val refused = mutableSetOf<String>()
     private val filtered = mutableListOf<String>()
 
     private fun plugin() = Plugin.builder("Note", "Notes")
@@ -33,7 +34,7 @@ class SequentialPlannerTest {
             .withPlugin(plugin())
             .withFunctionFilter(FunctionFilter { call, next -> filtered += call.name; next(call) })
             .build()
-        return SequentialPlanner(kernel, maxSteps)
+        return SequentialPlanner(kernel, maxSteps) { it.tool !in refused }
     }
 
     private fun step(tool: String, text: String = "x") =
@@ -93,5 +94,17 @@ class SequentialPlannerTest {
         assertThrows(PlanningException::class.java) { p.run(Plan("g", List(3) { PlanStep("Note.add", mapOf("text" to "x")) })) }
         assertThrows(PlanningException::class.java) { p.run(Plan("g", listOf(PlanStep("Note.nope")))) }
         assertTrue(ran.isEmpty())
+    }
+
+    @Test
+    fun `a refused step does not run and ends the plan`() {
+        refused += "Note.fail"
+        val p = planner("""{"steps":[${step("Note.add")},{"tool":"Note.fail"},${step("Note.add")}]}""")
+
+        val outcome = p.createAndRun("g")
+
+        assertEquals(listOf("add:x"), ran)
+        assertEquals(listOf("Note.add"), filtered)
+        assertTrue(outcome.failed)
     }
 }
