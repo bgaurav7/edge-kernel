@@ -2,10 +2,12 @@ import EdgeKernel
 import EdgeKernelCoreKit
 import Foundation
 
+/// Scoring inference runs off the main actor (`invoke` blocks for the whole reply), one question at a time across screens.
+@globalActor actor LabInference { static let shared = LabInference() }
+
 /// First reply text of one fresh agent: short, steady answers (temperature 0) for scoring screens.
-/// `invoke` blocks its thread for the whole reply; `@concurrent` keeps it off the main actor, the app's default.
-@concurrent
-nonisolated func askOnce(
+@LabInference
+func askOnce(
     _ kernel: Kernel, _ prompt: String, maxTokens: Int,
     prepare: @Sendable (ChatCompletionAgent) -> Void = { _ in }
 ) async throws -> String {
