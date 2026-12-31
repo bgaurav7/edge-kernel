@@ -73,8 +73,10 @@ func sendImage(_ imageData: Data, mimeType: String, prompt: String) async {
 
     agent.history.addUserImage(imageData: imageData, mimeType: mimeType)
 
-    // Sync local sample messages
+    // Sync local sample messages. Only the UI list gets the prompt text here:
+    // sendMessageStreaming/sendMessageBlocking below add it to agent history once via invoke*.
     messages.append(ConversationMessage(role: .user, text: "[Image attached]", imageData: imageData))
+    messages.append(ConversationMessage(role: .user, text: prompt))
 
     streamingTask = Task {
         if executionPreferences.isStreamingEnabled {

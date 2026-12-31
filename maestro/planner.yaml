@@ -1,0 +1,13 @@
+# Planner: the model plans tool steps as JSON, the app runs them through the function filter.
+# The model writes the plan, so allow a long wait.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Examples"
+- tapOn: "Planner"
+- tapOn: "Plan and run"
+- extendedWaitUntil:
+    visible: "(?s).*Function filter saw [1-9].*"
+    timeout: 240000
+- assertVisible: "(?s).*Echo\\.reverse.*"

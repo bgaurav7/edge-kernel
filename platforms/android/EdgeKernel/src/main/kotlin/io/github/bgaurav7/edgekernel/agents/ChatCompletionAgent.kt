@@ -29,9 +29,27 @@ class ChatCompletionAgent(
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = null,
     ): AgentResponse {
-        if (history.messages.isEmpty() && instructions.isNotBlank()) {
-            history.addSystemMessage(instructions)
+        var next: (InvokeContext) -> AgentResponse = { ctx -> runInvoke(ctx.prompt, ctx.options, plugins) }
+        for (filter in kernel.invokeFilters.reversed()) {
+            val inner = next
+            next = { ctx ->
+                var called = false
+                filter.invoke(ctx) { passed ->
+                    check(!called) { "InvokeFilter next() must be called at most once per invoke." }
+                    called = true
+                    inner(passed)
+                }
+            }
         }
+        return next(InvokeContext(userMessage, options))
+    }
+
+    private fun runInvoke(
+        userMessage: String,
+        options: AgentInvokeOptions,
+        plugins: PluginRegistry?,
+    ): AgentResponse {
+        history.ensureSystemMessage(instructions)
         history.addUserMessage(userMessage)
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()
@@ -125,9 +143,9 @@ class ChatCompletionAgent(
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = null,
     ): Flow<StreamChunk> {
-        if (history.messages.isEmpty() && instructions.isNotBlank()) {
-            history.addSystemMessage(instructions)
-        }
+        // Invoke filters cannot see a stream, so a kernel that has them refuses to stream rather than skip them.
+        check(kernel.invokeFilters.isEmpty()) { "Streaming is not filtered: use invoke() on a kernel with invoke filters." }
+        history.ensureSystemMessage(instructions)
         history.addUserMessage(userMessage)
 
         val connector = kernel.getRequiredService<ChatCompletionConnector>()

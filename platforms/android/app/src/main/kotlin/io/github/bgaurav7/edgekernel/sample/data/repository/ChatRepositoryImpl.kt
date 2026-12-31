@@ -124,9 +124,9 @@ class ChatRepositoryImpl(
         _isLoading.value = true
         _error.value = null
 
-        // Add to agent history
+        // Add to agent history. Only the image goes here: sendMessageStreaming/
+        // sendMessageBlocking below add the prompt text via agent.invoke*.
         agent.history.addUserImage(imageData, mimeType)
-        agent.history.addUserMessage(prompt)
 
         // Sync local sample messages
         _messages.update { 

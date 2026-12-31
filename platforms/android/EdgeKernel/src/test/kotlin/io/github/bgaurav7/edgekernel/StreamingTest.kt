@@ -11,11 +11,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -240,14 +240,18 @@ class StreamingTest {
         val chunks = (0 until 20).map { i -> textChunk("chunk$i", i) } + finalChunk(20)
         val agent = ChatCompletionAgent(buildKernel(FakeStreamingConnector(chunks)))
 
-        var partialCount = 0
-        agent.invokeStreaming("go").collect { chunk ->
-            if (!chunk.isFinal) partialCount++
-            if (partialCount == 3) return@collect
-        }
+        val historyBefore = agent.history.messages.size
+        // take(3) cancels the flow after three chunks, before any final chunk.
+        agent.invokeStreaming("go").take(3).toList()
+
+        // Only the user message was committed: no partial assistant message.
+        // This fails if a partial assistant message were added on cancellation.
+        val historyAfter = agent.history.messages
+        assertEquals(historyBefore + 1, historyAfter.size)
+        assertTrue(historyAfter.none { it.role == ChatRole.ASSISTANT })
 
         val response = agent.invoke("follow-up")
-        assertNotNull(response.text)
+        assertEquals("non-streaming reply", response.text)
     }
 
     // ── cancel() wiring tests ──────────────────────────────────────────────

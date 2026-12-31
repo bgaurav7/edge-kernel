@@ -60,6 +60,50 @@ struct ToolCallChunkAssemblerTests {
         #expect(finalized[0].arguments.isEmpty)
     }
 
+    @Test("mixed JSON value types parse to strings")
+    func mixedTypes() {
+        let assembler = ToolCallChunkAssembler()
+        _ = assembler.processChunk(chunk(index: 0, id: "c0", name: "fn", args: "{\"q\":\"a, b: c\",\"n\":1.5,\"b\":true,\"o\":{\"x\":[1,2]},\"s\":\"say \\\"hi\\\" é\"}"))
+        let finalized = assembler.finalizeInference()
+        #expect(finalized.count == 1)
+        #expect(finalized[0].arguments.count == 5)
+        #expect(finalized[0].arguments["q"] == "a, b: c")
+        #expect(finalized[0].arguments["n"] == "1.5")
+        #expect(finalized[0].arguments["b"] == "true")
+        #expect(finalized[0].arguments["o"] == "{\"x\":[1,2]}")
+        #expect(finalized[0].arguments["s"] == "say \"hi\" é")
+    }
+
+    @Test("null and false values parse to compact text")
+    func nullAndFalse() {
+        let assembler = ToolCallChunkAssembler()
+        _ = assembler.processChunk(chunk(index: 0, id: "c0", name: "fn", args: "{\"n\":null,\"f\":false,\"a\":[1,2]}"))
+        let args = assembler.finalizeInference()[0].arguments
+        #expect(args["n"] == "null")
+        #expect(args["f"] == "false")
+        #expect(args["a"] == "[1,2]")
+    }
+
+    @Test("top-level scalar JSON yields empty arguments")
+    func topLevelScalars() {
+        for input in ["\"just a string\"", "1.5", "true", "null"] {
+            let assembler = ToolCallChunkAssembler()
+            _ = assembler.processChunk(chunk(index: 0, id: "c0", name: "fn", args: input))
+            let finalized = assembler.finalizeInference()
+            #expect(finalized.count == 1)
+            #expect(finalized[0].arguments.isEmpty, "input \(input) should yield empty map")
+        }
+    }
+
+    @Test("non-object JSON yields empty arguments")
+    func nonObject() {
+        let assembler = ToolCallChunkAssembler()
+        _ = assembler.processChunk(chunk(index: 0, id: "c0", name: "fn", args: "[1]"))
+        let finalized = assembler.finalizeInference()
+        #expect(finalized.count == 1)
+        #expect(finalized[0].arguments.isEmpty)
+    }
+
     @Test("getAssembledCalls preview has id and name but empty args")
     func previewVsFinalize() {
         let assembler = ToolCallChunkAssembler()

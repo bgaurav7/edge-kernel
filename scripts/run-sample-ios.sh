@@ -160,7 +160,7 @@ run_on_simulator() {
   xcodebuild \
     -project "${PROJECT}" \
     -scheme "${SCHEME}" \
-    -configuration Debug \
+    -configuration "${CONFIGURATION:-Debug}" \
     -destination "platform=iOS Simulator,id=${SIM_UDID}" \
     -derivedDataPath "${DERIVED}" \
     build
@@ -190,6 +190,14 @@ run_on_simulator() {
   mkdir -p "${container}/${IOS_MODEL_SUBDIR}"
   cp "${SOURCE_MODEL}" "${container}/${IOS_MODEL_SUBDIR}/${MODEL_BASENAME}"
   printf '%s\n' "Model staged: ${container}/${IOS_MODEL_SUBDIR}/${MODEL_BASENAME}"
+
+  # EdgeMMEval is staged when the dataset repo sits beside the SDK (or EDGE_MMEVAL points at it). Skipped when absent.
+  local mmeval="${EDGE_MMEVAL:-${ROOT}/../edge-mmeval}"
+  if [[ -f "${mmeval}/data/test/metadata.jsonl" ]]; then
+    mkdir -p "${container}/Documents/edgemmeval"
+    cp -R "${mmeval}/data/test/." "${container}/Documents/edgemmeval/"
+    printf '%s\n' "EdgeMMEval staged from ${mmeval}"
+  fi
 
   xcrun simctl launch "${SIM_UDID}" "${BUNDLE_ID}" >/dev/null
 

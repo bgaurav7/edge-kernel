@@ -66,6 +66,58 @@ class ToolCallChunkAssemblerTest {
     }
 
     @Test
+    fun `mixed JSON value types parse to strings`() {
+        val assembler = ToolCallChunkAssembler()
+        assembler.processChunk(
+            chunk(
+                0,
+                "c0",
+                "fn",
+                "{\"q\":\"a, b: c\",\"n\":1.5,\"b\":true,\"o\":{\"x\":[1,2]},\"s\":\"say \\\"hi\\\" é\"}",
+            ),
+        )
+        val finalized = assembler.finalizeInference()
+        assertEquals(1, finalized.size)
+        val args = finalized[0].arguments
+        assertEquals(5, args.size)
+        assertEquals("a, b: c", args["q"])
+        assertEquals("1.5", args["n"])
+        assertEquals("true", args["b"])
+        assertEquals("{\"x\":[1,2]}", args["o"])
+        assertEquals("say \"hi\" é", args["s"])
+    }
+
+    @Test
+    fun `null and false values parse to compact text`() {
+        val assembler = ToolCallChunkAssembler()
+        assembler.processChunk(chunk(0, "c0", "fn", "{\"n\":null,\"f\":false,\"a\":[1,2]}"))
+        val args = assembler.finalizeInference()[0].arguments
+        assertEquals("null", args["n"])
+        assertEquals("false", args["f"])
+        assertEquals("[1,2]", args["a"])
+    }
+
+    @Test
+    fun `top-level scalar JSON yields empty arguments`() {
+        listOf("\"just a string\"", "1.5", "true", "null").forEach { input ->
+            val assembler = ToolCallChunkAssembler()
+            assembler.processChunk(chunk(0, "c0", "fn", input))
+            val finalized = assembler.finalizeInference()
+            assertEquals(1, finalized.size)
+            assertTrue("input $input should yield empty map", finalized[0].arguments.isEmpty())
+        }
+    }
+
+    @Test
+    fun `non-object JSON yields empty arguments`() {
+        val assembler = ToolCallChunkAssembler()
+        assembler.processChunk(chunk(0, "c0", "fn", "[1]"))
+        val finalized = assembler.finalizeInference()
+        assertEquals(1, finalized.size)
+        assertTrue(finalized[0].arguments.isEmpty())
+    }
+
+    @Test
     fun `getAssembledCalls preview has id and name but empty args`() {
         val assembler = ToolCallChunkAssembler()
         assembler.processChunk(chunk(0, "call_1", "getWeather", "{\"city\":\"Mumbai\"}"))

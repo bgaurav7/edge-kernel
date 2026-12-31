@@ -1,0 +1,15 @@
+# Lab > Accuracy: 10 MMLU questions, then the score, the subjects and a share button.
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Lab"
+- tapOn: "Accuracy"
+- tapOn: "Run accuracy"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 900000
+- assertVisible: ".*correct.*"
+- scrollUntilVisible:
+    element: "Share report.*"
+- assertNotVisible: "Error.*"

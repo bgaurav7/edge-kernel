@@ -46,6 +46,32 @@ class ChatHistory {
 
     fun clear() = _messages.clear()
 
+    /** Puts [content] first unless a system message is already there. */
+    internal fun ensureSystemMessage(content: String) {
+        if (content.isBlank() || _messages.any { it.role == ChatRole.SYSTEM }) return
+        addSystemMessage(content)
+        _messages.add(0, _messages.removeAt(_messages.lastIndex))
+    }
+
+    /**
+     * Encodes the history as JSON. Storage, encryption and deletion stay with the app.
+     * Image, audio and binary parts are not written; they come back as a text marker.
+     */
+    fun toJson(): String = encodeHistory(_messages)
+
+    internal fun restore(messages: List<ChatMessage>) { _messages.clear(); _messages += messages }
+
+    companion object {
+        /**
+         * Decodes [toJson] output into a new history; throws [HistoryFormatException].
+         * System messages are dropped, so an edited file cannot replace the agent's instructions.
+         * Pass [trustSystem] only for JSON that nothing outside the app could have changed.
+         */
+        fun fromJson(json: String, trustSystem: Boolean = false): ChatHistory = decodeHistory(json).also { h ->
+            if (!trustSystem) h._messages.removeAll { it.role == ChatRole.SYSTEM }
+        }
+    }
+
     private fun addText(role: ChatRole, text: String) {
         if (text.isEmpty()) return
         val part = ContentPart(ContentPartType.TEXT).apply { this.text = text }

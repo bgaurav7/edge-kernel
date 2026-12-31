@@ -1,4 +1,5 @@
 import EdgeKernelCoreKit
+import Foundation
 
 import Testing
 @testable import EdgeKernel
@@ -280,24 +281,44 @@ struct StreamingCancellationTests {
 
     @Test("cancellation mid-stream does not corrupt history")
     func cancellationPreservesHistory() async throws {
-        var idx: Int32 = 0
-        var chunks: [StreamingChunk] = (0..<20).map { i in
-            let c = StreamingChunk(text: "chunk\(i)", index: idx, metadata: [:])
-            idx += 1
-            return c
-        }
-        chunks.append(StreamingChunk(text: "", index: idx, finishReason: .stop, metadata: [:]))
+        // No final chunk: a cancelled inference never sends one, so no reply may be committed.
+        let spy = SpyStreamingConnector(chunks: (0..<20).map { i in
+            StreamingChunk(text: "chunk\(i)", index: Int32(i), metadata: [:])
+        })
+        let agent = ChatCompletionAgent(kernel: try buildKernel(spy))
 
-        let agent = ChatCompletionAgent(kernel: try buildKernel(FakeStreamingConnector(chunks: chunks)))
-
-        var partialCount = 0
-        for try await chunk in try agent.invokeStreaming(userMessage: "go") {
-            if !chunk.isFinal { partialCount += 1 }
-            if partialCount == 3 { break }
+        final class StartedFlag: @unchecked Sendable {
+            private let lock = NSLock()
+            private var _started = false
+            func set() { lock.lock(); defer { lock.unlock() }; _started = true }
+            func get() -> Bool { lock.lock(); defer { lock.unlock() }; return _started }
         }
+        let started = StartedFlag()
+        // A slow consumer: each chunk takes 50 ms, so the cancel below lands mid-stream.
+        let consumer = Task {
+            for try await _ in try agent.invokeStreaming(userMessage: "go") {
+                started.set()
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        // Wait until the consumer is mid-stream, then cancel it explicitly.
+        for _ in 0..<200 where !started.get() {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        consumer.cancel()
+        _ = await consumer.result
+
+        // The bridge's onTermination must have stopped the native inference.
+        #expect(spy.cancelCallCount >= 1, "connector.cancel() must be called via onTermination")
+        // Only the user message was committed: no partial assistant message.
+        // This fails if a partial assistant message were added on cancellation.
+        let historyAfter = agent.history.messages
+        #expect(historyAfter.count == 1)
+        #expect(historyAfter.allSatisfy { $0.role == .user })
+        #expect(!historyAfter.contains { $0.role == .assistant })
 
         let response = try agent.invoke(userMessage: "follow-up")
-        #expect(!response.text.isEmpty || response.text.isEmpty)
+        #expect(response.text == "spy")
     }
 
     @Test("onTermination calls connector.cancel() when Task is cancelled")

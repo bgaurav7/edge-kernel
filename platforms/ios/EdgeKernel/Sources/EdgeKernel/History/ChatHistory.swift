@@ -43,6 +43,15 @@ public final class ChatHistory: @unchecked Sendable {
 
     public func clear() { _messages = [] }
 
+    /// Puts `content` first unless a system message is already there.
+    func ensureSystemMessage(_ content: String) {
+        guard !content.isEmpty, !_messages.contains(where: { $0.role == .system }) else { return }
+        addSystemMessage(content)
+        _messages.insert(_messages.removeLast(), at: 0)
+    }
+
+    func restore(_ messages: [ChatMessage]) { _messages = messages }
+
     private func append(role: ChatRole, text: String) {
         guard !text.isEmpty else { return }
         let part = ContentPart(type: .text, text: text, data: nil, mimeType: nil)
@@ -50,10 +59,9 @@ public final class ChatHistory: @unchecked Sendable {
     }
 
     private func encodeToolCalls(_ calls: [ToolCall]) -> String {
-        let items = calls.map { call -> String in
-            let args = call.arguments.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
-            return "{\"id\":\"\(call.id)\",\"name\":\"\(call.name)\",\"arguments\":{\(args)}}"
-        }
-        return "[\(items.joined(separator: ","))]"
+        let items: [[String: Any]] = calls.map { ["id": $0.id, "name": $0.name, "arguments": $0.arguments] }
+        guard let data = try? JSONSerialization.data(withJSONObject: items),
+              let text = String(data: data, encoding: .utf8) else { return "[]" }
+        return text
     }
 }

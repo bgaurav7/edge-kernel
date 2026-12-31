@@ -1,0 +1,19 @@
+# Lab > Performance: a short benchmark runs against the model and shows its summary and device block.
+# The model generates every run, so allow a long wait (an emulator is slow).
+appId: io.github.bgaurav7.edgekernel.sample
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Lab"
+- tapOn: "Performance"
+- tapOn: "Run benchmark"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 900000
+- scrollUntilVisible:
+    element: "(?i)summary.*"
+- scrollUntilVisible:
+    element: "(?i)device"
+- scrollUntilVisible:
+    element: "Share report.*"
+- assertNotVisible: "Error.*"

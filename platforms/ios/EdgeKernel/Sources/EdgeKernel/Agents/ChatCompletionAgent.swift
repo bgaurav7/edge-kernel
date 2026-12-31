@@ -24,9 +24,29 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
     ) throws -> AgentResponse {
-        if history.messages.isEmpty && !instructions.isEmpty {
-            history.addSystemMessage(instructions)
+        var next: (InvokeContext) throws -> AgentResponse = { [self] ctx in
+            try runInvoke(userMessage: ctx.prompt, options: ctx.options, plugins: plugins)
         }
+        for filter in kernel.invokeFilters.reversed() {
+            let inner = next
+            next = { ctx in
+                var called = false
+                return try filter(ctx) { passed in
+                    guard !called else { throw InvokeFilterUsageError() }
+                    called = true
+                    return try inner(passed)
+                }
+            }
+        }
+        return try next(InvokeContext(prompt: userMessage, options: options))
+    }
+
+    private func runInvoke(
+        userMessage: String,
+        options: AgentInvokeOptions,
+        plugins: PluginRegistry?
+    ) throws -> AgentResponse {
+        history.ensureSystemMessage(instructions)
         history.addUserMessage(userMessage)
 
         let connector: any ChatCompletionConnector = try kernel.getRequiredService(ChatCompletionConnector.self)
@@ -127,9 +147,9 @@ public final class ChatCompletionAgent: @unchecked Sendable {
         options: AgentInvokeOptions = AgentInvokeOptions(),
         plugins: PluginRegistry? = nil
     ) throws -> AsyncThrowingStream<StreamingChunk, Error> {
-        if history.messages.isEmpty && !instructions.isEmpty {
-            history.addSystemMessage(instructions)
-        }
+        // Invoke filters cannot see a stream, so a kernel that has them refuses to stream rather than skip them.
+        guard kernel.invokeFilters.isEmpty else { throw StreamingNotFilteredError() }
+        history.ensureSystemMessage(instructions)
         history.addUserMessage(userMessage)
 
         let connector: any ChatCompletionConnector = try kernel.getRequiredService(ChatCompletionConnector.self)

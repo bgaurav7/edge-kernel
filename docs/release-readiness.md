@@ -90,7 +90,7 @@ Legacy SDK types (`ChatMessageContent`, `StreamingChunk`, `ModelMetadata`) were 
 | `EdgeCaseTest` | Empty/whitespace prompts, connector errors, empty stream, empty tool result, sequential calls, disabled plugins | ✅ (expanded) |
 | `CoreTypeAliasParityTest` | Core typealias resolution and construction (foundational + advanced types) | ✅ (Phase 1) |
 | `EmbeddingConnectorTest` | `generateEmbedding`, `generateEmbeddings`, `fetchModelInfo` smoke tests | ✅ (Phase 1) |
-| `ChatRepositoryImplTest` | Blocking/streaming send, stop generation, diagnostics, error propagation, clear, plugin toggle | ✅ (new) |
+| `SendImageTest` | sendImage blocking/streaming: prompt once + image once in history, prompt and image each reach the model exactly once, UI list unchanged | ✅ (new) |
 
 ### iOS unit tests
 
@@ -183,7 +183,7 @@ All pre-conditions met:
 - [x] `scripts/test-ios.sh` passes
 - [x] `./gradlew :app:assembleRelease` succeeds (with consumer-rules.pro)
 - [x] Xcode archive succeeds for iOS (Swift 6, iOS 17+ target; re-check on 26.2)
-- [x] No `TODO` or `FIXME` comments in public API source files
+- [x] No `TODO` or `FIXME` in public API sources except the documented `Planner` MVP+ stub
 - [x] Legacy `ChatMessageContent` removed; tests use `InferenceResult`
 - [x] `README.md` quick-start code snippet verified to compile and run
 - [x] `CHANGELOG.md` exists
